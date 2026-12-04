@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { refSchema, material, LibraryError } from "../../conteudo/biblioteca/server";
 import { z } from "zod";
 import { canAccessBrand, getCrmMember } from "../../crm/session";
 import { validDate } from "../../carteira/csv";
@@ -77,6 +78,7 @@ const asset = z.object({
   file: fileRef.nullable(),
 });
 const edition = z.object({
+  library: z.array(refSchema).max(20).optional(),
   id: optionalId,
   title: required,
   brief: long.min(1),
@@ -374,6 +376,12 @@ export async function POST(request: Request) {
           .find(Boolean);
         if (issue) return fail(issue);
         const prior = old && editionFor(state, old);
+        const library = input.library
+          ? await Promise.all(input.library.map(async (ref) => {
+              const { id, version, title, kind, profile } = await material(db, brand, ref.id, ref.version);
+              return { id, version, title, kind, profile };
+            }))
+          : prior?.library;
         let basis = prior?.basis || "",
           parent = prior?.parent || "",
           originPublication = prior?.originPublication || "";
@@ -406,6 +414,7 @@ export async function POST(request: Request) {
           parent,
           basis,
           originPublication,
+          library,
           guides,
         });
         save("piece", key, {
@@ -596,7 +605,8 @@ export async function POST(request: Request) {
       throw error;
     }
     return reply({ version: seq, id });
-  } catch {
+  } catch (error) {
+    if (error instanceof LibraryError) return fail(error.message, error.status);
     return fail("Não foi possível confirmar a gravação. Tente novamente.", 503);
   }
 }

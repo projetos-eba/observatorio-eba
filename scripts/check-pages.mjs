@@ -112,6 +112,43 @@ try {
   for (const path of ["/api/store", "/api/integracoes", "/api/conteudo"]) {
     assert.equal((await call(path, { headers: unscoped })).status, 403, path);
   }
+  const libraryPath = "/api/conteudo/biblioteca";
+  const library = (params = {}, init = { headers }) => call(
+    libraryPath + "?" + new URLSearchParams({ marca: "eba", ...params }), init,
+  );
+  assert.equal((await library({}, { headers: spoofed })).status, 403);
+  assert.equal((await library({ id: "estudo-teste" }, { headers: unscoped })).status, 404);
+  const submitMaterial = (material, source = origin) => library({}, {
+    method: "POST",
+    headers: { ...headers, Origin: source, "Content-Type": "application/json" },
+    body: JSON.stringify(material),
+  });
+  const example = {
+    id: "estudo-teste",
+    version: 0,
+    title: "Uma abertura por vez",
+    kind: "Estudo",
+    profile: "",
+    byline: "EBA",
+    topic: "Teste e retenção",
+    note: "Compare o mesmo vídeo com duas aberturas.",
+    url: "",
+    segments: [{ text: "Mantenha as cenas iguais.", anchor: "passos" }],
+    related: [],
+  };
+  assert.equal((await submitMaterial(example, "https://other.example")).status, 403);
+  const savedMaterial = await submitMaterial(example);
+  assert.equal(savedMaterial.status, 201, await savedMaterial.clone().text());
+  assert.equal((await savedMaterial.json()).version, 1);
+  const details = await library({ id: example.id, versao: 1 });
+  assert.equal(details.status, 200);
+  assert.equal((await details.json()).item.segments[0].anchor, "passos");
+  assert.equal((await (await library({ tema: "Roteiros" })).json()).total, 0);
+  assert.equal((await (await library({ tema: example.topic, q: "aberturas" })).json()).total, 1);
+  const secondVersion = await submitMaterial({ ...example, version: 1, topic: undefined, note: "Nova versão." });
+  assert.equal(secondVersion.status, 200, await secondVersion.clone().text());
+  assert.equal((await (await library({ id: example.id })).json()).item.topic, example.topic);
+  assert.equal((await (await library({ id: example.id, versao: 1 })).json()).item.note, example.note);
   console.log("Pages: rotas, assets, migrações, permissões, validação por coleção, autoria e busca paginada verificadas.");
 } finally {
   await runtime.dispose();

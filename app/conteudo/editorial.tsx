@@ -489,6 +489,20 @@ function PieceDetail({
           <p className="hub-copy">{edition.brief}</p>
           <h3>Plano de medição · {edition.goal}</h3>
           <p className="hub-copy">{edition.plan}</p>
+          {!!edition.library?.length && (
+            <div className="bc-form">
+              <h3>Referências da Biblioteca</h3>
+              {edition.library.map((ref) => (
+                <a
+                  className="link-action"
+                  key={ref.id + ":" + ref.version}
+                  href={nameUrl(data.brand.id, "biblioteca", ref.id) + "&versao=" + ref.version}
+                >
+                  {ref.title}
+                </a>
+              ))}
+            </div>
+          )}
           {decision && (
             <a
               className="link-action"
