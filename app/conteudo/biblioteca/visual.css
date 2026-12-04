@@ -877,3 +877,11 @@
     grid-row: 1;
   }
 }
+
+.bc-topic-filter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  margin-block: 0.875rem;
+}

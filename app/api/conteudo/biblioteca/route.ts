@@ -5,6 +5,7 @@ import {
   fold,
   kinds,
   profiles,
+  studyTopics,
   type CatalogItem,
   type MaterialData,
   type Script,
@@ -71,7 +72,8 @@ export async function GET(req: Request) {
     }
     const term = fold((query.get("q") || "").trim().slice(0, 120)),
       kind = query.get("tipo") || "",
-      profile = query.get("perfil") || "";
+      profile = query.get("perfil") || "",
+      topic = query.get("tema") || "";
     const page = z.coerce
       .number()
       .int()
@@ -81,9 +83,9 @@ export async function GET(req: Request) {
     const filter =
       " FROM creative_materials m WHERE brand=? AND " +
       latestRows +
-      " AND instr(search,?)>0 AND (?='' OR kind=?) AND (?='' OR profile=? OR profile='Antonio e EBA Web')" +
+      " AND instr(search,?)>0 AND (?='' OR kind=?) AND (?='' OR profile=? OR profile='Antonio e EBA Web') AND (?='' OR json_extract(data,'$.topic')=?)" +
       (query.get("disponiveis") === "1" ? ` AND coalesce(${reviewStatusColumn},'')<>'pending_review'` : "");
-    const params = [brand, term, kind, kind, profile, profile];
+    const params = [brand, term, kind, kind, profile, profile, topic, topic];
     const sort =
       query.get("ordem") === "novos"
         ? "created DESC,title,id"
@@ -129,6 +131,7 @@ const edit = z.object({
   kind: z.enum(kinds),
   profile: z.union([z.enum(profiles), z.literal("")]),
   byline: z.string().trim().max(240),
+  topic: z.enum(studyTopics).optional(),
   note: z.string().max(64000),
   url: urlSchema,
   segments: z.array(segmentSchema).max(300).optional(),
@@ -337,6 +340,7 @@ export async function POST(req: Request) {
       note: input.note,
       url: input.url,
       byline: input.byline,
+      topic: input.topic || prior?.topic,
       segments: input.segments || prior?.segments || [],
       related: input.related || prior?.related || [],
     };

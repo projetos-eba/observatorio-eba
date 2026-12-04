@@ -136,6 +136,7 @@ export function CreativeLibrary({
   const [filters, changeFilters] = useState(() => ({
     ...defaultFilters,
     kind: new URLSearchParams(window.location.search).get("tipo") || "",
+    topic: new URLSearchParams(window.location.search).get("tema") || "",
   }));
   const [tick, refresh] = useState(0);
   const { refs, toggle } = useSavedMaterials(hub);
@@ -190,6 +191,7 @@ export function CreativeLibrary({
       : path(brand, {
           q: filters.term,
           tipo: filters.kind,
+          tema: filters.topic,
           perfil: filters.profile,
           pagina: String(filters.page),
           ordem: filters.order,
@@ -231,8 +233,10 @@ export function CreativeLibrary({
       second = Number(anchor.slice(2)) || 0;
       anchor = undefined;
     }
+    if (anchor?.startsWith("pdf-")) p = Number(anchor.slice(4)) || p;
     const q = new URLSearchParams({ marca: brand, vista: "biblioteca" });
     if (filters.kind) q.set("tipo", filters.kind);
+    if (filters.topic) q.set("tema", filters.topic);
     if (id) q.set("id", id);
     if (version) q.set("versao", String(version));
     if (second !== undefined) q.set("segundo", String(second));
@@ -543,7 +547,7 @@ export function CreativeLibrary({
             <>
               <header className="bc-detail-hero">
                 <p className="bc-tag">
-                  <BookOpen size={18} /> {item.kind}
+                  <BookOpen size={18} /> {item.topic || item.kind}
                   {item.profile && " · " + item.profile}
                 </p>
                 <h1>{item.title}</h1>
@@ -608,9 +612,9 @@ export function CreativeLibrary({
                   {item.note && (
                     <section className="hub-panel bc-detail-block">
                       <h2>
-                        {item.knowledge ? "Resumo rápido" : item.kind === "Formato"
+                        {item.kind === "Formato"
                           ? "Resumo do formato"
-                          : item.note.length > 850
+                          : item.knowledge || item.topic || item.note.length > 850
                             ? "Resumo rápido"
                             : "Sobre este material"}
                       </h2>
@@ -643,9 +647,11 @@ export function CreativeLibrary({
                       <h2>
                         {item.kind === "Formato"
                           ? "Estrutura do vídeo"
-                          : item.kind === "Tema"
-                            ? "Ideias e referências"
-                            : "Trechos e anotações"}
+                          : item.topic
+                            ? "Como aplicar"
+                            : item.kind === "Tema"
+                              ? "Ideias e referências"
+                              : "Trechos e anotações"}
                       </h2>
                       <div
                         className={

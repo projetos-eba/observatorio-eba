@@ -17,6 +17,14 @@ export const kinds = [
   "Ativo",
 ] as const;
 export const profiles = ["Antonio", "EBA Web", "Antonio e EBA Web"] as const;
+export const studyTopics = [
+  "Roteiros",
+  "Linha editorial",
+  "Ganchos",
+  "Produção",
+  "Entrega na câmera",
+  "Teste e retenção",
+] as const;
 export type MaterialKind = (typeof kinds)[number];
 export type Segment = {
   text: string;
@@ -45,6 +53,7 @@ export type MaterialData = {
   note: string;
   url: string;
   byline: string;
+  topic?: (typeof studyTopics)[number];
   segments: Segment[];
   related: string[];
   legacyStatus?: "planejada" | "producao" | "publicada";

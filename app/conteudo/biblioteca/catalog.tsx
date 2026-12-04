@@ -24,6 +24,7 @@ import {
   kinds,
   mediaUrl,
   profiles,
+  studyTopics,
   type CatalogItem,
   type Selection,
   type Summary,
@@ -101,6 +102,7 @@ export function MaterialPreview({
 type Filters = {
   term: string;
   kind: string;
+  topic: string;
   profile: string;
   order: string;
   page: number;
@@ -108,6 +110,7 @@ type Filters = {
 export const defaultFilters: Filters = {
   term: "",
   kind: "",
+  topic: "",
   profile: "",
   order: "",
   page: 1,
@@ -137,7 +140,7 @@ export function Catalog({
   retry: () => void;
   guide: string;
 }) {
-  const { term, kind, profile, order, page } = filters;
+  const { term, kind, topic, profile, order, page } = filters;
   const quick = [
     ["", "Tudo"],
     ["Vídeo", "Vídeos"],
@@ -166,6 +169,13 @@ export function Catalog({
           <Plus size={19} /> Adicionar material
         </button>
       </div>
+      <label className="bc-topic-filter">
+        Tema da curadoria
+        <select value={topic} onChange={(event) => update({ topic: event.target.value, kind: "" })}>
+          <option value="">Todos os temas</option>
+          {studyTopics.map((name) => <option key={name}>{name}</option>)}
+        </select>
+      </label>
       <div className="bc-categories" aria-label="Categorias mais usadas">
         {quick.map(([value, label]) => (
           <button
@@ -228,7 +238,7 @@ export function Catalog({
             : "Materiais"}
         </h2>
         <div className="bc-actions">
-          {(term || kind || profile || order) && (
+          {(term || kind || topic || profile || order) && (
             <button
               className="link-action"
               onClick={() => update(defaultFilters)}
