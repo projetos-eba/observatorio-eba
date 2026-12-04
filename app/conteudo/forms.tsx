@@ -38,6 +38,9 @@ import {
 } from "./model";
 import { cents, csvModel, resultPreview } from "./results-csv";
 
+import { ReferencePicker } from "./biblioteca/picker";
+import type { EditorialSeed, Selection } from "./biblioteca/model";
+
 export type Workflow =
   | "Produzir"
   | "Enviar para revisão"
@@ -46,7 +49,7 @@ export type Workflow =
   | "Avaliar"
   | "Comentar";
 export type Dialog =
-  | { type: "edition"; edit?: Edition; reuse?: Publication; decision?: string }
+  | { type: "edition"; edit?: Edition; seed?: EditorialSeed; reuse?: Publication; decision?: string }
   | { type: "asset"; edit?: Asset }
   | { type: "guide"; edit?: Directive }
   | { type: "assetApprove"; record: Asset }
@@ -155,6 +158,11 @@ export function HubForm({
   const [channel, setChannel] = useState<Channel>(
     idea?.channel || prior?.channel || "Instagram",
   );
+  const seed = dialog.type === "edition" ? dialog.seed : undefined;
+  const [library, setLibrary] = useState<Selection>(() => {
+    const refs = [...(prior?.library ?? []), ...(seed?.refs ?? [])];
+    return Array.from(new Map(refs.map((ref) => [ref.id, ref])).values());
+  });
   const [goal, setGoal] = useState<Goal>(
     (dialog.type === "result" ? dialog.edit?.goal : prior?.goal) ||
       "Lead confirmado",
@@ -276,6 +284,10 @@ export function HubForm({
             required: true,
           })}
           {area("brief", "Briefing e hipótese", leaf?.brief || precopy)}
+          <details className="cw" open={library.length > 0}>
+            <summary>Referências da Biblioteca{library.length > 0 && " (" + library.length + ")"}</summary>
+            <ReferencePicker brand={data.brand.id} refs={library} onChange={setLibrary} />
+          </details>
           {area(
             "plan",
             "Plano de medição",
@@ -689,6 +701,7 @@ export function HubForm({
               channel,
               goal,
               stage,
+              library: library.map(({ id, version }) => ({ id, version })),
               reuse: dialog.reuse?.id || "",
               assets: assets
                 .filter((a) => chosen.includes(pointerKey(a)))

@@ -14,6 +14,8 @@ import {
 import { Editorial, Today, Blank } from "./editorial";
 import { Evidence } from "./evidence";
 import { Library } from "./library";
+import { CreativeLibrary } from "./biblioteca/workspace";
+import { CreativeGuide } from "./biblioteca/journey";
 import { HubForm, type Dialog } from "./forms";
 import { nameUrl, type HubData } from "./model";
 import "../crm/workspace.css";
@@ -24,8 +26,11 @@ const navigation = [
   { id: "editorial", title: "Conteúdo", icon: FolderOpen },
   { id: "resultados", title: "Resultados", icon: ChartNoAxesCombined },
   { id: "marca", title: "Marca e ativos", icon: BookOpen },
+  { id: "biblioteca", title: "Biblioteca Visual", icon: BookOpen },
 ];
 const descriptions: Record<string, string> = {
+  biblioteca: "Encontre estudos, exemplos e referências para sua pauta.",
+  guia: "Aprenda a usar as referências da Biblioteca Visual em uma pauta.",
   hoje: "Acompanhe o que vai ao ar e transforme resultados confirmados em novos briefings.",
   editorial:
     "Organize entregas, aprove as versões e prepare os links de cada publicação.",
@@ -39,7 +44,7 @@ function getLocation() {
     view = query.get("vista");
   return {
     brand: query.get("marca") || "",
-    view: navigation.some((n) => n.id === view) ? view! : "hoje",
+    view: view === "guia" || navigation.some((n) => n.id === view) ? view! : "hoje",
     selected: query.get("id") || "",
     decision: query.get("decisao") || "",
   };
@@ -191,7 +196,7 @@ export default function HubPage() {
     if (change.kind === "results" && (change.rows as unknown[]).length === 1)
       take("resultados", String(change.correct || id));
   }
-  const view = navigation.find((n) => n.id === loc.view)!;
+  const view = loc.view === "guia" ? { id: "guia", title: "Guia da Biblioteca Visual" } : navigation.find((n) => n.id === loc.view)!;
   const links = navigation.map(({ id, title, icon: Icon }) => (
     <a
       key={id}
@@ -360,6 +365,8 @@ export default function HubPage() {
           {hub?.brand.active && (
             <>
               {loc.view === "hoje" && <Today data={hub} open={show} />}
+              {loc.view === "biblioteca" && <CreativeLibrary key={hub.brand.id} hub={hub} initial={loc.selected} open={show} />}
+              {loc.view === "guia" && <CreativeGuide hub={hub} open={show} />}
               {loc.view === "editorial" && (
                 <Editorial data={hub} selected={loc.selected} open={show} />
               )}

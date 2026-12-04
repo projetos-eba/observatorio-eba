@@ -1,0 +1,125 @@
+.bc,
+.bc-form,
+.bc-detail,
+.bc-selection,
+.bc-scene {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  align-content: start;
+}
+.bc-toolbar,
+.bc-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.bc-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+}
+.bc input,
+.bc textarea,
+.bc select,
+.bc-form input,
+.bc-form select,
+.bc-form textarea {
+  box-sizing: border-box;
+  min-width: 0;
+  background: var(--base, #111913);
+  color: var(--white, #f2f6ed);
+  border: 1px solid var(--stroke, #2b372d);
+  padding: 10px 12px;
+  border-radius: 7px;
+  font: inherit;
+}
+.bc :focus-visible,
+.bc-form :focus-visible {
+  outline: 2px solid var(--lime, #d2ff48);
+  outline-offset: 2px;
+}
+.bc-search input,
+.bc-form textarea {
+  width: 100%;
+}
+.bc-empty {
+  padding: 44px 15px;
+  text-align: center;
+}
+.bc-empty svg {
+  color: var(--lime);
+}
+.bc-detail video,
+.bc-detail img,
+.bc-detail object {
+  width: 100%;
+  max-height: 420px;
+  object-fit: contain;
+}
+.bc-detail object {
+  height: 410px;
+}
+.bc-detail h2 {
+  overflow-wrap: anywhere;
+}
+.bc-text {
+  white-space: pre-wrap;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.bc-text a,
+.bc-detail summary {
+  color: var(--lime);
+}
+.bc-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 12px;
+}
+.bc-form label,
+.bc-selection > label,
+.bc-asset {
+  display: grid;
+  gap: 6px;
+}
+.bc-scene,
+.bc-segment,
+.bc-proposal {
+  padding: 12px 0;
+  border-top: 1px solid var(--stroke);
+}
+.bc-form [role="alert"],
+.bc [role="alert"] {
+  color: #f4ca58;
+}
+.bc-embed {
+  width: 100%;
+  min-height: 320px;
+  border: 0;
+}
+.bc-selection {
+  scroll-margin-top: 65px;
+  border-color: #546a32;
+}
+.bc-form button {
+  justify-self: start;
+}
+.bc-actions button:disabled {
+  opacity: 0.5;
+}
+.bc-proposal > * {
+  margin: 6px 0;
+}
+.bc-detail .link-action {
+  white-space: normal;
+  text-align: left;
+}
+.bc-form input[type="checkbox"] {
+  width: auto;
+}
+.bc summary {
+  cursor: pointer;
+}

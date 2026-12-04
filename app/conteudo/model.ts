@@ -80,6 +80,7 @@ export type Asset = Entry & {
   proof: string;
 };
 export type Edition = Entry & {
+  library?: import("./biblioteca/model").Selection;
   title: string;
   brief: string;
   channel: Channel;
