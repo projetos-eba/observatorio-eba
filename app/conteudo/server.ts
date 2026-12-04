@@ -46,15 +46,7 @@ export function secureUrl(value: string) {
     return false;
   }
 }
-export async function fingerprint(value: string | ArrayBuffer) {
-  const bytes = await crypto.subtle.digest(
-    "SHA-256",
-    typeof value === "string" ? new TextEncoder().encode(value) : value,
-  );
-  return Array.from(new Uint8Array(bytes), (x) =>
-    x.toString(16).padStart(2, "0"),
-  ).join("");
-}
+export { fingerprint } from "../../lib/fingerprint";
 export async function brandsFor(session: WorkspaceSession) {
   const { db } = session;
   const scope = accountScope(session, "a.company");

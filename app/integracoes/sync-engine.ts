@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { decrypt, encrypt } from "./vault";
 import { today } from "../crm/model";
 import { graph, GraphError, type Credential } from "./graph";
 import { brand, providers, type Provider, type Resource } from "./model";
@@ -17,61 +17,12 @@ type Stored = {
   lockId: string;
   lockUntil: string;
 };
-const enc = new TextEncoder();
-const b64 = (b: ArrayBuffer | Uint8Array) =>
-  btoa(
-    Array.from(b instanceof Uint8Array ? b : new Uint8Array(b), (n) =>
-      String.fromCharCode(n),
-    ).join(""),
-  );
-const unbase = (s: string) =>
-  new Uint8Array(Array.from(atob(s), (v) => v.charCodeAt(0)));
-async function encryption() {
-  const key = env.EBA_INTEGRATION_KEY;
-  if (!key || !/^\p{ASCII_Hex_Digit}{64}$/u.test(key))
-    throw new Error(
-      "O cofre de integrações está indisponível. Confira a configuração do ambiente.",
-    );
-  return crypto.subtle.importKey(
-    "raw",
-    new Uint8Array(key.match(/../g)!.map((x) => parseInt(x, 16))),
-    "AES-GCM",
-    false,
-    ["encrypt", "decrypt"],
-  );
-}
-export async function seal(
-  value: Credential,
-  provider: Provider,
-  resource: string,
-) {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const data = await crypto.subtle.encrypt(
-    {
-      name: "AES-GCM",
-      iv,
-      additionalData: enc.encode([brand, provider, resource].join(":")),
-    },
-    await encryption(),
-    enc.encode(JSON.stringify(value)),
-  );
-  return b64(iv) + "." + b64(data);
+export function seal(value: Credential, provider: Provider, resource: string) {
+  return encrypt(value, [brand, provider, resource].join(":"));
 }
 async function unseal(row: Stored) {
   try {
-    const [iv, data] = row.credential!.split(".");
-    const result = await crypto.subtle.decrypt(
-      {
-        name: "AES-GCM",
-        iv: unbase(iv),
-        additionalData: enc.encode(
-          [brand, row.provider, row.resource].join(":"),
-        ),
-      },
-      await encryption(),
-      unbase(data),
-    );
-    return JSON.parse(new TextDecoder().decode(result)) as Credential;
+    return await decrypt(row.credential!, [brand, row.provider, row.resource].join(":")) as Credential;
   } catch {
     throw new GraphError(
       "A credencial local não pôde ser aberta. Confira a chave do ambiente ou troque a credencial.",
@@ -401,11 +352,11 @@ function nextMorning(now: Date) {
   if (date <= now) date.setUTCDate(date.getUTCDate() + 1);
   return date.getTime();
 }
-export async function daily(db: D1Database) {
+export async function daily(db: D1Database, respectSchedule = true) {
   const due = new Intl.DateTimeFormat("en-GB", {
     timeZone: "America/Sao_Paulo", hour: "2-digit", hourCycle: "h23",
   }).format(new Date());
-  if (Number(due) < 8) return;
+  if (respectSchedule && Number(due) < 8) return;
   const results = await Promise.allSettled(providers.map((provider) => syncProvider(db, provider, "daily")));
   if (results.some((result) => result.status === "rejected"))
     throw new Error("Uma ou mais conexões não puderam ser processadas.");

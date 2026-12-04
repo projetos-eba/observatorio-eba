@@ -254,8 +254,7 @@ export default function CrmPage() {
     setForm(null);
   }
   return (
-    <WorkspaceShell current="/crm" name={s?.members.find((member) => member.id === s.me)?.name}
-      search={query} setSearch={(value) => { updateSearch(value); if (value) setMine(false); }}>
+    <WorkspaceShell current="/crm" name={s?.members.find((member) => member.id === s.me)?.name}>
           <div className={"crm-intro operation-crm-intro" + (view === "funil" ? " funnel-intro" : "")}>
             <h1>CRM comercial<em>.</em></h1>
             {s && <button className="crm-primary" onClick={() => setForm("create")}><Plus size={18} /> Nova oportunidade</button>}
@@ -310,7 +309,7 @@ export default function CrmPage() {
                   {["Aberto", "Ganho", "Perdido", "Todos"].map((v) => <option key={v}>{v}</option>)}
                 </select></label>
               </div>}
-              {view === "funil" && <a className="operation-action funnel-mobile-jump" href="#crm-results">Ver próximos passos <ArrowRight size={15} /></a>}
+              {view === "funil" && <a className="operation-action funnel-jump" href="#crm-results">Ver próximos passos <ArrowRight size={15} /></a>}
               {view !== "jornada" && <section className={"operation-commercial" + (view === "funil" ? " funnel-summary" : "")} aria-label="Oportunidades abertas">
                 <div className="operation-revenue">
                   <h2 className="eyebrow">{view === "funil" ? "Recorrente em negociação" : "Receita recorrente em aberto"}</h2>

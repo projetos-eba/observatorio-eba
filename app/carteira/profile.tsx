@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { ArrowRight, ArrowUpRight, Plus } from "lucide-react";
 import { editionFor, type HubData } from "../conteudo/model";
 import { businessDay } from "../crm/model";
@@ -165,6 +165,15 @@ export function CustomerProfile({ account, data, show, link }: {
   account: Account; data: Portfolio; show: (form: Modal) => void; link: (id: string, linked: boolean) => void;
 }) {
   const [location, setLocation] = useState(readLocation);
+  const decisionShortcut = useRef(false);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (decisionShortcut.current || url.searchParams.get("acao") !== "decisao") return;
+    decisionShortcut.current = true;
+    url.searchParams.delete("acao");
+    window.history.replaceState(null, "", url);
+    show({ kind: "decision", account });
+  }, [account, show]);
   const baseUrl = accountUrl(account.company);
   const profile = profileFor(data, account.company);
   const measurements = data.measurements.filter((m) => m.company === account.company).sort((a, b) => b.week.localeCompare(a.week));

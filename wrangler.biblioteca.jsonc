@@ -1,0 +1,29 @@
+{
+  "name": "observatorio-eba-biblioteca",
+  "main": "worker/biblioteca/index.ts",
+  "compatibility_date": "2026-05-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "triggers": { "crons": ["* * * * *"] },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "observatorio-eba-producao",
+      "database_id": "1d6da975-e3ab-4c41-aa12-2926c49965df",
+    },
+  ],
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "site-creator-r2" }],
+  "containers": [
+    {
+      "class_name": "MediaProcessor",
+      "image": "./worker/biblioteca/Dockerfile",
+      "max_instances": 2,
+      "instance_type": "basic",
+    },
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "MEDIA", "class_name": "MediaProcessor" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MediaProcessor"] }],
+}

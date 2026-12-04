@@ -284,3 +284,169 @@ export const integrationPostLinks = sqliteTable("integration_post_links", {
   primaryKey({ columns: [t.brand, t.resource, t.media] }),
   uniqueIndex("integration_publication_unique").on(t.brand,t.publication),
 ]);
+
+export const workspaceReturnGoals = sqliteTable("workspace_return_goals", {
+  member: text().notNull().references(() => crmMembers.id),
+  week: text().notNull(),
+  target: integer().notNull(),
+}, (t) => [primaryKey({ columns: [t.member, t.week] })]);
+
+export const deliveryTasks = sqliteTable("delivery_tasks", {
+  id: text().primaryKey(),
+  company: text().notNull().references(() => crmAccounts.company),
+  deal: text().references(() => crmHandoffs.deal),
+  owner: text().notNull().references(() => crmMembers.id),
+  title: text().notNull(),
+  kind: text().notNull(),
+  status: text().notNull(),
+  due: text().notNull(),
+  estimate: integer(),
+  actual: integer(),
+  completed: text(),
+  revision: integer().notNull(),
+}, (t) => [index("delivery_tasks_company_due").on(t.company, t.due), index("delivery_tasks_completed").on(t.completed, t.company)]);
+
+export const deliveryCapacity = sqliteTable("delivery_capacity", {
+  member: text().notNull().references(() => crmMembers.id),
+  week: text().notNull(),
+  minutes: integer().notNull(),
+}, (t) => [primaryKey({ columns: [t.member, t.week] })]);
+
+export const deliveryFinance = sqliteTable("delivery_finance", {
+  company: text().notNull().references(() => crmAccounts.company),
+  month: text().notNull(),
+  revenue: integer().notNull(),
+  costs: integer().notNull(),
+  hourly: integer().notNull(),
+  revision: integer().notNull().default(1),
+}, (t) => [primaryKey({ columns: [t.company, t.month] })]);
+
+export const performanceSources = sqliteTable("performance_sources", {
+  id: text().primaryKey(),
+  company: text().notNull().references(() => crmAccounts.company),
+  provider: text().notNull(),
+  resource: text().notNull(),
+  config: text().notNull(),
+  credential: text(),
+  googleShared: integer().notNull().default(0),
+  generation: text().notNull(),
+  synced: text().notNull().default(""),
+  fromDay: text().notNull().default(""),
+  throughDay: text().notNull().default(""),
+  attempt: text().notNull().default(""),
+  lock: text().notNull().default(""),
+  error: text().notNull().default(""),
+}, (t) => [uniqueIndex("performance_source_resource").on(t.provider, t.resource), index("performance_source_company").on(t.company, t.provider)]);
+
+export const performanceDaily = sqliteTable("performance_daily", {
+  source: text().notNull().references(() => performanceSources.id, { onDelete: "cascade" }),
+  day: text().notNull(),
+  campaign: text().notNull(),
+  data: text().notNull(),
+}, (t) => [primaryKey({ columns: [t.source, t.day, t.campaign] })]);
+
+export const performanceTargets = sqliteTable("performance_targets", {
+  company: text().notNull().references(() => crmAccounts.company),
+  quarter: text().notNull(),
+  metric: text().notNull(),
+  target: integer().notNull(),
+}, (t) => [primaryKey({ columns: [t.company, t.quarter, t.metric] })]);
+
+export const performanceReviews = sqliteTable("performance_reviews", {
+  company: text().notNull().references(() => crmAccounts.company),
+  week: text().notNull(),
+  generated: text().notNull(),
+  data: text().notNull(),
+}, (t) => [primaryKey({ columns: [t.company, t.week] })]);
+
+export const radarNews = sqliteTable("radar_news", {
+  id: text().primaryKey(),
+  collector: text().notNull(),
+  groupId: text().notNull(),
+  url: text().notNull().unique(),
+  title: text().notNull(),
+  summary: text().notNull(),
+  source: text().notNull(),
+  sourceDate: text().notNull(),
+  firstSeen: text().notNull(),
+  lastSeen: text().notNull(),
+  relevance: integer().notNull(),
+  reason: text().notNull(),
+}, (t) => [index("radar_news_published").on(t.sourceDate, t.id), index("radar_news_group").on(t.groupId, t.sourceDate)]);
+
+export const radarNewsRuns = sqliteTable("radar_news_runs", {
+  trigger: text().notNull().default("unknown"),
+  slot: text().primaryKey(),
+  started: text().notNull(),
+  finished: text().notNull(),
+  data: text().notNull(),
+});
+
+export const experimentDecisions = sqliteTable("experiment_decisions", {
+  experiment: text().notNull(),
+  decision: text().notNull(),
+  company: text().notNull().references(() => crmAccounts.company),
+  member: text().notNull().references(() => crmMembers.id),
+  linkedAt: text().notNull(),
+}, (t) => [primaryKey({ columns: [t.experiment, t.decision] }), index("experiment_decisions_company").on(t.company)]);
+
+export const performanceGoogleGrants = sqliteTable("performance_google_grants", {
+  id: text().primaryKey(), member: text().notNull(), company: text().notNull(), provider: text().notNull(),
+  expires: text().notNull(), taken: integer().notNull().default(0), secret: text(),
+  agencyRevision: integer(),
+});
+
+export const performanceImports = sqliteTable("performance_imports", {
+  source: text().notNull().references(() => performanceSources.id, { onDelete: "cascade" }),
+  fromDay: text().notNull(), throughDay: text().notNull(),
+}, (t) => [primaryKey({ columns: [t.source, t.fromDay] })]);
+
+export const performanceGoogleSettings = sqliteTable("performance_google_settings", {
+  id: integer().primaryKey(),
+  email: text().notNull(),
+  credential: text().notNull(),
+  revision: integer().notNull(),
+  updatedAt: text().notNull(),
+  updatedBy: text().notNull(),
+});
+
+export const performanceGoogleAuthorizations = sqliteTable("performance_google_authorizations", {
+  provider: text().primaryKey(),
+  credential: text().notNull(),
+  generation: text().notNull(),
+  authorizedAt: text().notNull(),
+  expired: integer().notNull().default(0),
+});
+
+export const creativeMaterials = sqliteTable("creative_materials", {
+  brand: text().notNull(), id: text().notNull(), version: integer().notNull(),
+  title: text().notNull(), kind: text().notNull(), profile: text().notNull(), search: text().notNull(),
+  data: text().notNull(), author: text().notNull(), created: text().notNull(),
+}, t => [primaryKey({columns:[t.brand,t.id,t.version]}), index("creative_kind").on(t.brand,t.kind,t.title)]);
+
+export const creativeMuseKeys = sqliteTable("creative_muse_keys", {
+  brand: text().primaryKey().notNull(),
+  id: text().notNull(),
+  digest: text().notNull(),
+  created: text().notNull(),
+  author: text().notNull(),
+});
+
+export const creativeUploads = sqliteTable("creative_uploads", {
+  id: text().primaryKey(), brand: text().notNull(), member: text().notNull(), objectKey: text().notNull(),
+  uploadId: text().notNull(), name: text().notNull(), mime: text().notNull(), size: integer().notNull(),
+  created: text().notNull(), ready: integer().notNull().default(0),
+});
+export const creativeParts = sqliteTable("creative_parts", {
+  upload: text().notNull().references(()=>creativeUploads.id,{onDelete:"cascade"}), part: integer().notNull(), etag: text().notNull(),
+}, t=>[primaryKey({columns:[t.upload,t.part]})]);
+
+export const creativeProviders = sqliteTable("creative_providers", {
+  provider: text().primaryKey(), secret: text().notNull(), monthlyCents: integer().notNull(), enabled: integer().notNull(),
+  updatedBy: text().notNull(), updated: text().notNull(),
+});
+export const creativeJobs = sqliteTable("creative_jobs", {
+  id: text().primaryKey(), brand: text().notNull(), fingerprint: text().notNull(), provider: text().notNull(), month: text().notNull(),
+  member: text().notNull(), reserved: integer().notNull(), charged: integer().notNull().default(0),
+  state: text().notNull(), input: text().notNull(), output: text().notNull().default(''), created: text().notNull(), updated: text().notNull(),
+}, t=>[uniqueIndex("creative_job_once").on(t.brand,t.fingerprint),index("creative_job_queue").on(t.state,t.created)]);

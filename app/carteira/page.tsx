@@ -1,5 +1,7 @@
 /* eslint-disable @next/next/no-html-link-for-pages -- Use native navigation for the Cloudflare Pages build. */
 "use client";
+
+import { CommandButton } from "../workspace/command";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
@@ -283,6 +285,7 @@ export default function PortfolioPage() {
       </aside>
       <main id="portfolio-main" className="crm-main">
         <header className="crm-bar">
+          <CommandButton compact />
           <a href="/crm">CRM comercial</a>
           <span className="portfolio-breadcrumb">/</span>
           <b>Carteira</b><a href="/conteudo">Hub de Conteúdo</a>

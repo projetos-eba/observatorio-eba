@@ -1,3 +1,4 @@
+import { folded } from "./sql-search";
 import { z } from "zod";
 import { radarSeed } from "./radar-seed";
 import { validDate } from "../app/carteira/csv";
@@ -41,7 +42,7 @@ export const radarCollections = {
   }).strict(),
   tests: z.object({
     id, title, recordId: z.union([radarId, z.literal("")]).default(""),
-    hypothesis: long, metric: text, result: long, startDate: optionalDate, endDate: optionalDate,
+    hypothesis: long, metric: text, result: long, learning: long.optional(), startDate: optionalDate, endDate: optionalDate,
     status: z.enum(["Planejado", "Em andamento", "Concluído"]),
   }).strict().refine((row) => !row.startDate || !row.endDate || row.endDate >= row.startDate,
     "O encerramento deve ser igual ou posterior ao início."),
@@ -72,12 +73,6 @@ export function saveRecord(input: z.infer<typeof radarCollections.records>, prio
 }
 
 const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-const letters = ["aáàãâäÁÀÃÂÄ", "eéêèëÉÊÈË", "iíîìïÍÎÌÏ", "oóôõòöÓÔÕÒÖ", "uúüûùÚÜÛÙ", "cçÇ"];
-function folded(expression: string) {
-  return "lower(" + letters.reduce((sql, chars) =>
-    [...chars.slice(1)].reduce((value, char) => `replace(${value},'${char}','${chars[0]}')`, sql),
-    expression) + ")";
-}
 
 export async function radarHistory(db: D1Database, query: URLSearchParams) {
   const where = ["json_extract(r.data,'$.status') IN ('Analisado','Arquivado')"];

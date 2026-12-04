@@ -98,15 +98,15 @@
 .hub-home-grid {
   display: grid;
   grid-template-columns: 1.5fr 1fr;
-  gap: 22px;
-  margin-top: 14px;
+  gap: var(--space-panel);
+  margin-top: var(--space-panel);
 }
 .hub-section {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin: 20px 0 10px;
+  gap: var(--space-inline);
+  margin: var(--space-section) 0 var(--space-flow);
 }
 .hub-section h2 {
   font-size: 21px;
@@ -124,7 +124,7 @@
 }
 .hub-empty {
   text-align: center;
-  padding: 27px 15px;
+  padding: var(--space-section) var(--space-panel);
   background: radial-gradient(ellipse at 50% 135%, #253719, #121b14 75%);
 }
 .hub-empty svg {
@@ -146,7 +146,7 @@
   display: block;
 }
 .hub-empty button {
-  margin-top: 10px;
+  margin-top: var(--space-flow);
 }
 .hub-reuse .reuse-card + .reuse-card {
   margin-top: 8px;
@@ -186,7 +186,7 @@
 .hub-calendar-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-inline);
   flex-wrap: wrap;
 }
 .hub-actions {
@@ -194,7 +194,7 @@
 }
 .hub-tools {
   justify-content: space-between;
-  margin: 13px 0;
+  margin: var(--space-flow) 0 var(--space-panel);
 }
 .hub-tools .hub-actions {
   margin-top: 0;
@@ -239,13 +239,13 @@
 }
 .hub-calendar-bar {
   justify-content: space-between;
-  margin: 12px 0;
+  margin: var(--space-flow) 0;
   font-size: 13px;
 }
 .hub-calendar,
 .hub-board {
   display: grid;
-  gap: 5px;
+  gap: .5rem;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   overflow: auto;
 }
@@ -258,9 +258,14 @@
   border-radius: 7px;
   background: #111a13;
   min-height: 126px;
-  padding: 8px;
+  padding: var(--space-inline);
   min-width: 0;
 }
+.hub-calendar.is-empty > section { min-height: 0; }
+.hub-day:not(:has(.hub-piece)) h3 { margin-bottom: 0; }
+.hub-calendar + :is(.hub-week-empty, .hub-empty),
+.hub-board + .hub-empty { margin-top: var(--space-flow); }
+.hub-week-empty { color: var(--soft); padding: var(--space-inline) var(--space-flow); border: 1px dashed var(--stroke); border-radius: 8px; }
 .hub-calendar h3,
 .hub-board h3 {
   font-size: 13px;
@@ -467,12 +472,25 @@
   }
 }
 @media (max-width: 730px) {
+  .crm-bar.hub-bar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    justify-content: stretch;
+    gap: .5rem .65rem;
+    padding-block: .65rem;
+  }
+  .hub-bar .workspace-command {
+    grid-area: 2 / 1 / 3 / 3;
+    justify-self: start;
+    white-space: nowrap;
+  }
   .hub-bar > label {
+    grid-area: 2 / 3;
+    margin-left: 0;
     font-size: 0;
+    max-width: 43vw;
   }
-  .hub-bar {
-    gap: 6px;
-  }
+  .hub-bar select { max-width: 100%; }
   .hub .crm-mobile-nav {
     gap: 3px;
     overflow-x: auto;
@@ -580,4 +598,8 @@
   }
 }
 
-.hub-mobile-entry{display:none}@media(max-width:730px){.hub-mobile-entry{display:inline}}
+.hub-bar > .hub-mobile-entry { display: none; }
+@media (max-width: 730px) {
+  .hub-bar > .hub-mobile-entry { display: inline-flex; }
+  .hub-bar > b { white-space: normal; }
+}

@@ -18,9 +18,9 @@
   display: grid;
   grid-template-columns: 214px minmax(0, 1fr);
 }
-.crm-space :is(h1, h2, h3, p),
-.crm-modal :is(h2, h3, p),
-.crm-detail :is(h2, h3, p) {
+.crm-space :where(h1, h2, h3, p),
+.crm-modal :where(h2, h3, p),
+.crm-detail :where(h2, h3, p) {
   margin: 0;
 }
 .crm-space button,
@@ -131,8 +131,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 18px;
-  margin-bottom: 28px;
+  gap: var(--space-flow) var(--space-panel);
+  margin-bottom: var(--space-section);
 }
 .eyebrow,
 .crm-pulse small,
@@ -612,8 +612,8 @@
 .crm-fields {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 13px;
-  padding: 16px 24px;
+  gap: var(--space-flow);
+  padding: var(--space-panel) 24px;
 }
 .crm-fields .crm-fields {
   padding: 11px 0;
@@ -621,7 +621,7 @@
 .crm-fields label {
   display: grid;
   align-content: start;
-  gap: 5px;
+  gap: .45rem;
   min-width: 0;
   font-size: 12px;
   color: #cfdbca;

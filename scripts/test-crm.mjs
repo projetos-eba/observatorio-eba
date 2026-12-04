@@ -1,5 +1,6 @@
 // Run against an isolated local Worker. Only the disposable test database receives writes.
 import assert from "node:assert/strict";
+import { checkBiblioteca } from "./check-biblioteca.mjs";
 import { checkHub } from "./check-hub.mjs";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
@@ -32,6 +33,14 @@ const base = "http://" + host + ":" + port;
 const identity = (name) => ({
   "oai-authenticated-user-id": name,
   "oai-authenticated-user-email": name + "@example.test",
+});
+const view = async (path, person = "comercial") => {
+  const response = await fetch(base + path, { headers: identity(person) });
+  assert.equal(response.status, 200, await response.clone().text());
+  return response.json();
+};
+const workspaceWrite = (path, data, person = "comercial", method = "POST") => fetch(base + path, {
+  method, headers: { ...identity(person), origin: base, "content-type": "application/json" }, body: JSON.stringify(data),
 });
 let worker;
 try {
@@ -224,7 +233,60 @@ try {
   const pulse = await overview("comercial");
   assert.equal(pulse.clients, 1);
   assert.equal(pulse.monthly, 500000);
-  assert.equal(pulse.returns, 1);
+  assert.equal(pulse.returns, 0);
+  assert.equal((await overview("atendimento")).returns, 1);
+  assert.equal((await workspaceWrite("/api/visao-geral", { week: pulse.week, target: 13 }, "comercial", "PUT")).status, 200);
+  assert.equal((await overview("comercial")).goal, 13);
+  assert.equal((await overview("atendimento")).goal, 8);
+  assert.equal((await overview("comercial", "?semana=2025-01-06")).goal, 8);
+  assert((await view("/api/busca?q=empresa+piloto")).results.some((row) => row.kind === "Cliente"));
+  assert((await view("/api/busca?q=empresa+piloto")).results.some((row) => row.kind === "Oportunidade"));
+  assert.deepEqual((await view("/api/busca?q=empresa+piloto", "vizitante")).results, []);
+
+  const delivery = await view("/api/execucao", "atendimento");
+  const onboarding = delivery.tasks.filter((item) => item.deal === first);
+  assert(onboarding.length >= 3);
+  assert.equal(new Set(onboarding.map((item) => item.id)).size, onboarding.length);
+  assert(onboarding.every((item) => item.owner === "atendimento" && item.kind === "Onboarding"));
+  assert.deepEqual((await view("/api/execucao", "vizitante")).tasks, []);
+  const task = onboarding[0];
+  const change = { action: "update", id: task.id, revision: task.revision, status: "Concluída", owner: task.owner,
+    due: task.due, actual: 90, estimate: task.estimate };
+  assert.equal((await workspaceWrite("/api/execucao", change, "atendimento")).status, 200);
+  assert.equal((await workspaceWrite("/api/execucao", change, "atendimento")).status, 409);
+  assert.equal((await workspaceWrite("/api/execucao", { action: "finance", company: task.company, month: pulse.today.slice(0, 7),
+    revenue: 500000, costs: 50000, hourly: 10000 })).status, 200);
+  const profitability = (await view("/api/execucao")).finance.find((row) => row.company === task.company);
+  assert.equal(profitability.actual, 90);
+  assert.equal(profitability.revenue, 500000);
+  assert.equal(profitability.revision, 1);
+  const updatedFinance = { action: "finance", company: task.company, month: pulse.today.slice(0, 7),
+    revenue: 510000, costs: 52000, hourly: 10000, revision: profitability.revision };
+  const edits = await Promise.all([workspaceWrite("/api/execucao", updatedFinance),
+    workspaceWrite("/api/execucao", { ...updatedFinance, revenue: 550000 }, "ana")]);
+  assert.deepEqual(edits.map((response) => response.status).sort(), [200, 409]);
+  const winner = edits[0].ok ? updatedFinance : { ...updatedFinance, revenue: 550000 };
+  assert.equal((await workspaceWrite("/api/execucao", winner)).status, 200);
+  assert.equal((await view("/api/execucao")).finance.find((row) => row.company === task.company).revision, 2);
+  assert.equal((await workspaceWrite("/api/execucao", { action: "capacity", week: pulse.week, minutes: 120 }, "ana")).status, 200);
+  const idle = (await view("/api/execucao", "ana")).capacity.find((row) => row.owner === "ana");
+  assert.deepEqual([idle.pending, idle.available], [0, 120]);
+  assert(!(await view("/api/execucao", "atendimento")).capacity.some((row) => row.owner === "ana"));
+
+  const custom = { id: crypto.randomUUID(), action: "create", company: task.company, owner: task.owner,
+    title: "Produzir site de teste", kind: "Site", due: pulse.today, estimate: 120 };
+  assert.equal((await workspaceWrite("/api/execucao", custom)).status, 201);
+  assert.equal((await workspaceWrite("/api/execucao", custom)).status, 200);
+  assert.equal((await view("/api/execucao")).tasks.filter((item) => item.id === custom.id).length, 1);
+  const performance = await view("/api/performance");
+  assert(performance.opportunities.some((item) => item.company === task.company && item.value > 0));
+  assert.equal((await workspaceWrite("/api/performance", { action: "target", company: task.company,
+    quarter: performance.quarter, metric: "opportunities", target: 15 })).status, 200);
+  const quarterly = (await view("/api/performance")).targets.find((goal) => goal.company === task.company);
+  assert.equal(quarterly.target, 15);
+  assert(quarterly.actual > 0 && quarterly.trend.at(-1).value === quarterly.actual);
+  assert.deepEqual((await view("/api/performance", "vizitante")).targets, []);
+
   const report = async (person, category = "", week = pulse.week) => {
     const response = await fetch(base + "/api/crm?" + new URLSearchParams({ reativacao: week, categoria: category }),
       { headers: identity(person) });
@@ -247,7 +309,9 @@ try {
   })).status, 201);
   const withAgenda = await overview("comercial");
   assert(withAgenda.commitments.some((item) => item.id === scheduled && item.href.includes("acao=retorno")));
-  assert(withAgenda.priorities.some((item) => item.id === scheduled));
+  assert(withAgenda.priorities.some((item) => item.id === scheduled && item.urgency === "Hoje"));
+  assert.equal(withAgenda.recommendation.item.id, scheduled);
+  assert.match(withAgenda.recommendation.reason, /faltam 13 retornos/);
   const scoped = await overview("vizitante");
   assert.deepEqual([scoped.clients, scoped.monthly, scoped.returns, scoped.commitments.length], [0, 0, 0, 0]);
   const past = await overview("comercial", "?semana=2025-01-06");
@@ -274,6 +338,7 @@ try {
   assert.equal(moveEntries[0].at, moved.stageSince);
   await checkPortfolio(base, read, write);
   await checkHub(base);
+  await checkBiblioteca(base);
 
   console.log(
     "CRM e Visão geral validados: Proposta, retorno, reativação com evidência, ganho e agenda semanal por escopo.",
@@ -437,6 +502,10 @@ async function checkPortfolio(base, read, write) {
   })).status, 400);
   await apply(decisionFields);
   const decision = (await state()).decisions[0];
+  assert((await view("/api/busca?" + new URLSearchParams({ q: "empresa piloto" }))).results.some((item) => item.kind === "Decisão"));
+  assert.equal((await workspaceWrite("/api/experimentos", { experiment: "teste-feirao", decision: decision.id, linked: true })).status, 200);
+  assert((await view("/api/experimentos")).links.some((item) => item.id === decision.id && item.experiment === "teste-feirao"));
+  assert.equal((await fetch(base + "/api/experimentos", { headers: identity("vizitante") })).status, 403);
   const agenda = await fetch(base + "/api/visao-geral?semana=" + week, { headers: identity("atendimento") });
   assert((await agenda.json()).commitments.some((item) => item.href.endsWith("#decisao-" + decision.id)));
   const close = {

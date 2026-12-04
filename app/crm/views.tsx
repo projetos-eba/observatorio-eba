@@ -45,6 +45,15 @@ export function queueGroup(d: Deal, day: string) {
   if (!d.due || !d.next) return "Sem próximo passo";
   return d.due < day ? "Vencidos" : d.due === day ? "Hoje" : "Agendados";
 }
+function dealImpact(deal: Deal) {
+  return Number(deal.monthly) > 0 || Number(deal.once) > 0 || /Proposta|Negociação/i.test(deal.stage) ? 30 : 18;
+}
+function queueScore(deal: Deal, day: string) {
+  const demand = queueGroup(deal, day);
+  const urgency = demand === "Vencidos" ? 25 + Math.min(10, stageDays(deal.due + "T12:00:00Z", day) || 0) :
+    demand === "Hoje" ? 17 : demand === "Agendados" ? 4 : 0;
+  return dealImpact(deal) + urgency;
+}
 export function amount(list: Deal[], field: "monthly" | "once") {
   if (!list.length) return money(0);
   const known = list.flatMap((d) => (d[field] === null ? [] : [d[field]]));
@@ -80,11 +89,12 @@ export function Queue({
               ? "Nenhuma negociação aberta nesta fila."
               : "Use Nova oportunidade para registrar a empresa ou o contato da primeira conversa."}
         </p>
+        {!filtered && (state.deals.length ? <a href="/crm?vista=funil" className="crm-secondary">Revisar funil</a> :
+          <a href="/crm?acao=nova" className="crm-primary">Criar oportunidade</a>)}
       </div>
     );
-  const order = ["Vencidos", "Hoje", "Agendados", "Sem próximo passo"];
   const sorted = [...list].sort((a, b) =>
-    order.indexOf(queueGroup(a, day)) - order.indexOf(queueGroup(b, day)) ||
+    queueScore(b, day) - queueScore(a, day) ||
     a.due.localeCompare(b.due) || b.updated.localeCompare(a.updated));
   return <table className="operation-queue">
     <thead><tr><th scope="col">Empresa</th><th scope="col">Próximo passo</th><th scope="col">Prazo</th><th scope="col">Ação</th></tr></thead>
@@ -92,7 +102,7 @@ export function Queue({
       const group = queueGroup(d, day);
       return <tr key={d.id}>
         <th scope="row"><button className="deal-link" onClick={() => open(d)}>{dealName(state, d)}</button></th>
-        <td>{d.next || "Definir próximo passo"}</td>
+        <td>{d.next || "Definir próximo passo"}<small>Impacto {dealImpact(d) === 30 ? "alto" : "médio"}</small></td>
         <td>{group === "Vencidos" || group === "Hoje" ? <span className={"operation-due" + (group === "Vencidos" ? " overdue" : "")}>{group}</span> : dateLabel(d.due)}</td>
         <td><button className="crm-secondary" onClick={() => follow(d)}>Registrar retorno <ArrowRight size={16} /></button></td>
       </tr>;

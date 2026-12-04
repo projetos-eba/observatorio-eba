@@ -80,11 +80,13 @@ export type Asset = Entry & {
   proof: string;
 };
 export type Edition = Entry & {
+  library?: import("./biblioteca/model").Selection;
+  proposalOrigin?: import("./biblioteca/model").ProposalOrigin;
   title: string;
   brief: string;
   channel: Channel;
   format: Format;
-  goal: Goal;
+  goal: Goal | "Editorial";
   stage: Stage;
   owner: string;
   due: string;
@@ -109,7 +111,7 @@ export type Publication = Entry & {
   piece: string;
   edition: number;
   code: string;
-  destination: "Site" | "WhatsApp";
+  destination: "Site" | "WhatsApp" | "Canal";
   target: string;
   link: string;
   published: string;
@@ -246,7 +248,7 @@ export function assetIssue(
 }
 export function suggestion(data: HubData, publication: Publication) {
   const e = editionFor(data, publication);
-  if (!e || !publication.published) return null;
+  if (!e || !publication.published || e.goal === "Editorial") return null;
   const results = credited(data, publication, true),
     count = totals(results).count[e.goal];
   if (!count) return null;
@@ -312,6 +314,7 @@ export function generateLink(
   const url = new URL(target);
   if (url.protocol !== "https:" || url.username || url.password)
     throw Error("Informe uma URL HTTPS sem credenciais.");
+  if (destination === "Canal") return url.toString();
   url.searchParams.set("utm_source", channel.toLowerCase());
   url.searchParams.set("utm_medium", "content");
   url.searchParams.set(

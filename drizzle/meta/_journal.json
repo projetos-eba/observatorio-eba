@@ -57,6 +57,69 @@
       "when": 1795181630886,
       "tag": "0007_funil_e_passagem",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1795309929003,
+      "tag": "0008_metas_pessoais",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1795310099800,
+      "tag": "0009_producao",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1795310315056,
+      "tag": "0010_performance",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1795310661676,
+      "tag": "0011_radar_e_experimentos",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1795312199189,
+      "tag": "0012_revisao_financeira",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1795316310093,
+      "tag": "0013_performance_google_e_radar",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1795524918287,
+      "tag": "0014_google_agencia",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1796316512029,
+      "tag": "0015_biblioteca_criativa",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1796424374516,
+      "tag": "0016_muse_biblioteca",
+      "breakpoints": true
     }
   ]
 }

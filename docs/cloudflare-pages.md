@@ -1,39 +1,63 @@
-# Publicação do Hub na Cloudflare Pages
+# Publicação no Cloudflare Pages
 
-O projeto Pages `observatorio-eba` atende `hub.ebaagencia.com`. O build gera assets e o servidor Vinext em `dist/pages`; o servidor roda como Pages Functions em modo avançado.
+O projeto Pages `observatorio-eba` atende o [Hub da EBA](https://hub.ebaagencia.com/) em **Direct Upload**, com `main` como branch de produção. O merge no GitHub disponibiliza o commit para build. O deploy é feito separadamente pelo painel ou pelo Wrangler. [Documentação de Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/)
 
-## Preparação da conta
+## Antes do deploy
 
-1. Crie um projeto Pages com branch de produção `main` e um banco D1 exclusivo para o Hub. Reserve um bucket R2 privado para os arquivos do Hub. Use o ambiente de produção para os bindings `DB` e `BUCKET`.
-2. Aplique ao banco remoto os arquivos SQL de `drizzle/` com `wrangler d1 migrations apply`. Na configuração local usada pelo comando, indique o identificador do banco em `d1_databases`, `migrations_dir` como `drizzle` e preserve a tabela de controle de migrações do Wrangler. O procedimento inicia o banco com o esquema. A migração de dados locais precisa de uma exportação planejada com mapeamento de identidades e arquivos.
-3. Configure uma aplicação *Self-hosted* no Cloudflare Access para `hub.ebaagencia.com` e uma política que inclua somente as contas autorizadas. Cadastre `EBA_ACCESS_ISSUER` com o endereço completo `https://<equipe>.cloudflareaccess.com` e `EBA_ACCESS_AUDIENCE` com o AUD da aplicação. O servidor verifica assinatura, emissor, audiência e validade antes de atender páginas e APIs. Os endereços auxiliares do Pages redirecionam as navegações para o subdomínio canônico.
-4. Vincule `hub.ebaagencia.com` em **Workers & Pages → projeto → Custom domains**. Aguarde DNS e HTTPS ativos. Os demais registros do domínio podem permanecer como estão.
-5. Configure o primeiro administrador e, quando houver novos usuários, conceda os escopos no D1 antes de liberar o workspace. Consulte o [guia de operação](operacao-segura.md).
-6. Para conectar provedores com credenciais, use o secret `EBA_INTEGRATION_KEY` com 32 bytes codificados em 64 caracteres hexadecimais. Preserve essa chave ao atualizar o deploy para manter as credenciais acessíveis. O Worker agendado usa o mesmo D1 e o mesmo secret.
+1. Confirme o commit revisado que será publicado. No fluxo normal, use a versão mesclada na `main`.
+2. Confirme os bindings de produção em **Settings**. `DB` aponta para `observatorio-eba-producao` e `BUCKET` para o R2 privado do Hub. Mantenha `nodejs_compat`, a configuração **Fail closed** e as variáveis do Access.
+3. Consulte as migrações pendentes do D1 de produção. O arquivo `wrangler.sync.jsonc` já aponta para esse banco e para `drizzle/`.
 
-## Build e publicação
+   ```sh
+   npx --no-install wrangler d1 migrations list observatorio-eba-producao \
+     --remote --config wrangler.sync.jsonc
+   ```
 
-Use Node.js 22.13 ou superior. O projeto foi criado com **Direct Upload** e branch de produção `main`. Mantenha `nodejs_compat` e a opção **Fail closed** no ambiente de produção. O repositório privado no GitHub guarda o código-fonte. Cada atualização do Pages é enviada pelo painel ou pela CLI.
+   Se a release exigir mudança de esquema, confirme o banco, a lista e o ponto de recuperação. Aplique as migrações pendentes antes de publicar o código que depende delas.
 
-### Envio pelo painel
+   ```sh
+   npx --no-install wrangler d1 migrations apply observatorio-eba-producao \
+     --remote --config wrangler.sync.jsonc
+   ```
 
-Execute `npm ci` e `npm run build:pages:upload`. Essa opção gera um único módulo `_worker.js` para o painel. Verifique o pacote com `node scripts/check-pages.mjs dist/pages-upload` e compacte o conteúdo de `dist/pages-upload` para selecionar em **Create deployment → Production → Upload file**.
+A migração `0007_funil_e_passagem.sql` adiciona os campos de etapa, agendamento e proposta, além do índice de período. Ela foi aplicada e registrada no D1 de produção no lançamento do Funil. Confira `d1_migrations` e o esquema antes de repetir qualquer instrução manual. [Referência de migrações do D1](https://developers.cloudflare.com/d1/reference/migrations/)
 
-```sh
-cd dist/pages-upload
-zip -r ../observatorio-eba-pages.zip .
-```
+## Publicar pelo painel
 
-### Envio pelo Wrangler
-
-Execute `npm ci` e `npm run build:pages`. No deploy Pages, use o diretório `dist/pages` e a flag `nodejs_compat`.
-
-Na publicação direta, passe `--no-bundle` para preservar os módulos gerados pelo Vinext. Use `--config` apontando para a configuração do Pages, pois o Vite também gera uma configuração de Workers em `dist/server` para a prévia local.
+Na raiz do checkout do commit selecionado, use o Node indicado no [README](../README.md#ambiente-local).
 
 ```sh
-npx wrangler pages deploy dist/pages --project-name observatorio-eba --branch main --no-bundle --config wrangler.pages.jsonc
+npm run install:ci
+npm run build:pages:upload
+node scripts/check-pages.mjs dist/pages-upload
+
+release=$(git rev-parse --short HEAD)
+(cd dist/pages-upload && zip -rq -FS "../observatorio-eba-pages-$release.zip" .)
+unzip -tq "dist/observatorio-eba-pages-$release.zip"
 ```
 
-Uma configuração de Pages usada pela CLI precisa declarar `pages_build_output_dir: "./dist/pages"`, `name`, a data e flags de compatibilidade e os bindings de produção. Para um projeto que já tem os bindings salvos no painel, `wrangler pages download config observatorio-eba` exporta a configuração atual. Mantenha secrets no painel.
+Em **Workers & Pages → observatorio-eba → Deployments**, clique em **Create deployment**, selecione **Production** e envie o ZIP de `dist/`. Aguarde o upload e clique em **Save and deploy**. O ZIP contém os assets e o arquivo único `_worker.js` do modo avançado.
 
-Depois de publicar, verifique o login, abra Radar, CRM, Carteira, Conteúdo e Integrações e grave um registro de teste. Valide a leitura de um arquivo via Hub e confirme que navegadores sem autenticação recebem a tela de login ou uma resposta de bloqueio.
+## Publicar pelo Wrangler
+
+Use uma sessão com acesso ao Pages. A gestão de migrações exige acesso ao D1. Se o Wrangler acusar escopo insuficiente, renove a sessão com o acesso apropriado ou use o painel autenticado. O comando `wrangler pages download config observatorio-eba` exporta a configuração do projeto. Use uma cópia local chamada `wrangler.pages.jsonc`, na raiz, com os bindings de produção e `pages_build_output_dir` apontando para `./dist/pages`. Mantenha os segredos no painel.
+
+```sh
+npm run build:pages
+node scripts/check-pages.mjs dist/pages
+npx --no-install wrangler pages deploy dist/pages \
+  --project-name observatorio-eba --branch main --no-bundle \
+  --config wrangler.pages.jsonc
+```
+
+## Conferir no domínio
+
+- Confirme o sucesso em **Deployments** e abra o domínio autenticado. Faça os cliques pelo menu até **CRM → Jornada → Vendas concluídas** e **Clientes**. Confira também o Radar, o Hub de Conteúdo e Integrações.
+- Em mudança visual, verifique a versão entregue no domínio. Estilos compartilhados que precisam acompanhar o build ficam no CSS versionado de `app/globals.css`. Uma folha estática servida de cache pode atrasar a aparência nova mesmo com o deploy concluído.
+- Em sessão sem login, confirme o redirecionamento ao Access ou o bloqueio. Se a nova publicação falhar na verificação, confira o deploy anterior no Pages e a compatibilidade com o esquema antes de restaurá-lo.
+
+## Configuração inicial e recuperação
+
+Para provisionar o ambiente, vincule o subdomínio em **Custom domains** e configure a aplicação *Self-hosted* no Cloudflare Access com a política da equipe. Defina `EBA_ACCESS_ISSUER` como a URL completa do domínio da equipe no Access e `EBA_ACCESS_AUDIENCE` como o AUD da aplicação. A entrada do Worker valida identidade e redireciona os endereços auxiliares para o domínio canônico.
+
+Crie os bindings de produção e aplique a sequência de migrações pelo Wrangler. A transferência de dados a partir da prévia exige mapear identidades e arquivos. Em ambientes com conexões ativas, preserve o secret `EBA_INTEGRATION_KEY` entre deploys e use o mesmo valor no Worker agendado. Veja o [guia de operação segura](operacao-segura.md).

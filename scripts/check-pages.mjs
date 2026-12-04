@@ -3,6 +3,7 @@ import { generateKeyPairSync, sign } from "node:crypto";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { Miniflare, Response } from "miniflare";
+import { checkMuse } from "./check-muse.mjs";
 
 const origin = "https://hub.ebaagencia.com";
 const issuer = "https://eba-test.cloudflareaccess.com";
@@ -39,7 +40,7 @@ const runtime = new Miniflare({
   serviceBindings: {
     async ASSETS(request) {
       const path = new URL(request.url).pathname;
-      assert.equal(path, "/eba-theme.css");
+      assert(["/eba-theme.css", "/platforms/instagram.svg", "/platforms/meta.svg", "/platforms/whatsapp.svg"].includes(path));
       return new Response(await readFile(resolve(dist, path.slice(1)), "utf8"));
     },
   },
@@ -74,7 +75,13 @@ try {
   assert.equal((await runtime.dispatchFetch("https://observatorio-eba.pages.dev/api/store", { method: "PUT" })).status, 403);
   const headers = { ...spoofed, "Cf-Access-Jwt-Assertion": token };
   assert.equal((await call("/eba-theme.css", { headers })).status, 200);
-  for (const path of ["/", "/radar", "/api/visao-geral", "/crm", "/carteira", "/conteudo", "/integracoes", "/api/store", "/api/crm", "/api/carteira", "/api/conteudo", "/api/integracoes"]) {
+  for (const icon of ["instagram", "meta", "whatsapp"]) {
+    const response = await call("/platforms/" + icon + ".svg", { headers });
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /<svg /);
+  }
+  for (const path of ["/", "/radar", "/radar/fontes", "/execucao", "/performance", "/experimentos", "/api/busca",
+    "/api/execucao", "/api/performance", "/api/experimentos", "/api/sources", "/api/visao-geral", "/crm", "/carteira", "/conteudo", "/integracoes", "/api/store", "/api/crm", "/api/carteira", "/api/conteudo", "/api/integracoes"]) {
     const response = await call(path, { headers });
     assert.equal(response.status, 200, path);
     assert.equal(response.headers.get("cache-control"), "private, no-store", path);
@@ -112,6 +119,8 @@ try {
   for (const path of ["/api/store", "/api/integracoes", "/api/conteudo"]) {
     assert.equal((await call(path, { headers: unscoped })).status, 403, path);
   }
+  const scoped = { "Cf-Access-Jwt-Assertion": signToken({ ...validClaims, sub: "reader", email: "reader@example.com" }) };
+  await checkMuse({ call, db, origin, headers, unscoped, scoped, spoofed });
   console.log("Pages: rotas, assets, migrações, permissões, validação por coleção, autoria e busca paginada verificadas.");
 } finally {
   await runtime.dispose();

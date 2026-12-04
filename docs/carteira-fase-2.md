@@ -1,20 +1,27 @@
-# Fase 2 da Carteira e Método PICO
+# Clientes e plano PICO
 
-## Reunião de carteira
+**Clientes** abre a lista da carteira. A conta nasce de uma venda ganha no CRM. Vendas adicionais da mesma empresa aparecem como contratos na mesma ficha, cada uma com seu vínculo comercial.
 
-1. Ganhe uma oportunidade no CRM. Em **Carteira → Contas**, configure o nicho, responsável, taxa principal, meta e etapa do PICO em foco. Vendas seguintes da mesma empresa aparecem como contratos na mesma conta.
-2. Registre as contagens e a fonte para a última semana completa. A ficha calcula a taxa principal, a variação em pontos percentuais e o menor avanço disponível do funil. Use a mesma definição de contagem para comparar semanas.
-3. Abra **Pauta da semana**. Revise as pendências, registre a decisão e indique o próximo passo, responsável e data de revisão. Em **Análises do Radar**, verifique as sugestões de nicho e etapa, consulte a fonte e vincule as que sustentam a decisão.
-4. Em **Fechar pauta**, escolha os participantes e marque cada conta como discutida ou adiada. A ata guarda as evidências e os dados exibidos no fechamento. Retome as ações na data de revisão e registre o resultado na ficha.
+## Rotina da conta
 
-## Importação de indicadores
+1. Na ficha, escolha **Configurar indicador** ou abra **Plano PICO**. Defina nicho, responsável, taxa principal, meta e etapa em foco.
+2. Use **Registrar medição** para informar contagens e fonte de uma semana completa. A **Visão geral** da ficha compara a medição semanal mais recente com a meta de 90 dias. Em **Resultados**, consulte outras semanas, a variação em pontos percentuais, o menor avanço disponível do funil e as versões anteriores.
+3. A partir de uma medição, use **Criar decisão PICO**. A decisão preserva a semana e a versão da evidência. Defina próximo passo, responsável e data de revisão para colocar a decisão na agenda da Visão geral. Use **Criar briefing desta decisão** para enviar o contexto ao Hub de Conteúdo.
+4. Em **Plano PICO**, consulte as análises sugeridas de acordo com o nicho e a etapa em foco. O **Histórico** da ficha leva ao evento no CRM ou à versão da decisão ou medição.
 
-Baixe o CSV modelo em **Importar CSV**. Use o ID da ficha de cada conta já configurada e informe a semana pela segunda-feira em formato `AAAA-MM-DD`. A sequência de contagens sempre corresponde às quatro etapas do funil da conta. Células vazias representam dados ausentes. Use zero para uma contagem observada de zero. A prévia sinaliza registros repetidos e correções. O limite é de 50 medições por arquivo e o lote é gravado em conjunto.
+A **Passagem para atendimento** reúne escopo, responsável e primeiro compromisso. A proposta abre pelo link cadastrado. Para vendas sem URL, a ficha aponta para a venda no CRM.
 
-## Banco e ambiente local
+## Reunião e importação
 
-Em um banco que já executa a Fase 1, aplique a migração `0003_chemical_king_bedlam.sql` pelo mesmo comando local do README. A área está em `/carteira`. Use `?vista=contas&conta=<id>` para a ficha e `?vista=atas&ata=<segunda-feira>` para uma ata.
+Abra **Pauta da semana** para revisar pendências e registrar próximos passos. Quem administra o workspace pode fechar a pauta, indicar os participantes e marcar as contas como discutidas ou adiadas. **Atas** guarda uma cópia das evidências e decisões no momento do fechamento.
 
-A API `GET /api/carteira` retorna as contas ganhas, medições, decisões, análises concluídas e reunião atual. `POST /api/carteira` usa a revisão que a pessoa abriu. O recibo do pedido permite retentativas, e a revisão protege a importação e a ata de alterações concorrentes. Medições e decisões têm histórico de revisões. Cada ata guarda uma cópia das referências, contagens e decisões discutidas.
+Em **Importar CSV**, baixe o modelo e use o ID da conta configurada. Informe a segunda-feira da semana em formato `AAAA-MM-DD` e as quatro contagens na ordem do funil da conta. Uma célula vazia significa dado ausente. Use zero para um zero observado. A prévia sinaliza registros repetidos e correções. Cada lote admite até 50 medições.
 
-Após o build, execute `node scripts/test-crm.mjs` para validar com o D1 descartável. A versão local usa os registros existentes na pasta `.wrangler/state`.
+| Destino | Rota |
+| --- | --- |
+| Lista de clientes | `/carteira?vista=contas` |
+| Ficha | `/carteira?vista=contas&conta=<id>` |
+| Pauta da semana | `/carteira` |
+| Atas e ata específica | `/carteira?vista=atas` e `/carteira?vista=atas&ata=<segunda-feira>` |
+
+O [guia de arquitetura](arquitetura.md) descreve as APIs e o controle das revisões.

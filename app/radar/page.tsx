@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { preload } from "react-dom";
 import { radarSeed } from "../../lib/radar-seed";
 
 export default function RadarPage() {
+  preload("/radar.webp", { as: "image" });
   const initialized = useRef(false);
   useEffect(() => {
     if (initialized.current) return;

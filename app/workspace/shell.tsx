@@ -1,11 +1,13 @@
 /* eslint-disable @next/next/no-html-link-for-pages -- Use native navigation for the Cloudflare Pages build. */
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   BookOpen, ChartNoAxesCombined, FlaskConical, Layers, LayoutGrid, Menu,
-  PanelLeft, Plug, Plus, Search, Target, UserRound,
+  PanelLeft, Plug, Plus, Target, UserRound,
 } from "lucide-react";
+
+import { CommandButton } from "./command";
 
 // Use document navigation because Vinext client transitions fail in the Pages build.
 const links = [
@@ -14,33 +16,27 @@ const links = [
     { title: "CRM comercial", href: "/crm", icon: UserRound },
     { title: "Clientes", href: "/carteira?vista=contas", icon: Layers },
     { title: "Hub de Conteúdo", href: "/conteudo", icon: BookOpen },
+    { title: "Execução", href: "/execucao", icon: Layers },
+    { title: "Performance", href: "/performance", icon: ChartNoAxesCombined },
   ] },
   { label: "Inteligência", items: [
-    { title: "Radar de novidades", href: "/radar#radar", icon: Target },
+    { title: "Radar de novidades", href: "/radar/fontes", icon: Target },
     { title: "Comparativo", href: "/radar#compare", icon: ChartNoAxesCombined },
-    { title: "Laboratório de testes", href: "/radar#tests", icon: FlaskConical },
+    { title: "Memória de experimentos", href: "/experimentos", icon: FlaskConical },
     { title: "Banco de insights", href: "/radar#insights", icon: Layers },
   ] },
 ];
 
-export function WorkspaceShell({ current, name, search, setSearch, create, title: pageTitle, children }: {
-  current: "/" | "/crm" | "/carteira";
+export function WorkspaceShell({ current, name, create, title: pageTitle, children }: {
+  current: "/" | "/crm" | "/carteira" | "/radar/fontes" | "/execucao" | "/performance" | "/experimentos";
   title?: string;
   name?: string;
-  search?: string;
-  setSearch?: (value: string) => void;
   create?: () => void;
   children: ReactNode;
 }) {
   const [menu, setMenu] = useState(false);
-  const [term, setTerm] = useState("");
   const title = pageTitle || (current === "/" ? "Visão geral" : current === "/crm" ? "CRM comercial" : "Clientes");
   const initials = name?.split("@")[0].split(/[ ._-]+/).map((word) => word[0]).slice(0, 2).join("").toUpperCase();
-  function submit(event: FormEvent) {
-    if (!setSearch) return;
-    event.preventDefault();
-    document.getElementById("crm-results")?.focus();
-  }
   return <div className="crm-space eba-operation">
     <a className="skip" href="#workspace-main">Ir ao conteúdo</a>
     <aside id="workspace-navigation" className={menu ? "crm-side menu-visible" : "crm-side"}>
@@ -64,10 +60,7 @@ export function WorkspaceShell({ current, name, search, setSearch, create, title
           <PanelLeft className="workspace-panel-icon" size={17} aria-hidden="true" />
           {current === "/carteira" ? <a className="workspace-crumb-parent" href="/carteira?vista=contas">Clientes</a> : <span className="workspace-crumb-parent">EBA Growth</span>}<span aria-hidden="true">/</span><b>{title}</b>
         </div>
-        <form action="/crm" className="crm-search workspace-search" onSubmit={submit}>
-          <Search size={17} aria-hidden="true" />
-          <input aria-label="Buscar empresa ou contato" name="busca" type="search" placeholder="Buscar empresa ou contato" value={search ?? term} onChange={(event) => (setSearch || setTerm)(event.target.value)} />
-        </form>
+        <CommandButton />
         {current === "/" && (create ?
           <button type="button" className="crm-secondary workspace-create" onClick={create}><Plus size={17} />Criar</button> :
           <a href="/crm?acao=nova" className="crm-secondary workspace-create"><Plus size={17} />Criar</a>)}

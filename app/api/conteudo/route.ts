@@ -1,3 +1,4 @@
+import { refSchema, material, requireReviewed, LibraryError } from "../../conteudo/biblioteca/server";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { canAccessBrand, getCrmMember } from "../../crm/session";
@@ -82,7 +83,9 @@ const edition = z.object({
   brief: long.min(1),
   channel: z.enum(channels),
   format: z.enum(formats),
-  goal: z.enum(outcomes),
+  library: z.array(refSchema).max(20).optional(),
+  proposalOrigin: z.object({job:uuid,index:z.number().int().min(0).max(2)}).optional(),
+  goal: z.enum([...outcomes,"Editorial"]),
   stage: z.enum(pico),
   owner: required,
   due: date,
@@ -124,7 +127,7 @@ const changes = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("prepare"),
     piece: uuid,
-    destination: z.enum(["Site", "WhatsApp"]),
+    destination: z.enum(["Site", "WhatsApp", "Canal"]),
     target: z.string().trim().min(1).max(3000),
     message: z.string().trim().max(1000),
   }),
@@ -374,6 +377,15 @@ export async function POST(request: Request) {
           .find(Boolean);
         if (issue) return fail(issue);
         const prior = old && editionFor(state, old);
+        const library = input.library ? await Promise.all(input.library.map(async ref=>{
+          const {id,version,title,kind,profile}=requireReviewed(await material(db,brand,ref.id,ref.version));
+          return {id,version,title,kind,profile};
+        })) : prior?.library;
+        const proposalOrigin=input.proposalOrigin||prior?.proposalOrigin;
+        if(proposalOrigin){
+          const valid=await db.prepare("SELECT json_type(output,?) present FROM creative_jobs WHERE id=? AND brand=? AND state='done'").bind("$.proposals["+proposalOrigin.index+"]",proposalOrigin.job,brand).first<{present:string|null}>();
+          if(valid?.present!=="object")return fail("Proposta indisponível nesta marca.");
+        }
         let basis = prior?.basis || "",
           parent = prior?.parent || "",
           originPublication = prior?.originPublication || "";
@@ -406,6 +418,8 @@ export async function POST(request: Request) {
           parent,
           basis,
           originPublication,
+          library,
+          proposalOrigin,
           guides,
         });
         save("piece", key, {
@@ -596,7 +610,8 @@ export async function POST(request: Request) {
       throw error;
     }
     return reply({ version: seq, id });
-  } catch {
+  } catch (err) {
+    if(err instanceof LibraryError) return fail(err.message,err.status);
     return fail("Não foi possível confirmar a gravação. Tente novamente.", 503);
   }
 }

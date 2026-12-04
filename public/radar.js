@@ -31,7 +31,7 @@
   const emptyFilters = () => ({theme:"",source:"",stage:"",impact:"",niche:"",period:"",from:"",to:""});
   let section = currentSection(), filters=emptyFilters(), filterOpen=false, filterDraft=null, week=thisWeek(), weekOffset=0;
   let historyPage=1,historyRequest=0,historyTimer;
-  let query="",tabState="",connected=false, sidebar=false, feedMode=false, feedState="idle",feedResponse=null,feedId=0;
+  let query="",tabState="",connected=false, sidebar=false;
   let compA=addDays(thisWeek(),-7),compB=thisWeek(),leftRecord="",rightRecord="";
   function hydrate(entries){
     for(const key of Object.keys(data)) data[key] = (seed[key]||[]).map(r=>({...r}));
@@ -83,7 +83,7 @@
   function logo(){return '<div class="brand"><span class="brand-eba">eba<span>.</span></span><i></i><span class="brand-growth">GROWTH</span></div>';}
   function navGroup(title,ids){return '<div class="navgroup"><h2>'+title+'</h2>'+ids.map(id=>'<a href="#'+id+'" class="nav-item '+(section===id?'active':'')+'"'+(section===id?' aria-current="page"':'')+'>'+icon(sections[id][1],18)+'<span>'+sections[id][0]+'</span>'+(id==="weekly"?'<small>'+data.records.filter(pending).length+'</small>':'')+'</a>').join("")+'</div>';}
   function shell(){
-    root.innerHTML='<a class="skip" href="#conteudo">Ir ao conteúdo</a><div class="frame"><button class="scrim" data-action="menu" aria-label="Fechar menu"></button><aside class="side" id="sidenav"><a class="brand-link" href="/" aria-label="EBA Growth, visão geral">'+logo()+'</a><nav aria-label="Menu principal">'+'<div class="navgroup"><h2>Workspace</h2><a href="/" class="nav-item">'+icon("grid",18)+'<span>Visão geral</span></a></div>'+navGroup("Radar",["overview","radar","weekly"])+'<div class="navgroup"><h2>Comercial</h2><a href="/crm" class="nav-item">'+icon("user",18)+'<span>CRM comercial</span></a><a href="/carteira?vista=contas" class="nav-item">'+icon("layers",18)+'<span>Clientes</span></a><a href="/conteudo" class="nav-item">'+icon("book",18)+'<span>Hub de Conteúdo</span></a><a href="/integracoes" class="nav-item">'+icon("link",18)+'<span>Integrações</span></a></div>'+navGroup("Inteligência",["compare","tests","insights","history"])+'</nav><div class="workspace"><span class="work-icon">'+icon("layers",19)+'</span><div><b>EBA Aceleradora</b><small>Workspace privado</small></div>'+icon("lock",13)+'</div></aside><div class="canvas"><header class="topbar"><div class="crumb"><button class="menu-btn icon-btn" data-action="menu" aria-label="Abrir menu" aria-controls="sidenav">'+icon("menu")+'</button><span class="desktop-crumb">'+icon("panel",16)+'</span><span class="crumb-parent">Workspace</span><span class="slash">/</span><b>'+sections[section][0]+'</b></div><div class="top-actions"><span class="today">'+icon("calendar",15)+fmt(today(),{day:"numeric",month:"long",year:"numeric"})+'</span><button class="add-btn" data-action="newRecord">'+icon("plus",15)+'Nova análise</button></div></header><main id="conteudo" class="content" tabindex="-1"></main><footer class="foot"><span>EBA Growth</span><span>Observatório de performance</span></footer></div></div><div id="feedback" class="toast" role="status" aria-live="polite"></div>';
+    root.innerHTML='<a class="skip" href="#conteudo">Ir ao conteúdo</a><div class="frame"><button class="scrim" data-action="menu" aria-label="Fechar menu"></button><aside class="side" id="sidenav"><a class="brand-link" href="/" aria-label="EBA Growth, visão geral">'+logo()+'</a><nav aria-label="Menu principal">'+'<div class="navgroup"><h2>Workspace</h2><a href="/" class="nav-item">'+icon("grid",18)+'<span>Visão geral</span></a></div>'+navGroup("Radar",["overview","radar","weekly"])+'<div class="navgroup"><h2>Comercial</h2><a href="/crm" class="nav-item">'+icon("user",18)+'<span>CRM comercial</span></a><a href="/carteira?vista=contas" class="nav-item">'+icon("layers",18)+'<span>Clientes</span></a><a href="/conteudo" class="nav-item">'+icon("book",18)+'<span>Hub de Conteúdo</span></a><a href="/integracoes" class="nav-item">'+icon("link",18)+'<span>Integrações</span></a></div>'+navGroup("Inteligência",["compare","tests","insights","history"])+'<div class="navgroup"><a href="/experimentos" class="nav-item">'+icon("grid",18)+'<span>Memória de experimentos</span></a></div></nav><div class="workspace"><span class="work-icon">'+icon("layers",19)+'</span><div><b>EBA Aceleradora</b><small>Workspace privado</small></div>'+icon("lock",13)+'</div></aside><div class="canvas"><header class="topbar"><div class="crumb"><button class="menu-btn icon-btn" data-action="menu" aria-label="Abrir menu" aria-controls="sidenav">'+icon("menu")+'</button><span class="desktop-crumb">'+icon("panel",16)+'</span><span class="crumb-parent">Workspace</span><span class="slash">/</span><b>'+sections[section][0]+'</b></div><div class="top-actions"><span class="today">'+icon("calendar",15)+fmt(today(),{day:"numeric",month:"long",year:"numeric"})+'</span><button class="add-btn" data-action="newRecord">'+icon("plus",15)+'Nova análise</button></div></header><main id="conteudo" class="content" tabindex="-1"></main><footer class="foot"><span>EBA Growth</span><span>Observatório de performance</span></footer></div></div><div id="feedback" class="toast" role="status" aria-live="polite"></div>';
   }
   function periodLabel(start){const end=addDays(start,6); return start.slice(0,7)===end.slice(0,7)?start.slice(-2)+" — "+fmt(end):fmt(start)+" — "+fmt(end);}
   function weekBar(){return '<div class="week-switch"><span class="wk-select">'+icon("calendar",14)+'<select aria-label="Semana de referência" data-control="week">'+[[0,"Esta semana"],[-1,"Semana passada"],[-2,"Há 2 semanas"],[-3,"Há 3 semanas"]].map(([i,s])=>'<option value="'+i+'"'+sel(i,weekOffset)+'>'+s+'</option>').join("")+'</select></span></div>';}
@@ -188,7 +188,7 @@
   function radarPage(){
     const isHistory=section==="history",isWeekly=section==="weekly";
     const title=sections[section][0],desc=isHistory?"Pesquise decisões, responsáveis e aprendizados das análises concluídas.":isWeekly?"Pendências da semana e de períodos anteriores, em ordem de prioridade.":"Acompanhe as mudanças nas plataformas e avalie o impacto em cada etapa do PICO.";
-    return pageHead(title,desc,isWeekly?weekBar():isHistory?"":'<button class="outline-btn" data-action="sources">'+icon("rss",16)+'Consultar fontes</button>')+(isWeekly?pulseWeekly():'')+searchBar("Buscar por assunto, fonte ou decisão…")+filterPanel()+activeFilterChips()+tabs(isHistory?["Todos","Analisado","Arquivado"]:isWeekly?["Todos","A avaliar","Em avaliação"]:["Todos","A avaliar","Em avaliação","Analisado","Arquivado"],tabState||"Todos")+'<section id="results" aria-label="Análises">'+listResult()+'</section>';
+    return pageHead(title,desc,isWeekly?weekBar():isHistory?"":'<a class="outline-btn" href="/radar/fontes">'+icon("rss",16)+'Consultar fontes</a>')+(isWeekly?pulseWeekly():'')+searchBar("Buscar por assunto, fonte ou decisão…")+filterPanel()+activeFilterChips()+tabs(isHistory?["Todos","Analisado","Arquivado"]:isWeekly?["Todos","A avaliar","Em avaliação"]:["Todos","A avaliar","Em avaliação","Analisado","Arquivado"],tabState||"Todos")+'<section id="results" aria-label="Análises">'+listResult()+'</section>';
   }
   function pulseWeekly(){const until=addDays(week,6);return '<div class="week-intro"><span>'+icon("calendar",19)+periodLabel(week)+'</span><b>'+pad(data.records.filter(r=>pending(r)&&r.date<=until).length)+'</b><span>pendências até o fim da semana</span></div>';}
   function collectionPage(){
@@ -221,30 +221,15 @@
     return pageHead("Comparativo","Compare o volume de novidades por semana e examine duas mudanças lado a lado.")+
       '<section class="compare-box"><div class="section-head"><h2>Evolução por período</h2></div><div class="date-picks">'+datePick("Semana A",compA)+datePick("Semana B",compB)+'</div><div class="table-wrap"><table><thead><tr><th>Indicador</th><th>'+periodLabel(compA)+'</th><th>'+periodLabel(compB)+'</th><th>Variação</th></tr></thead><tbody>'+weeklyRow("Sinais captados",first.length,last.length)+weeklyRow("Alto impacto",first.filter(x=>x.impact==="Alto").length,last.filter(x=>x.impact==="Alto").length)+stages.map(s=>weeklyRow(s,first.filter(r=>r.stage===s).length,last.filter(r=>r.stage===s).length)).join("")+'</tbody></table></div></section><section class="compare-section"><div class="section-head"><h2>Análises lado a lado</h2></div><div class="compare-cols">'+recordSide("A",leftRecord)+recordSide("B",rightRecord)+'</div></section>';
   }
-  function sourceView(){
-    const back='<button class="text-link back" data-action="closeSources">'+icon("arrow",15)+'Voltar ao radar</button>';
-    const head=pageHead("Consultar fontes","Publicações recentes dos feeds oficiais, no idioma da fonte. Abra uma para preparar sua análise.",'<button class="outline-btn" data-action="loadSources" '+(feedState==="loading"?"disabled":"")+'>'+icon("rss",15)+'Consultar agora</button>');
-    if(feedState==="loading")return back+head+'<p class="empty" role="status">Consultando as fontes…</p>';
-    if(feedState==="error")return back+head+empty("Não foi possível carregar as fontes. Tente consultar novamente.");
-    const items=feedResponse?.items||[],sources=feedResponse?.sources||[];
-    return back+head+'<div class="source-status">'+sources.map(s=>'<span class="'+(s.ok?"available":"")+'"><i></i>'+esc(s.name)+' · '+(s.ok?"disponível":"indisponível")+'</span>').join("")+'</div>'+
-      (items.length?items.map((item,i)=>{const existing=data.records.find(r=>r.url===item.url);return '<div class="feed-item">'+mark(item.source)+'<div><div class="source-line"><b>'+esc(item.source)+'</b><i></i>'+fmt(item.sourceDate)+'</div><h3>'+esc(item.title)+'</h3><p>'+esc(item.summary)+'</p><a class="text-link" href="'+esc(item.url)+'" target="_blank" rel="noopener noreferrer">Ler publicação '+icon("external",13)+'</a></div><button class="outline-btn" '+(existing?'data-record="'+esc(existing.id)+'"':'data-import="'+i+'"')+'>'+icon(existing?"check":"plus",14)+(existing?"Ver análise":"Avaliar")+'</button></div>';}).join(""):empty("Nenhuma publicação recente foi retornada pelas fontes disponíveis."));
-  }
-  async function loadSources(){
-    feedMode=true;feedState="loading";const id=++feedId;render();
-    try{const res=await fetch("/api/sources");if(!res.ok)throw Error();const body=await res.json();if(id!==feedId)return;feedResponse=body;feedState="done";}
-    catch{if(id!==feedId)return;feedState="error";}
-    if(feedMode)render();
-  }
   function render(){
     shell();document.body.classList.toggle("menu-open",sidebar);
     const panel=document.getElementById("conteudo");
     panel.innerHTML=(!connected?'<div class="notice" role="status">Exibindo a curadoria inicial. <button data-action="reconnect">Carregar dados salvos</button></div>':'')+
-      (section==="overview"?home():section==="compare"?comparison():["tests","insights"].includes(section)?collectionPage():section==="radar"&&feedMode?sourceView():radarPage());
+      (section==="overview"?home():section==="compare"?comparison():["tests","insights"].includes(section)?collectionPage():radarPage());
     loadHistory();
     document.title=sections[section][0]+" · Radar EBA Growth";
   }
-  function resetView(){historyPage=1;query="";tabState="";filters=emptyFilters();filterOpen=false;filterDraft=null;sidebar=false;feedMode=false;}
+  function resetView(){historyPage=1;query="";tabState="";filters=emptyFilters();filterOpen=false;filterDraft=null;sidebar=false;}
   let nextFilters=null;
   function switchTo(k){
     if(k===section){resetView();if(nextFilters)Object.assign(filters,nextFilters);nextFilters=null;render();window.scrollTo(0,0);}
@@ -266,7 +251,6 @@
     if(ds.history){historyPage=Math.max(1,historyPage+(ds.history==="next"?1:-1));render();return;}
     if(ds.tab){historyPage=1;tabState=ds.tab;render();return;}
     if(ds.drop){historyPage=1;filters[ds.drop]="";if(ds.drop==="period"){filters.from="";filters.to="";}filterDraft={...filters};render();return;}
-    if(ds.import!==undefined){const item=feedResponse?.items[Number(ds.import)];if(item)window.RadDialog.open("record-edit",{...item,date:today(),changed:item.summary});return;}
     switch(ds.action){
       case "menu":sidebar=!sidebar;document.body.classList.toggle("menu-open",sidebar);document.querySelector(".menu-btn")?.setAttribute("aria-expanded",sidebar);if(sidebar)document.querySelector(".nav-item.active")?.focus();break;
       case "newRecord":window.RadDialog.open("record-edit",{});break;
@@ -276,8 +260,6 @@
       case "filters":filterOpen=!filterOpen;filterDraft={...filters};render();if(filterOpen)document.querySelector("[data-filter]")?.focus();break;
       case "historyRetry":loadHistory();break;
       case "clearFilters":historyPage=1;filters=emptyFilters();filterDraft={...filters};filterOpen=false;render();break;
-      case "sources":case "loadSources":loadSources();break;
-      case "closeSources":feedMode=false;render();break;
       case "reconnect":try{await loadStore();render();toast("Dados carregados.");}catch{toast("Banco indisponível. Tente novamente em instantes.");}break;
     }
   });

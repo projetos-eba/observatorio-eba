@@ -1,40 +1,35 @@
-# Fase 1 do CRM comercial
+# CRM comercial
 
-## Decisões aprovadas
+O CRM organiza a venda dos serviços da EBA e a passagem para atendimento. Cada integrante vê as oportunidades que pode acessar conforme os [escopos da conta](operacao-segura.md#permissões).
 
-O CRM pertence ao Site privado do Observatório. A mesma equipe convidada pela EBA consulta e edita o funil compartilhado. O cadastro inicial é manual e rápido. Os valores recorrente e pontual são registrados separadamente em reais. O objetivo do piloto é permitir que outra pessoa assuma uma negociação e execute o próximo passo usando a ficha da oportunidade.
+## Vistas
 
-## Telas e fluxos
-
-| Tela | Comportamento de aceite |
+| Vista | Uso |
 | --- | --- |
-| Hoje | Abrir em Minha fila, permitir Toda a equipe e agrupar Vencidos, Hoje e Sem próximo passo. Exibir contato, última interação, responsável, prazo e botão Registrar retorno. |
-| Funil | Entrada, Qualificação, Diagnóstico, Proposta e Negociação. Consultar ganhos e perdas por filtro. Exibir valores mensais e pontuais separadamente e valor desconhecido como “A definir”. |
-| Oportunidade | Abrir painel lateral no computador e ficha inteira no celular. Permitir mudar etapa, adicionar contatos, atribuir responsável e consultar histórico com autoria. |
-| Contas ganhas | Reutilizar a empresa em vendas seguintes e preservar o vínculo de cada contrato com a negociação de origem. |
+| **Hoje** | Abre em **Minha fila**. Alterne para **Equipe** e filtre por **Vencidos**, **Hoje** ou **Sem próximo passo**. Use **Registrar retorno** para gravar a interação e combinar a próxima ação. |
+| **Funil** | Separe a receita mensal em negociação dos projetos pontuais. Clique em uma etapa do gráfico para filtrar a lista. Consulte dias na etapa, responsável, próximo passo e prazo. Use **Situação** para consultar também ganhos e perdas. |
+| **Jornada** | Mova oportunidades entre **Entrada**, **Qualificação**, **Diagnóstico**, **Proposta** e **Negociação**. Use arraste no computador ou **Mover para** seguido de **Mover** por teclado ou toque. O quadro guarda busca, filtros e seção na URL. |
+| **Jornada → Vendas concluídas** | Consulte uma linha por venda ganha, da mais recente à mais antiga. **Ver venda** abre a oportunidade de origem. **Abrir ficha do cliente** leva à conta em Clientes. |
 
-**Entrada.** Aceitar empresa ou nome do contato. Telefone, e-mail, origem e primeira tarefa podem ser completados depois. Em caso de telefone ou e-mail já cadastrado, oferecer o contato existente para uma nova negociação.
+No Kanban, cada etapa prioriza retornos vencidos, retornos de hoje, oportunidades sem próximo passo e retornos futuros. O cartão muda de coluna quando a gravação é confirmada. A movimentação registra a etapa, autoria e horário e preserva o responsável e o retorno.
 
-**Retorno.** Gravar interação e próximo passo juntos. Atualizar a fila pelo fuso de São Paulo. Uma negociação aberta sem agendamento volta ao grupo Sem próximo passo.
+No Funil, **Reativação de ex-clientes** usa a origem atual da oportunidade e a data de registro da atividade. Os totais da semana distinguem agendamentos, conversas, entradas em Proposta e vendas ganhas. Clique no total para abrir a lista de evidências. O agendamento tem evidência estruturada a partir da migração `0007_funil_e_passagem.sql`.
 
-**Ganho.** Confirmar empresa, contato principal, escopo, objetivo, condições e valores, responsável pelo atendimento e primeiro compromisso com data. A conclusão deve criar ou reutilizar a conta de forma atômica.
+## Cadastro e passagem
 
-**Perda.** Exigir motivo e permitir recuperar o histórico. A oportunidade sai da fila de trabalho.
+- **Nova oportunidade.** Informe empresa ou contato. É possível completar origem, e-mail, telefone e o primeiro contato na mesma tela. O campo de telefone aceita DDI selecionável e grava em formato internacional. Quando há correspondência, use o cadastro de contato existente.
+- **Definir retorno.** Registre data e próximo passo sem lançar uma conversa. Use **Registrar retorno** quando já houve interação. As datas seguem o fuso de São Paulo.
+- **Marcar como ganho.** Confirme empresa, contato principal, escopo, objetivo, condições, responsável pelo atendimento, primeiro compromisso e pelo menos um valor comercial. O CRM reaproveita a empresa e mantém cada venda ligada à própria passagem. Ao informar uma URL HTTPS da proposta, ela fica disponível na ficha do cliente.
+- **Registrar perda.** Informe o motivo. O registro permanece no histórico e pode ser localizado pelo filtro **Perdido** no Funil.
 
-## Estado do desenvolvimento
+## Links e verificação
 
-A branch `codex/crm-em-desenvolvimento` implementa as telas Hoje, Funil e Contas ganhas em `/crm`. O cadastro, a edição de contatos, as transferências, os retornos e a conclusão de vendas usam o D1. Os dados da equipe se atualizam ao trocar de vista, ao retomar a janela e a cada minuto enquanto a página estiver visível. O piloto local usa um banco independente do ambiente publicado.
+| Destino | Rota |
+| --- | --- |
+| Hoje | `/crm` |
+| Funil ou etapa específica | `/crm?vista=funil` e `/crm?vista=funil&etapa=Proposta` |
+| Kanban | `/crm?vista=jornada` |
+| Vendas concluídas | `/crm?vista=jornada&secao=concluidas` |
+| Oportunidade ou atividade | Acrescente `ficha=<id>` e, quando aplicável, `evento=<id>`. O parâmetro legado `vista=contas` abre Vendas concluídas. |
 
-O teste `node scripts/test-crm.mjs`, executado após `npm run build`, cria um D1 descartável e valida atribuição de responsável, concorrência, confirmação repetida e duas vendas vinculadas à mesma conta. A validação visual cobriu a fila, a ficha e o funil em 390 px, além da passagem de venda no computador.
-
-## Fila e busca
-
-Na tela Hoje, os indicadores Vencidos, Para hoje e Sem data filtram a fila da pessoa ou da equipe. Use **Ver fila completa** para voltar à visão geral. Os retornos vencidos mostram o número de dias de atraso. Nos formulários, os atalhos Hoje, Amanhã e Em 7 dias preenchem a data no fuso de São Paulo. No celular, uma busca no funil mostra todas as etapas com correspondências.
-
-## Aceite do piloto
-
-- Criar um contato recebido no WhatsApp a partir de uma tela de 390 px e agendar retorno.
-- Alternar Minha fila e Toda a equipe. Verificar que um segundo integrante consegue localizar o último combinado, assumir o negócio e registrar uma proposta.
-- Conferir atribuição, autoria, valores e prazos após recarregar.
-- Ganhar duas vendas da mesma empresa, obter uma única conta e duas passagens de contrato. Perder outra oportunidade e localizar seu motivo.
-- Repetir a confirmação de ganho e editar em duas sessões para verificar consistência. Testar navegação por teclado e confirmar que o Observatório existente continua funcionando.
+Para conferir o fluxo, crie uma oportunidade, agende retorno, mova para Proposta e confirme o ganho. Verifique a passagem no CRM, a linha em Vendas concluídas e a ficha em Clientes. Rode `node scripts/test-crm.mjs` após o build para validar concorrência, autoria, permissões e retentativa sem duplicação em um D1 descartável.

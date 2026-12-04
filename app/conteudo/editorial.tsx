@@ -126,7 +126,7 @@ export function Today({ data, open }: { data: HubData; open: Open }) {
         <section>
           {section(
             "Próximas entregas",
-            <a className="link-action" href={sectionUrl(data, "editorial")}>
+            <a className="link-action" href={sectionUrl(data, "planejamento")}>
               Abrir calendário <ArrowUpRight size={14} />
             </a>,
           )}
@@ -255,6 +255,7 @@ export function Editorial({
       : [];
   });
   const dates = Array.from({ length: 7 }, (_, i) => offsetDay(week, i));
+  const hasWeekEntries = entries.some(({ e }) => dates.includes(e.due));
   return (
     <>
       <div className="hub-tools">
@@ -306,7 +307,7 @@ export function Editorial({
               <ArrowRight size={15} />
             </button>
           </div>
-          <div className="hub-calendar">
+          <div className={hasWeekEntries ? "hub-calendar" : "hub-calendar is-empty"}>
             {dates.map((d) => (
               <section
                 key={d}
@@ -329,8 +330,8 @@ export function Editorial({
               </section>
             ))}
           </div>
-          {!entries.some(({ e }) => dates.includes(e.due)) && (
-            <p className="hub-muted">Nenhuma peça com prazo nesta semana.</p>
+          {!hasWeekEntries && pieces.length > 0 && (
+            <p className="hub-week-empty">Nenhuma peça com prazo nesta semana.</p>
           )}
         </>
       ) : (
@@ -487,6 +488,7 @@ function PieceDetail({
         <section className="hub-panel">
           <h3>Briefing e hipótese</h3>
           <p className="hub-copy">{edition.brief}</p>
+          {edition.library?.length ? <div className="bc-form"><h3>Referências da Biblioteca</h3>{edition.proposalOrigin&&<a className="link-action" href={nameUrl(data.brand.id,"biblioteca",edition.library[0].id)+"&analise="+edition.proposalOrigin.job}>Abrir análise e citações da proposta {edition.proposalOrigin.index+1}</a>}{edition.library.map(r=><a key={r.id} className="link-action" href={nameUrl(data.brand.id,"biblioteca",r.id)+"&versao="+r.version}>{r.title} · v{r.version}</a>)}</div>:null}
           <h3>Plano de medição · {edition.goal}</h3>
           <p className="hub-copy">{edition.plan}</p>
           {decision && (
