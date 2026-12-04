@@ -3,6 +3,7 @@ import { generateKeyPairSync, sign } from "node:crypto";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { Miniflare, Response } from "miniflare";
+import { checkMuse } from "./check-muse.mjs";
 
 const origin = "https://hub.ebaagencia.com";
 const issuer = "https://eba-test.cloudflareaccess.com";
@@ -83,6 +84,8 @@ try {
   assert.deepEqual(await db.prepare("SELECT id, name FROM crm_members WHERE id='cf-access:editor'").first(), {
     id: "cf-access:editor", name: "editor@example.com",
   });
+  const scoped = { "Cf-Access-Jwt-Assertion": signToken({ ...validClaims, sub: "reader", email: "reader@example.com" }) };
+  await checkMuse({ call, db, origin, headers, scoped, spoofed });
   const store = (collection, id, data) => call("/api/store", {
     method: "PUT", headers: { ...headers, Origin: origin, "Content-Type": "application/json" },
     body: JSON.stringify({ collection, id, data, revision: 0 }),

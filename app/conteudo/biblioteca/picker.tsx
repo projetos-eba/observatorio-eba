@@ -16,7 +16,7 @@ export function ReferencePicker({
   limit?: number;
 }) {
   const [term, setTerm] = useState("");
-  const list = useData<List>(term.trim() ? path(brand, { q: term }) : "");
+  const list = useData<List>(term.trim() ? path(brand, { q: term, disponiveis: "1" }) : "");
   return (
     <fieldset className="cw hub-choice">
       <legend>{label}</legend>

@@ -1,4 +1,5 @@
 import type { Pointer } from "../model";
+import type { Knowledge, KnowledgeStatus } from "./knowledge-contract";
 
 export const kinds = [
   "Vídeo",
@@ -61,6 +62,7 @@ export type MaterialData = {
   asset?: Pointer;
   script?: Script;
   sourceHash?: string;
+  knowledge?: Knowledge;
 };
 export type Summary = Pointer & {
   title: string;
@@ -72,6 +74,7 @@ export type Selection = Summary[];
 export type CatalogItem = Summary & {
   excerpt: string;
   preview: "cover" | "image" | "";
+  reviewStatus?: KnowledgeStatus | null;
 };
 export type Proposal = {
   title: string;

@@ -17,5 +17,18 @@ export function materialSearchText(item, data) {
       ...script.scenes.flatMap((scene) => Object.values(scene)),
       ...Object.values(script.experiment),
     );
+  const knowledge = data.knowledge;
+  if (knowledge)
+    parts.push(
+      knowledge.category,
+      knowledge.didacticExplanation,
+      ...knowledge.tags,
+      ...knowledge.steps,
+      ...knowledge.examples,
+      ...knowledge.practicalApplications,
+      ...knowledge.insights,
+      ...knowledge.mindMap.nodes.map((node) => node.label),
+      ...knowledge.mindMap.edges.map((edge) => edge.label),
+    );
   return parts.join(" ").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 }

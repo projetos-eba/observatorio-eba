@@ -19,6 +19,7 @@ import {
   Zap,
 } from "lucide-react";
 import type { List } from "./client";
+import { reviewLabels } from "./knowledge-contract";
 import {
   kinds,
   mediaUrl,
@@ -311,6 +312,7 @@ export function Catalog({
                   {item.id.length < 20 && <span>{item.id}</span>}
                 </div>
                 <h3>{item.title}</h3>
+                {item.reviewStatus === "pending_review" && <p>{reviewLabels.pending_review} · Muse AI</p>}
                 {item.excerpt && <p>{materialExcerpt(item.excerpt)}</p>}
                 <div className="bc-card-actions">
                   <button
@@ -319,18 +321,20 @@ export function Catalog({
                   >
                     Ver material <ArrowRight size={15} />
                   </button>
-                  <button
-                    className="crm-secondary"
-                    aria-pressed={saved}
-                    aria-label={
-                      (saved ? "Retirar da pauta: " : "Salvar para a pauta: ") +
-                      item.title
-                    }
-                    disabled={!saved && refs.length >= 5}
-                    onClick={() => choose(item)}
-                  >
-                    <Bookmark size={16} /> {saved ? "Salvo" : "Salvar"}
-                  </button>
+                  {item.reviewStatus !== "pending_review" && (
+                    <button
+                      className="crm-secondary"
+                      aria-pressed={saved}
+                      aria-label={
+                        (saved ? "Retirar da pauta: " : "Salvar para a pauta: ") +
+                        item.title
+                      }
+                      disabled={!saved && refs.length >= 5}
+                      onClick={() => choose(item)}
+                    >
+                      <Bookmark size={16} /> {saved ? "Salvo" : "Salvar"}
+                    </button>
+                  )}
                 </div>
               </div>
             </article>

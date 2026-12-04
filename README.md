@@ -55,3 +55,7 @@ Abra **Hub de Conteúdo** no menu ou acesse `/conteudo`. O Hub usa a mesma sess�
 Após o build, execute `node scripts/test-crm.mjs` para validar CRM, Carteira e Hub com duas identidades em armazenamento temporário. Use `node scripts/test-integracoes.mjs` para validar as integrações com respostas controladas da Meta.
 
 A curadoria inicial acompanha o código. As avaliações gravadas pelas pessoas ficam no D1 do ambiente em que trabalharam. O endereço registrado para a publicação de 18/11/2026 é o [Observatório EBA Growth](https://observatorio-eba-growth.cleverbutterfly1.chatgpt.site).
+
+## Muse AI
+
+[Conexão e publicação da integração com a Biblioteca Criativa](docs/muse-ai.md).

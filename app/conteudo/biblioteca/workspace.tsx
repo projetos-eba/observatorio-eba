@@ -21,7 +21,10 @@ import { path, useData, type List, type Detail } from "./client";
 import { Recording, StartScript } from "./recording";
 import { LegacyProgress } from "./legacy-progress";
 import { MaterialForm } from "./material-form";
-import { mediaUrl, timeLabel, type EditorialSeed, type Summary } from "./model";
+import { KnowledgeDetail } from "./knowledge-detail";
+import { reviewLabels } from "./knowledge-contract";
+import { json, mediaUrl, timeLabel, type EditorialSeed, type Summary } from "./model";
+
 import { editionFor, latest, nameUrl, type HubData } from "../model";
 import type { Dialog } from "../forms";
 import "./workspace.css";
@@ -135,6 +138,7 @@ export function CreativeLibrary({
   const [tick, refresh] = useState(0);
   const { refs, toggle } = useSavedMaterials(hub);
   const [message, setMessage] = useState("");
+  const [reviewing, setReviewing] = useState(false);
   const [selectionOpen, setSelectionOpen] = useState(false);
   const guide = nameUrl(brand, "guia");
   function update(next: Partial<typeof defaultFilters>) {
@@ -199,6 +203,19 @@ export function CreativeLibrary({
     tick,
   );
   const item = detail.data?.item;
+  const pendingReview = item?.knowledge?.status === "pending_review";
+  async function approve(id: string, version: number) {
+    setReviewing(true);
+    setMessage("");
+    try {
+      await json(path(brand), { action: "revisar-muse", id, version });
+      refresh((n) => n + 1);
+    } catch (error) {
+      setMessage((error as Error).message);
+    } finally {
+      setReviewing(false);
+    }
+  }
   function visit(
     id: string,
     version?: number,
@@ -514,25 +531,27 @@ export function CreativeLibrary({
                 <p className="bc-detail-meta">
                   Versão {item.version}
                   {item.byline && " · " + item.byline}
+                  {item.knowledge && " · " + reviewLabels[item.knowledge.status] + " · " + item.knowledge.category}
                 </p>
                 <div className="bc-actions">
-                  <button
-                    className="crm-primary"
-                    onClick={() =>
-                      open({ type: "edition", seed: { refs: [item] } })
-                    }
-                  >
-                    <ArrowRight size={18} /> Usar este material
-                  </button>
-                  <button
-                    className="crm-secondary"
-                    aria-pressed={selected}
-                    disabled={!selected && refs.length >= 5}
-                    onClick={() => choose(item)}
-                  >
-                    <Bookmark size={18} />{" "}
-                    {selected ? "Retirar da seleção" : "Salvar na pauta"}
-                  </button>
+                  {detail.data?.canReview && mode === "view" && (
+                    <button className="crm-primary" disabled={reviewing} onClick={() => void approve(item.id, item.version)}>
+                      Aprovar material
+                    </button>
+                  )}
+                  {!pendingReview && (
+                    <>
+                      <button className="crm-primary" onClick={() => open({ type: "edition", seed: { refs: [item] } })}>
+                        <ArrowRight size={18} /> Usar este material
+                      </button>
+                      <button
+                        className="crm-secondary" aria-pressed={selected}
+                        disabled={!selected && refs.length >= 5} onClick={() => choose(item)}
+                      >
+                        <Bookmark size={18} /> {selected ? "Retirar da seleção" : "Salvar na pauta"}
+                      </button>
+                    </>
+                  )}
                   <button
                     className="crm-secondary"
                     onClick={() => setMode("edit")}
@@ -559,7 +578,7 @@ export function CreativeLibrary({
                       <h2>
                         {item.kind === "Formato"
                           ? "Resumo do formato"
-                          : item.topic || item.note.length > 850
+                          : item.knowledge || item.topic || item.note.length > 850
                             ? "Resumo rápido"
                             : "Sobre este material"}
                       </h2>
@@ -586,6 +605,7 @@ export function CreativeLibrary({
                       )}
                     </section>
                   )}
+                  {item.knowledge && <KnowledgeDetail knowledge={item.knowledge} />}
                   {!!item.segments.length && (
                     <section className="hub-panel bc-detail-block">
                       <h2>

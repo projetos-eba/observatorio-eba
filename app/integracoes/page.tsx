@@ -23,6 +23,8 @@ import {
   X,
 } from "lucide-react";
 import { guides } from "./guides";
+import { MuseIntegration } from "./muse";
+import "../conteudo/biblioteca/workspace.css";
 import {
   cost,
   fmtDate,
@@ -585,6 +587,12 @@ export default function Integrations() {
           {!data && loading && <p role="status">Carregando conexões…</p>}
           {data && (
             <>
+              {data.canManage && (
+                <details className="guide-box" id="muse-ai">
+                  <summary>Muse AI · Biblioteca Criativa</summary>
+                  <MuseIntegration />
+                </details>
+              )}
               <div
                 className="integration-cards"
                 role="group"

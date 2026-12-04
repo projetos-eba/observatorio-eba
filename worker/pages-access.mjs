@@ -14,6 +14,12 @@ const publicFiles = new Set([
   "/manrope.ttf", "/radar.css", "/radar.js", "/radar.webp",
 ]);
 
+const knowledgeMethods = new Map([
+  ["/api/knowledge/import", "POST"],
+  ["/api/knowledge/search", "GET"],
+  ["/api/knowledge/openapi.json", "GET"],
+]);
+
 function decodeBase64Url(value) {
   if (!/^[A-Za-z0-9_-]+$/.test(value)) throw new Error("Invalid token encoding");
   return Uint8Array.from(atob(value.replaceAll("-", "+").replaceAll("_", "/")), (char) => char.charCodeAt(0));
@@ -71,6 +77,16 @@ export function protectPages(app) {
     if (url.hostname !== host) {
       if (request.method !== "GET" && request.method !== "HEAD") return denied(403, "Acesso restrito ao domínio do Hub EBA.");
       return Response.redirect(new URL(`https://${host}${url.pathname}${url.search}`), 302);
+    }
+    if (knowledgeMethods.get(url.pathname) === request.method) {
+      if (url.protocol !== "https:") return denied(403, "Use HTTPS para acessar a API.");
+      // External requests carry only API credentials, never workspace identity.
+      const headers = new Headers();
+      for (const name of ["Authorization", "Content-Type", "Content-Length"]) {
+        const value = request.headers.get(name);
+        if (value !== null) headers.set(name, value);
+      }
+      return app.fetch(new Request(request, { headers }), env, ctx);
     }
     const issuer = env.EBA_ACCESS_ISSUER;
     const audience = env.EBA_ACCESS_AUDIENCE;

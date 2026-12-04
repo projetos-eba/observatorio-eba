@@ -284,3 +284,11 @@ export const integrationPostLinks = sqliteTable("integration_post_links", {
   primaryKey({ columns: [t.brand, t.resource, t.media] }),
   uniqueIndex("integration_publication_unique").on(t.brand,t.publication),
 ]);
+
+export const creativeMuseKeys = sqliteTable("creative_muse_keys", {
+  brand: text().primaryKey().notNull(),
+  id: text().notNull(),
+  digest: text().notNull(),
+  created: text().notNull(),
+  author: text().notNull(),
+});

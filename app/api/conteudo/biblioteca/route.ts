@@ -18,19 +18,21 @@ import {
   LibraryError,
   material,
   refSchema,
+  requireReviewed,
+  reviewStatusColumn,
   saveMaterial,
   segmentSchema,
   urlSchema,
 } from "../../../conteudo/biblioteca/server";
 import type { Asset } from "../../../conteudo/model";
 export const dynamic = "force-dynamic";
-const catalogColumns = `id,title,kind,profile,version,
+const catalogColumns = `id,title,kind,profile,version,${reviewStatusColumn} reviewStatus,
   substr(coalesce(nullif(json_extract(data,'$.note'),''),json_extract(data,'$.segments[0].text'),''),1,720) excerpt,
   CASE WHEN json_type(data,'$.cover')='object' THEN 'cover'
     WHEN json_extract(data,'$.media.mime') LIKE 'image/%' THEN 'image' ELSE '' END preview`;
 export async function GET(req: Request) {
   try {
-    const { db, brand, query } = await access(req);
+    const { db, brand, query, session } = await access(req);
     if (query.has("id")) {
       const item = await material(
         db,
@@ -56,6 +58,7 @@ export async function GET(req: Request) {
         .all();
       return reply({
         item,
+        canReview: session.admin && item.knowledge?.status === "pending_review" && !query.has("versao"),
         related: related.results,
         uses: uses.results,
       });
@@ -73,7 +76,8 @@ export async function GET(req: Request) {
     const filter =
       " FROM creative_materials m WHERE brand=? AND " +
       latestRows +
-      " AND instr(search,?)>0 AND (?='' OR kind=?) AND (?='' OR profile=? OR profile='Antonio e EBA Web') AND (?='' OR json_extract(data,'$.topic')=?)";
+      " AND instr(search,?)>0 AND (?='' OR kind=?) AND (?='' OR profile=? OR profile='Antonio e EBA Web') AND (?='' OR json_extract(data,'$.topic')=?)" +
+      (query.get("disponiveis") === "1" ? ` AND coalesce(${reviewStatusColumn},'')<>'pending_review'` : "");
     const params = [brand, term, kind, kind, profile, profile, topic, topic];
     const sort =
       query.get("ordem") === "novos"
@@ -175,6 +179,15 @@ export async function POST(req: Request) {
   try {
     const { db, brand, session } = await access(req);
     const raw = await readJsonRequest(req, 200000);
+    if (raw && typeof raw === "object" && "action" in raw && raw.action === "revisar-muse") {
+      if (!session.admin) throw new LibraryError("Acesso administrativo necessário.", 403);
+      const ref = refSchema.parse(raw);
+      const { id, version, title, kind, profile, ...data } = await material(db, brand, ref.id);
+      if (version !== ref.version || data.knowledge?.status !== "pending_review")
+        throw new LibraryError("Reabra a versão atual para revisar o material.", 409);
+      data.knowledge = { ...data.knowledge, status: "approved", reviewedBy: session.id, reviewedAt: new Date().toISOString() };
+      return reply(await saveMaterial(db, brand, session.id, { id, version, title, kind, profile }, data, version));
+    }
     const legacy = z
       .object({
         action: z.literal("conferir-progresso"),
@@ -221,18 +234,18 @@ export async function POST(req: Request) {
       })
       .safeParse(raw);
     if (build.success) {
-      const day = await material(
+      const day = requireReviewed(await material(
         db,
         brand,
         build.data.pauta.id,
         build.data.pauta.version,
-      );
-      const format = await material(
+      ));
+      const format = requireReviewed(await material(
         db,
         brand,
         build.data.formato.id,
         build.data.formato.version,
-      );
+      ));
       if (day.kind !== "Pauta" || format.kind !== "Formato")
         throw new LibraryError("Escolha uma pauta e um formato criativo.");
       const exists = await db
@@ -334,6 +347,7 @@ export async function POST(req: Request) {
         "script",
         "sourceHash",
         "legacyStatus",
+        "knowledge",
       ] as const)
         if (prior[key]) Object.assign(data, { [key]: prior[key] });
     }

@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { refSchema, material, LibraryError } from "../../conteudo/biblioteca/server";
+import { refSchema, material, requireReviewed, LibraryError } from "../../conteudo/biblioteca/server";
 import { z } from "zod";
 import { canAccessBrand, getCrmMember } from "../../crm/session";
 import { validDate } from "../../carteira/csv";
@@ -378,7 +378,7 @@ export async function POST(request: Request) {
         const prior = old && editionFor(state, old);
         const library = input.library
           ? await Promise.all(input.library.map(async (ref) => {
-              const { id, version, title, kind, profile } = await material(db, brand, ref.id, ref.version);
+              const { id, version, title, kind, profile } = requireReviewed(await material(db, brand, ref.id, ref.version));
               return { id, version, title, kind, profile };
             }))
           : prior?.library;

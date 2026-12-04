@@ -48,6 +48,7 @@ export async function access(req: Request, admin = false) {
 }
 export const latestRows =
   "NOT EXISTS(SELECT 1 FROM creative_materials n WHERE n.brand=m.brand AND n.id=m.id AND n.version>m.version)";
+export const reviewStatusColumn = "json_extract(data,'$.knowledge.status')";
 export async function material(
   db: D1Database,
   brand: string,
@@ -65,6 +66,11 @@ export async function material(
   if (!row) throw new LibraryError("Material indisponível.", 404);
   const { data, ...summary } = row;
   return { ...summary, ...JSON.parse(data) } as Material;
+}
+export function requireReviewed(item: Material) {
+  if (item.knowledge?.status === "pending_review")
+    throw new LibraryError("Aprove o material importado antes de usá-lo.", 409);
+  return item;
 }
 export async function saveMaterial(
   db: D1Database,
