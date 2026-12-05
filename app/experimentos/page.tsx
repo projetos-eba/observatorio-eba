@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import { DeleteButton } from "@/components/ui/delete-button";
 import { dateLabel, normalize } from "../crm/model";
 import { accessDenied, workspaceError, writeWorkspace, type WorkspaceRequestError } from "../workspace/http";
 import { useWorkspaceQuery } from "../workspace/use-query";
@@ -130,8 +131,11 @@ export default function Experiments() {
           {item.learning && <p><b>Aprendizado</b> · {item.learning}</p>}
           {item.recordId && <p><a href={"/radar?" + new URLSearchParams({ analise: item.recordId }) + "#radar"}>Ver análise do Radar</a></p>}
           {linked.length > 0 && <ul>{linked.map((link) => <li key={link.id}>
-            <a href={"/carteira?" + new URLSearchParams({ vista: "contas", conta: link.company }) + "#decisao-" + link.id}>{link.client} · {link.title}</a>
-            {" "}<button className="crm-secondary" disabled={busy || loading} onClick={() => void send("/api/experimentos", "POST", { experiment: item.id, decision: link.id, linked: false })}>Retirar vínculo</button>
+            <div className="delivery-linked-decision">
+              <a href={"/carteira?" + new URLSearchParams({ vista: "contas", conta: link.company }) + "#decisao-" + link.id}>{link.client} · {link.title}</a>
+              {link.archived ? <small>Cliente na Lixeira</small> : <DeleteButton label={"Retirar vínculo com " + link.title} disabled={busy || loading}
+                onClick={() => void send("/api/experimentos", "POST", { experiment: item.id, decision: link.id, linked: false })} />}
+            </div>
           </li>)}</ul>}
           <details><summary>Editar experimento</summary>
             <ExperimentForm key={item.revision} item={item} data={data} busy={busy || loading} save={(event) => void save(event, item)} />

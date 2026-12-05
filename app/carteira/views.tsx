@@ -7,6 +7,7 @@ import {
   Plus,
   RotateCcw,
 } from "lucide-react";
+import { DeleteButton } from "@/components/ui/delete-button";
 import {
   agenda,
   dateLabel,
@@ -450,27 +451,27 @@ export function AccountPlan({
 }: {
   data: Portfolio;
   account: Account;
-  show: (m: Modal) => void;
-  link: (id: string, linked: boolean) => void;
+  show?: (m: Modal) => void;
+  link?: (id: string, linked: boolean) => void;
 }) {
   const profile = profileFor(data, account.company);
   const signalMap = new Map(data.signals.map((s) => [s.id, s]));
   const linked = profile?.radarIds || [];
-  const related = profile
+  const related = profile && link
       ? suggestions(data, profile).filter((s) => !linked.includes(s.id))
       : [],
     decisions = forAccount(data, account.company);
   return (
     <>
       {!profile && <Blank title="Configure o plano PICO" text="Defina o foco, o indicador e a meta desta conta.">
-        <button className="crm-primary" onClick={() => show({ kind: "profile", account })}>Configurar conta</button>
+        {show && <button className="crm-primary" onClick={() => show({ kind: "profile", account })}>Configurar conta</button>}
       </Blank>}
       {profile && (
         <>
           <section id="metodo-pico" className="portfolio-section">
             <div className="portfolio-section-head">
               <h2>Método PICO</h2>
-              <button className="crm-secondary" onClick={() => show({ kind: "profile", account })}>Editar configuração</button>
+              {show && <button className="crm-secondary" onClick={() => show({ kind: "profile", account })}>Editar configuração</button>}
             </div>
             <p className="portfolio-note">{nameOf(data, profile.owner)} · {templates[profile.niche].name}</p>
             <div className="pico-board">
@@ -536,14 +537,18 @@ export function AccountPlan({
                       </div>
                     </>
                   )}
-                  <div className="signal-actions">
-                    <button
-                      className="crm-secondary"
-                      onClick={() => link(id, !isLinked)}
-                    >
-                      {isLinked ? "Desvincular" : "Vincular à conta"}
-                    </button>
-                    {signal && (
+                  {link && <div className="signal-actions">
+                    {isLinked ? (
+                      <DeleteButton
+                        label={"Desvincular da conta: " + (signal?.title || "Análise indisponível")}
+                        onClick={() => link(id, false)}
+                      />
+                    ) : (
+                      <button type="button" className="crm-secondary" onClick={() => link(id, true)}>
+                        Vincular à conta
+                      </button>
+                    )}
+                    {signal && show && (
                       <button
                         className="link-action"
                         onClick={() =>
@@ -553,7 +558,7 @@ export function AccountPlan({
                         Usar em decisão
                       </button>
                     )}
-                  </div>
+                  </div>}
                 </article>
               ))}
             </div>
@@ -561,13 +566,13 @@ export function AccountPlan({
           <section id="decisoes-conta" className="portfolio-section">
             <div className="portfolio-section-head">
               <h2>Decisões e revisões</h2>
-              <button
+              {show && <button
                 className="crm-primary"
                 onClick={() => show({ kind: "decision", account })}
               >
                 <Plus size={15} />
                 Registrar decisão
-              </button>
+              </button>}
             </div>
             {decisions.length ? (
               <div className="decision-grid">

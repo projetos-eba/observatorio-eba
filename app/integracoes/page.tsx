@@ -21,6 +21,7 @@ import {
   RefreshCw,
   X,
 } from "lucide-react";
+import { DeleteButton } from "@/components/ui/delete-button";
 import { CreativeAI } from "./creative-ai";
 import { MuseIntegration } from "./muse";
 import "../conteudo/biblioteca/workspace.css";
@@ -697,19 +698,16 @@ export default function Integrations() {
                     <p>
                       Remover a credencial e interromper as consultas deste app?
                     </p>
-                    <button
-                      className="crm-secondary"
-                      onClick={() => setRemove(false)}
-                    >
-                      Cancelar
-                    </button>{" "}
-                    <button
-                      className="crm-primary"
-                      onClick={() => void operate("disconnect")}
-                      disabled={!!busy}
-                    >
-                      Confirmar desconexão
-                    </button>
+                    <div className="connection-confirm-actions">
+                      <button type="button" className="crm-secondary" onClick={() => setRemove(false)}>
+                        Cancelar
+                      </button>
+                      <DeleteButton
+                        label="Confirmar desconexão"
+                        onClick={() => void operate("disconnect")}
+                        disabled={!!busy}
+                      />
+                    </div>
                   </div>
                 )}
                 {busy && <p role="status">Consultando a Meta…</p>}

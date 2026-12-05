@@ -48,7 +48,7 @@ export type Format = (typeof formats)[number];
 export type Goal = (typeof outcomes)[number];
 export type Stage = (typeof pico)[number];
 export type EditorialStatus = (typeof stages)[number];
-export type Brand = { id: string; name: string; active: boolean };
+export type Brand = { id: string; name: string; active: boolean; archivedAt?: string | null };
 export type Member = { id: string; name: string };
 export type Pointer = { id: string; version: number };
 type Entry = { id: string; version: number; author: string; at: string };
@@ -135,6 +135,8 @@ export type Reference = {
 export type HubData = {
   brand: Brand;
   brands: Brand[];
+  canTrash?: boolean;
+  archivedPieces?: string[];
   me: string;
   members: Member[];
   version: number;
@@ -151,6 +153,13 @@ export type ResultInput = Pick<
   Result,
   "goal" | "externalId" | "code" | "date" | "source" | "value"
 >;
+
+export const isPieceArchived = (data: HubData, piece: string) =>
+  !!data.brand.archivedAt || !!data.archivedPieces?.includes(piece);
+
+export function activePieces(data: HubData) {
+  return latest(data.pieces).filter(piece => !isPieceArchived(data, piece.id));
+}
 
 export function latest<T extends { id: string }>(rows: T[]): T[] {
   const seen = new Set<string>();
@@ -247,6 +256,7 @@ export function assetIssue(
   return a.channels.includes(channel) ? "" : "Canal fora da licença";
 }
 export function suggestion(data: HubData, publication: Publication) {
+  if (isPieceArchived(data, publication.piece)) return null;
   const e = editionFor(data, publication);
   if (!e || !publication.published || e.goal === "Editorial") return null;
   const results = credited(data, publication, true),

@@ -2,7 +2,6 @@
 import {
   ArrowRight,
   BookOpen,
-  Bookmark,
   CalendarDays,
   CircleHelp,
   Clapperboard,
@@ -20,6 +19,7 @@ import {
 } from "lucide-react";
 import type { List } from "./client";
 import { reviewLabels } from "./knowledge-contract";
+import { SavedMaterialButton } from "./saved-material-button";
 import {
   kinds,
   mediaUrl,
@@ -127,6 +127,7 @@ export function Catalog({
   add,
   retry,
   guide,
+  readOnly = false,
 }: {
   data?: List;
   error?: string;
@@ -139,6 +140,7 @@ export function Catalog({
   add: () => void;
   retry: () => void;
   guide: string;
+  readOnly?: boolean;
 }) {
   const { term, kind, topic, profile, order, page } = filters;
   const quick = [
@@ -165,9 +167,9 @@ export function Catalog({
             onChange={(e) => update({ term: e.target.value })}
           />
         </label>
-        <button className="crm-primary" onClick={add}>
+        {!readOnly && <button className="crm-primary" onClick={add}>
           <Plus size={19} /> Adicionar material
-        </button>
+        </button>}
       </div>
       <label className="bc-topic-filter">
         Tema da curadoria
@@ -321,19 +323,15 @@ export function Catalog({
                   >
                     Ver material <ArrowRight size={15} />
                   </button>
-                  {item.reviewStatus !== "pending_review" && (
-                    <button
-                      className="crm-secondary"
-                      aria-pressed={saved}
-                      aria-label={
-                        (saved ? "Retirar da pauta: " : "Salvar para a pauta: ") +
-                        item.title
-                      }
-                      disabled={!saved && refs.length >= 5}
-                      onClick={() => choose(item)}
+                  {!readOnly && item.reviewStatus !== "pending_review" && (
+                    <SavedMaterialButton
+                      title={item.title}
+                      saved={saved}
+                      limitReached={refs.length >= 5}
+                      onToggle={() => choose(item)}
                     >
-                      <Bookmark size={16} /> {saved ? "Salvo" : "Salvar"}
-                    </button>
+                      Salvar
+                    </SavedMaterialButton>
                   )}
                 </div>
               </div>

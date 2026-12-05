@@ -6,6 +6,8 @@ import { queueGoogle } from "../../../performance/collection";
 import { beginGoogle, getGoogleGrant, googleProviders, googleResources, legacyGoogleCredentials, resourceConfig, sharedGoogleResources } from "../../../performance/google-oauth";
 import { ProviderError } from "../../../performance/google";
 
+import { archiveConflictMessage, isArchiveConflict, itemArchived } from "../../../lixeira/server";
+
 export const dynamic = "force-dynamic";
 const company = z.string().min(1).max(180);
 const provider = z.enum(googleProviders);
@@ -55,6 +57,8 @@ export async function POST(request: Request) {
     const parsed = command.safeParse(await readJsonRequest(request));
     if (!parsed.success) return fail("Confira os dados da conexão.");
     const input = parsed.data;
+    if ("company" in input && input.company && await itemArchived(session.db, { kind: "client", scope: "", target: input.company }))
+      return fail(archiveConflictMessage, 409);
     if ("company" in input && input.company && !await session.db.prepare("SELECT 1 FROM crm_accounts WHERE company=?").bind(input.company).first())
       return fail("Cliente indisponível.", 404);
     if (input.action === "start" || input.action === "authorize") {
@@ -64,6 +68,7 @@ export async function POST(request: Request) {
     const grant = input.action === "activate" ? await getGoogleGrant(session.db, session.id, googleTicket(request)) : null;
     const service = input.action === "link" ? input.provider : grant!.provider;
     const target = input.action === "link" ? input.company : grant!.company;
+    if (await itemArchived(session.db, { kind: "client", scope: "", target })) return fail(archiveConflictMessage, 409);
     if (service === "google_ads" && !/^\d{10}$/.test(input.resource)) return fail("Conta Google Ads inválida.");
     const selected = { id: input.resource, manager: input.manager || "" };
     const shared = input.action === "link" ? await sharedGoogleResources(session.db, service, selected) : null;
@@ -78,6 +83,7 @@ export async function POST(request: Request) {
     response.headers.set("Set-Cookie", "eba_google_grant=; Path=/api/performance/google; Max-Age=0; HttpOnly; Secure; SameSite=Lax");
     return response;
   } catch (error) {
+    if (isArchiveConflict(error)) return fail(archiveConflictMessage, 409);
     return error instanceof ProviderError || error instanceof RequestBodyError
       ? fail(error.message, error.status) : fail("Não foi possível ativar a fonte.", 503);
   }

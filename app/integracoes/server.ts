@@ -1,3 +1,4 @@
+import { isPieceArchived } from "../conteudo/model";
 import { editionFor, latest } from "../conteudo/model";
 import { loadHub } from "../conteudo/server";
 import type { WorkspaceSession } from "../crm/session";
@@ -119,7 +120,7 @@ export async function getState(
   const hub = await loadHub(session, brand);
   const publications = hub
     ? latest(hub.publications)
-        .filter((p) => p.published)
+        .filter((p) => p.published && !isPieceArchived(hub, p.piece))
         .map((p) => ({
           id: p.id,
           title: editionFor(hub, p)?.title || "Publicação",
@@ -175,7 +176,7 @@ export async function linkPost(
     p =
       hub &&
       latest(hub.publications).find((p) => p.id === publication && p.published);
-  if (!post || !p || !hub || editionFor(hub, p)?.channel !== "Instagram")
+  if (!post || !p || !hub || isPieceArchived(hub, p.piece) || editionFor(hub, p)?.channel !== "Instagram")
     return false;
   await db
     .prepare(

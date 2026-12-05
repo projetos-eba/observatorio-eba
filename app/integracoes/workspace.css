@@ -125,6 +125,12 @@
 .guide-box li + li {
   margin-top: 5px;
 }
+.connection-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-inline);
+}
 .integration-steps {
   display: flex;
   align-items: center;

@@ -5,15 +5,17 @@ export function Contact({
   person,
   primary,
   refresh,
+  readOnly = false,
 }: {
   person: Person;
   primary: boolean;
   refresh: () => Promise<void>;
+  readOnly?: boolean;
 }) {
   const [before, setBefore] = useState<Person | null>(null),
     [busy, setBusy] = useState(false),
     [err, setErr] = useState("");
-  if (!before)
+  if (!before || readOnly)
     return (
       <div className="person-detail">
         <div>
@@ -24,14 +26,14 @@ export function Contact({
               "Canal a definir"}
           </p>
         </div>
-        <button
+        {!readOnly && <button
           onClick={() => {
             setBefore({ ...person });
             setErr("");
           }}
         >
           Editar contato
-        </button>
+        </button>}
       </div>
     );
   async function submit(e: React.FormEvent<HTMLFormElement>) {

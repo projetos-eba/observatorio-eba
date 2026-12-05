@@ -34,7 +34,7 @@ function TaskEditor({ task, data, submit, saving, close }: {
 
 export default function DeliveryPage() {
   const [month, setMonth] = useState(() => today().slice(0, 7));
-  const [client, setClient] = useState("");
+  const [client, setClient] = useState(() => typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("cliente") || "");
   const [page, setPage] = useState(1);
   const [selected, select] = useState("");
   const [saving, setSaving] = useState(false);
@@ -50,7 +50,7 @@ export default function DeliveryPage() {
 
   async function save(event: FormEvent<HTMLFormElement>, action: string, extra: Record<string, unknown> = {}) {
     event.preventDefault();
-    if (saving || loading) return;
+    if (saving || loading || data?.readOnly) return;
     const form = event.currentTarget;
     const values = Object.fromEntries(new FormData(form));
     const command: Record<string, unknown> = { ...values, ...extra, action };
@@ -89,7 +89,7 @@ export default function DeliveryPage() {
         <label>Mês financeiro<input type="month" value={month} onChange={(event) => { if (event.target.value) { setMonth(event.target.value); setPage(1); select(""); setWriteError(undefined); } }} /></label>
       </div>}
     {data && <>
-      {data.accounts.length ? <details className="delivery-panel" open={!data.total || undefined}>
+      {data.readOnly ? <p role="status">Cliente na Lixeira · execução em modo de leitura.</p> : data.accounts.length ? <details className="delivery-panel" open={!data.total || undefined}>
         <summary>Criar tarefa de produção</summary>
         <form className="delivery-form" onSubmit={(event) => void save(event, "create")}>
           <label>Tarefa<input name="title" required maxLength={240} /></label>
@@ -107,9 +107,9 @@ export default function DeliveryPage() {
             <h3>{task.title}</h3><p>{account.get(task.company)} · {task.kind}</p>
             <p>{member.get(task.owner)} · {dateLabel(task.due)}{task.estimate !== null && " · " + hours(task.estimate)}</p>
             {task.deal && <a href={"/crm?" + new URLSearchParams({ ficha: task.deal, vista: "contas" })}>Ver passagem</a>}
-            {selected === task.id ? <TaskEditor key={task.revision} task={task} data={data} saving={saving || loading} close={() => select("")}
+            {!data.readOnly && (selected === task.id ? <TaskEditor key={task.revision} task={task} data={data} saving={saving || loading} close={() => select("")}
               submit={(event) => void save(event, "update", { id: task.id, revision: task.revision })} /> :
-              <button className="crm-secondary" type="button" onClick={() => select(task.id)}>Editar ou mover</button>}
+              <button className="crm-secondary" type="button" onClick={() => select(task.id)}>Editar ou mover</button>)}
           </article>)}
           {!data.tasks.some((task) => task.status === status) && <p className="operation-empty">Sem tarefas nesta etapa.</p>}
         </section>)}
@@ -119,7 +119,7 @@ export default function DeliveryPage() {
         <span>Página {page} de {Math.ceil(data.total / 48)}</span>
         <button className="crm-secondary" disabled={loading || page * 48 >= data.total} onClick={() => { setPage(page + 1); select(""); setWriteError(undefined); }}>Próxima</button>
       </div>}
-      <section className="delivery-panel"><h2>Capacidade da semana de {dateLabel(data.week)}</h2>
+      {!data.readOnly && <section className="delivery-panel"><h2>Capacidade da semana de {dateLabel(data.week)}</h2>
         <p>Tarefas abertas com prazo até o fim desta semana, incluindo atrasos.</p>
         <form className="delivery-form" onSubmit={(event) => void save(event, "capacity", { week: data.week })}>
           <label>Minhas horas disponíveis na semana<input type="number" name="minutes" min={0} max={168} step="any" key={availability} defaultValue={decimal(availability)} required /></label>
@@ -130,7 +130,7 @@ export default function DeliveryPage() {
             <td>{hours(row.estimated)}{row.unestimated > 0 && " · " + row.unestimated + " sem estimativa"}</td><td>{row.available === null ? "A definir" : hours(row.available)}</td>
             <td>{[row.blocked > 0 && row.blocked + " bloqueadas", row.overdue > 0 && row.overdue + " atrasadas",
               row.available !== null && row.estimated > row.available && hours(row.estimated - row.available) + " acima da capacidade"].filter(Boolean).join(" · ") || "—"}</td></tr>)}</tbody></table></div>
-      </section>
+      </section>}
       <section className="delivery-panel"><h2>Rentabilidade · {data.month}</h2>
         <p>Receita realizada menos custos diretos e horas das tarefas concluídas, ao custo-hora informado.</p>
         <div className="delivery-table"><table className="operation-queue"><thead><tr>{["Cliente", "Mensalidade contratada", "Receita realizada", "Custos totais", "Horas", "Margem"].map((title) => <th scope="col" key={title}>{title}</th>)}</tr></thead>

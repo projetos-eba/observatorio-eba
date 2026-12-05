@@ -5,6 +5,8 @@ export type List = { items: CatalogItem[]; next: boolean; total: number };
 export type Detail = {
   capture?: string;
   canReview?: boolean;
+  archived?: boolean;
+  canTrash?: boolean;
   item: Material;
   related: CatalogItem[];
   uses: { id: string; version: number; title: string }[];

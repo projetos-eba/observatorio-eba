@@ -71,7 +71,8 @@
 }
 @media (max-width: 580px) {
   .customer-profile-head { grid-template-columns: auto minmax(0, 1fr); gap: 11px 14px; }
-  .customer-profile-head .crm-primary { width: 100%; grid-column: 1/-1; justify-content: center; }
+  .customer-profile-head .trash-actions { grid-column: 1/-1; }
+  .customer-profile-head .crm-primary { flex: 1; justify-content: center; }
   .customer-profile-head p { font-size: 12px; gap: .45rem .55rem; }
   .customer-profile-head p > * + * { padding-left: 8px; }
   .customer-tabs { flex-wrap: wrap; gap: .5rem; }

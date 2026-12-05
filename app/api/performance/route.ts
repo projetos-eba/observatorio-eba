@@ -11,6 +11,8 @@ import { catalog, goalMetrics, providers, quarterOf, type Metric } from "../../p
 import { observations, preferredPeriod } from "../../performance/consultation";
 import { getCampaignPage, getDailySeries, getPerformance, getPerformanceSources } from "../../performance/report";
 
+import { activeClient, archiveConflictMessage, isArchiveConflict, itemArchived } from "../../lixeira/server";
+
 export const dynamic = "force-dynamic";
 const quarter = z.string().regex(/^20\d{2}-Q[1-4]$/);
 const id = z.string().min(1).max(180);
@@ -38,15 +40,26 @@ export async function GET(request: Request) {
     const session = await getCrmMember();
     if (!session) return fail("Entre para abrir o painel de performance.", 401);
     const query = new URL(request.url).searchParams;
-    const scope = accountScope(session, "a.company");
+    const allowed = accountScope(session, "a.company");
+    const client = query.get("cliente");
+    const archived = client ? await session.db.prepare(`SELECT ac.at FROM workspace_archived_clients ac
+      JOIN crm_accounts a ON a.company=ac.company WHERE ac.company=? AND (${allowed.sql})`)
+      .bind(client, ...allowed.args).first<{ at: string }>() : null;
+    const scope = archived
+      ? { sql: `(${allowed.sql}) AND a.company=?`, args: [...allowed.args, client] }
+      : { sql: `(${allowed.sql}) AND ${activeClient("a.company")}`, args: allowed.args };
     if (query.get("vista") === "fontes") {
       const sources = await getPerformanceSources(session.db, scope);
-      return reply({ ...sources, admin: session.admin, google: session.admin ? await googleReadiness(session.db) : undefined });
+      return reply({ ...sources, admin: session.admin && !archived, google: session.admin && !archived ? await googleReadiness(session.db) : undefined });
     }
-    const day = today(), through = query.get("ate") || day;
-    if (!validDate(through) || through > day) return fail("A data final deve ser válida e até hoje.");
-    const from = query.get("de") || offsetDay(through, -29);
-    const period = query.get("trimestre") || quarterOf(day);
+    const day = today();
+    const archivedDay = archived ? new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" }).format(new Date(archived.at)) : day;
+    const requestedThrough = query.get("ate") || archivedDay;
+    const through = archived && requestedThrough > archivedDay ? archivedDay : requestedThrough;
+    if (!validDate(requestedThrough) || requestedThrough > day) return fail("A data final deve ser válida e até hoje.");
+    const requestedFrom = query.get("de") || offsetDay(through, -29);
+    const from = archived && validDate(requestedFrom) && requestedFrom > through ? offsetDay(through, -29) : requestedFrom;
+    const period = query.get("trimestre") || quarterOf(archivedDay);
     if (!validDate(from) || from > through ||
       from < offsetDay(through, -91) || !quarter.safeParse(period).success) return fail("Confira o período. Selecione até 92 dias.");
     if (query.get("vista") === "serie") {
@@ -69,7 +82,7 @@ export async function GET(request: Request) {
       const filter = company ? { sql: `(${scope.sql}) AND a.company=?`, args: [...scope.args, company] } : scope;
       return reply(await getCampaignPage(session.db, filter, from, through, page, query.get("fonte") || ""));
     }
-    return reply(await getPerformance(session.db, scope, from, through, period, session.admin));
+    return reply({ ...await getPerformance(session.db, scope, from, through, period, session.admin && !archived, archivedDay), readOnly: !!archived });
   } catch {
     return fail("Não foi possível carregar a performance.", 503);
   }
@@ -98,6 +111,7 @@ export async function POST(request: Request) {
         WHERE id=? AND provider<>'meta_ads'`).bind(crypto.randomUUID(), data.source).run();
       return changed.meta.changes ? reply({ ok: true }) : fail("Fonte Google indisponível.", 404);
     }
+    if (await itemArchived(db, { kind: "client", scope: "", target: data.company })) return fail(archiveConflictMessage, 409);
     if (!(await db.prepare("SELECT 1 FROM crm_accounts WHERE company=?").bind(data.company).first()))
       return fail("Cliente indisponível.", 404);
     if (data.action === "target") {
@@ -112,6 +126,7 @@ export async function POST(request: Request) {
     await configureSource(db, { company, provider, resource, config: { name, currency, manager } }, auth);
     return reply({ ok: true });
   } catch (error) {
+    if (isArchiveConflict(error)) return fail(archiveConflictMessage, 409);
     if (error instanceof RequestBodyError) return fail(error.message, error.status);
     return error instanceof ProviderError ? fail(error.message, error.status) : fail("Não foi possível salvar a configuração.", 503);
   }

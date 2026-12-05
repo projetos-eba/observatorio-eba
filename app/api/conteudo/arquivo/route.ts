@@ -12,6 +12,8 @@ import {
 } from "../../../conteudo/server";
 import type { Asset } from "../../../conteudo/model";
 
+import { archiveConflictMessage, isBrandArchived } from "../../../lixeira/server";
+
 export const dynamic = "force-dynamic";
 
 function fileType(bytes: Uint8Array) {
@@ -35,6 +37,7 @@ export async function PUT(request: Request) {
       token = url.searchParams.get("envio") || "";
     const name = (url.searchParams.get("nome") || "").trim();
     if (!(await canAccessBrand(session, brand))) return fail("Marca indisponível.", 404);
+    if (await isBrandArchived(session.db, brand)) return fail(archiveConflictMessage, 409);
     if (!uuid.safeParse(token).success || !name || name.length > 240)
       return fail("Identificador ou nome inválido.");
     if (!(await brandsFor(session)).some((b) => b.id === brand && b.active))
@@ -73,6 +76,7 @@ export async function PUT(request: Request) {
       )
         return fail("Este envio está reservado para outro arquivo.", 409);
     } else {
+      if (await isBrandArchived(session.db, brand)) return fail(archiveConflictMessage, 409);
       const stored = await bucket.put(key, bytes, {
         httpMetadata: { contentType: type },
         customMetadata: { hash, name },

@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { DeleteButton } from "@/components/ui/delete-button";
 import { path, useData, type List } from "./client";
 import type { Selection } from "./model";
 export function ReferencePicker({
@@ -25,13 +26,10 @@ export function ReferencePicker({
           <span>
             {x.title} · v{x.version}
           </span>
-          <button
-            type="button"
-            className="link-action"
+          <DeleteButton
+            label={"Retirar referência: " + x.title}
             onClick={() => onChange(refs.filter((r) => r.id !== x.id))}
-          >
-            Retirar
-          </button>
+          />
         </div>
       ))}
       <label>

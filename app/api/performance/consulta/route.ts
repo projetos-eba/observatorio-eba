@@ -3,6 +3,7 @@ import { readJsonRequest, RequestBodyError } from "../../../../lib/http-body";
 import { validDate } from "../../../carteira/csv";
 import { fail, reply, sameOrigin } from "../../../conteudo/server";
 import { today } from "../../../crm/model";
+import { activeClient } from "../../../lixeira/server";
 import { accountScope, getCrmMember } from "../../../crm/session";
 import { consult } from "../../../performance/consultation";
 import { catalog, dayGap, type Metric } from "../../../performance/model";
@@ -22,7 +23,8 @@ export async function POST(request: Request) {
     if (!data.success || data.data.through > today() || data.data.from > data.data.through ||
       dayGap(data.data.through, data.data.from) > 91) return fail("Confira a pergunta e o período.");
     const { company, ...query } = data.data;
-    const scope = accountScope(session, "a.company");
+    const allowed = accountScope(session, "a.company");
+    const scope = { sql: `(${allowed.sql}) AND ${activeClient("a.company")}`, args: allowed.args };
     return reply(await consult(session.db, company ? { sql: `(${scope.sql}) AND a.company=?`, args: [...scope.args, company] } : scope,
       query));
   } catch (error) {

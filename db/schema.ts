@@ -450,3 +450,18 @@ export const creativeJobs = sqliteTable("creative_jobs", {
   member: text().notNull(), reserved: integer().notNull(), charged: integer().notNull().default(0),
   state: text().notNull(), input: text().notNull(), output: text().notNull().default(''), created: text().notNull(), updated: text().notNull(),
 }, t=>[uniqueIndex("creative_job_once").on(t.brand,t.fingerprint),index("creative_job_queue").on(t.state,t.created)]);
+
+export const workspaceLifecycleEvents = sqliteTable("workspace_lifecycle_events", {
+  command: text().primaryKey(),
+  kind: text().$type<"client" | "piece" | "material">().notNull(),
+  scope: text().notNull(),
+  target: text().notNull(),
+  revision: integer().notNull(),
+  action: text().$type<"archive" | "restore">().notNull(),
+  author: text().notNull().references(() => crmMembers.id),
+  at: text().notNull(),
+  fingerprint: text().notNull(),
+}, (t) => [
+  uniqueIndex("workspace_lifecycle_revision").on(t.kind, t.scope, t.target, t.revision),
+  index("workspace_lifecycle_listing").on(t.at, t.command),
+]);

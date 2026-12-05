@@ -81,12 +81,19 @@ try {
     assert.match(await response.text(), /<svg /);
   }
   for (const path of ["/", "/radar", "/radar/fontes", "/execucao", "/performance", "/experimentos", "/api/busca",
-    "/api/execucao", "/api/integracoes/google/configuracao", "/api/performance", "/api/experimentos", "/api/sources", "/api/visao-geral", "/crm", "/carteira", "/conteudo", "/integracoes", "/api/store", "/api/crm", "/api/carteira", "/api/conteudo", "/api/integracoes"]) {
+    "/lixeira", "/api/lixeira", "/api/execucao", "/api/integracoes/google/configuracao", "/api/performance", "/api/experimentos", "/api/sources", "/api/visao-geral", "/crm", "/carteira", "/conteudo", "/integracoes", "/api/store", "/api/crm", "/api/carteira", "/api/conteudo", "/api/integracoes"]) {
     const response = await call(path, { headers });
     assert.equal(response.status, 200, path);
     assert.equal(response.headers.get("cache-control"), "private, no-store", path);
     await response.text();
   }
+  const trash = await call("/api/lixeira", { headers });
+  assert.equal(trash.status, 200);
+  assert.equal((await trash.json()).enabled, false);
+  const blockedTrash = await call("/api/lixeira", {
+    method: "POST", headers: { ...headers, Origin: origin, "Content-Type": "application/json" }, body: "{}",
+  });
+  assert.equal(blockedTrash.status, 503);
   assert.deepEqual(await db.prepare("SELECT id, name FROM crm_members WHERE id='cf-access:editor'").first(), {
     id: "cf-access:editor", name: "editor@example.com",
   });

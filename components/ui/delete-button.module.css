@@ -1,0 +1,59 @@
+/*
+ * From Uiverse.io by vinodjangid07 - https://uiverse.io/vinodjangid07/light-cobra-86
+ * MIT License, Copyright (c) vinodjangid07 (Vinod Jangid), vinodjangid07 (Vinod Jangid)
+ */
+.root {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  position: relative;
+  width: 50px;
+  height: 50px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 50%;
+  background-color: rgb(20, 20, 20);
+  box-shadow: 0 0 20px rgba(0, 0, 0, 0.164);
+  cursor: pointer;
+  transition: background-color 300ms ease, gap 300ms ease;
+}
+
+.icon {
+  width: 12px;
+}
+
+.icon path {
+  fill: white;
+}
+
+.lid {
+  transform-origin: bottom right;
+  transition: transform 300ms ease;
+}
+
+.root:enabled:hover {
+  gap: 0;
+  background-color: rgb(255, 69, 69);
+}
+
+.root:enabled:hover .lid {
+  transform: rotate(160deg);
+  transition-duration: 500ms;
+}
+
+.root:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root,
+  .root .lid,
+  .root:enabled:hover .lid {
+    transition-duration: 0s;
+  }
+}

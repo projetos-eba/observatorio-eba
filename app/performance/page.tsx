@@ -91,7 +91,7 @@ export default function PerformancePage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [writeError, setWriteError] = useState<WorkspaceRequestError>();
-  const query = useWorkspaceQuery<Performance>(requested ? "/api/performance?" + new URLSearchParams(period) : "", "Performance indisponível.");
+  const query = useWorkspaceQuery<Performance>(requested ? "/api/performance?" + new URLSearchParams({ ...period, ...(company ? { cliente: company } : {}) }) : "", "Performance indisponível.");
   const error = writeError || query.error;
   const data = accessDenied(writeError) ? undefined : query.data;
   const { loading, refresh } = query;
@@ -127,7 +127,7 @@ export default function PerformancePage() {
   const sourceCount = scoped(data?.sources || []).filter(row => (!source || row.id === source) && row.connected).length;
   const opportunities = new Map(data?.opportunities.map(({ company, value }) => [company, value]));
   const prior = useWorkspaceQuery<{ from: string; through: string; rows: MetricRow[]; opportunities: Performance["opportunities"] }>(
-    data ? "/api/performance?" + new URLSearchParams({ ...period, vista: "comparacao" }) : "", "Não foi possível carregar o período anterior.");
+    data ? "/api/performance?" + new URLSearchParams({ ...period, vista: "comparacao", ...(data.readOnly ? { cliente: company } : {}) }) : "", "Não foi possível carregar o período anterior.");
   const summaries = summarize(visible, data ? dayGap(data.through, data.from) + 1 : 0);
   const priorSummaries = summarize(prior.data?.rows.filter(row => !source || row.source === source) || [],
     prior.data ? dayGap(prior.data.through, prior.data.from) + 1 : 0);
@@ -138,7 +138,7 @@ export default function PerformancePage() {
   const [requestedMetric, setRequestedMetric] = useState<Metric>("spend");
   const dailyMetric = dailyMetrics.includes(requestedMetric) ? requestedMetric : dailyMetrics[0];
   const series = useWorkspaceQuery<DailySeries>(selectedSource && dailyMetric
-    ? "/api/performance?" + new URLSearchParams({ ...period, vista: "serie", fonte: selectedSource.id, indicador: dailyMetric }) : "", "Série diária indisponível.");
+    ? "/api/performance?" + new URLSearchParams({ ...period, vista: "serie", fonte: selectedSource.id, indicador: dailyMetric, ...(data?.readOnly ? { cliente: company } : {}) }) : "", "Série diária indisponível.");
   const largestReading = Math.max(1, ...(series.data?.points.map(point => point.value ?? 0) || []));
   const count = [...summaries.values()].reduce((sum, item) => sum + item.campaigns, 0);
   const [showCampaigns, setShowCampaigns] = useState(false);
@@ -147,6 +147,7 @@ export default function PerformancePage() {
     ? "/api/performance?" + new URLSearchParams({ ...period, vista: "campanhas", cliente: company, fonte: source, pagina: String(campaignPage) }) : "";
   const campaigns = useWorkspaceQuery<CampaignPage>(campaignUrl, "Não foi possível carregar as campanhas.");
   return <WorkspaceShell current="/performance" title="Performance">
+    {data?.readOnly && <p role="status">Cliente na Lixeira · performance histórica.</p>}
     <header className="delivery-heading performance-heading">
       <div><h1>Performance</h1><p>Veja o investimento, os resultados e as oportunidades de cada cliente.</p></div>
       {data?.admin && <a className="crm-secondary" href={googleConnectionsHref(company)}>Gerenciar conexões</a>}
@@ -157,7 +158,7 @@ export default function PerformancePage() {
     </section>}
     {data && <nav className="performance-nav" aria-label="Seções de Performance">
       <a href="#resumo-performance">Resumo</a><a href="#anomalias-performance">Anomalias</a>
-      <a href="#copiloto-performance">Copiloto</a><a href="#metas-performance">Metas e revisão</a><a href="#fontes-performance">Fontes</a>
+      {!data?.readOnly && <a href="#copiloto-performance">Copiloto</a>}<a href="#metas-performance">Metas e revisão</a><a href="#fontes-performance">Fontes</a>
     </nav>}
     <form className="delivery-form performance-filters" aria-label="Filtrar resultados" key={JSON.stringify(period)} onSubmit={(event) => {
       event.preventDefault();
@@ -255,7 +256,7 @@ export default function PerformancePage() {
           ? "Nenhum desvio sinalizado nas fontes com histórico suficiente."
           : "Histórico insuficiente. Aguarde quatro leituras completas do mesmo dia da semana."}</p>}
       </section>
-      <Copilot key={[company, source, data.from, data.through].join("|")} data={data} names={names} company={company} source={source} />
+      {!data.readOnly && <Copilot key={[company, source, data.from, data.through].join("|")} data={data} names={names} company={company} source={source} />}
       <section className="delivery-panel" id="metas-performance"><h2>Metas e realizado</h2>
         <form className="delivery-form" key={data.quarter} onSubmit={event => {
           event.preventDefault();

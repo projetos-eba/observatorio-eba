@@ -7,6 +7,8 @@ import { offsetDay, today } from "../../crm/model";
 import { accountScope, canAccessAccount, getCrmMember } from "../../crm/session";
 import { taskKinds, taskStatuses, type Delivery } from "../../execucao/model";
 
+import { activeClient, archiveConflictMessage, isArchiveConflict } from "../../lixeira/server";
+
 export const dynamic = "force-dynamic";
 const date = z.string().refine(validDate);
 const monthOf = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).refine((month) => validDate(month + "-01"));
@@ -35,20 +37,27 @@ export async function GET(request: Request) {
     until.setUTCMonth(until.getUTCMonth() + 1);
     const limit = until.toISOString().slice(0, 10);
     const { db } = session;
-    const account = accountScope(session, "a.company");
-    const task = accountScope(session, "t.company");
+    const allowed = accountScope(session, "a.company");
     const filters = query.get("cliente");
+    const archived = filters && await db.prepare(`SELECT 1 FROM crm_accounts a
+      WHERE a.company=? AND (${allowed.sql}) AND NOT (${activeClient("a.company")})`)
+      .bind(filters, ...allowed.args).first();
+    const account = archived ? { sql: `(${allowed.sql}) AND a.company=?`, args: [...allowed.args, filters] }
+      : { sql: `(${allowed.sql}) AND ${activeClient("a.company")}`, args: allowed.args };
+    const task = accountScope(session, "t.company");
+    const taskFilter = archived ? { sql: `(${task.sql}) AND t.company=?`, args: [...task.args, filters] }
+      : { sql: `(${task.sql}) AND ${activeClient("t.company")}`, args: task.args };
     const page = Math.max(1, Math.min(1000, Number.parseInt(query.get("pagina") || "", 10) || 1));
     const tasks = await db.batch<Record<string, unknown>>([
-      db.prepare(`SELECT t.* FROM delivery_tasks t WHERE ${task.sql} AND (? IS NULL OR t.company=?)
-        ORDER BY t.status='Concluída',t.due,t.id LIMIT 48 OFFSET ?`).bind(...task.args, filters, filters, (page - 1) * 48),
+      db.prepare(`SELECT t.* FROM delivery_tasks t WHERE ${taskFilter.sql} AND (? IS NULL OR t.company=?)
+        ORDER BY t.status='Concluída',t.due,t.id LIMIT 48 OFFSET ?`).bind(...taskFilter.args, filters, filters, (page - 1) * 48),
       db.prepare(`SELECT a.company id,c.name FROM crm_accounts a JOIN crm_companies c ON c.id=a.company
         WHERE ${account.sql} ORDER BY c.name`).bind(...account.args),
       db.prepare("SELECT id,name FROM crm_members ORDER BY name"),
       db.prepare(`WITH workload AS (
           SELECT t.owner,count(*) pending,sum(t.status='Bloqueada') blocked,sum(t.due<?) overdue,
             coalesce(sum(t.estimate),0) estimated,sum(t.estimate IS NULL) unestimated
-          FROM delivery_tasks t WHERE ${task.sql} AND t.status<>'Concluída' AND t.due<=? GROUP BY t.owner
+          FROM delivery_tasks t WHERE ${task.sql} AND ${activeClient('t.company')} AND t.status<>'Concluída' AND t.due<=? GROUP BY t.owner
         ), owners AS (
           SELECT owner FROM workload UNION SELECT ? UNION SELECT member FROM delivery_capacity WHERE week=? AND ?
         )
@@ -62,18 +71,18 @@ export async function GET(request: Request) {
           EXISTS(SELECT 1 FROM crm_activities r WHERE r.deal=d.id AND r.kind='Venda ganha' AND r.at<?) GROUP BY d.company
         ), delivered AS (
           SELECT t.company,sum(coalesce(t.actual,0)) actual,sum(t.actual IS NULL) missing,count(*) completed
-          FROM delivery_tasks t WHERE ${task.sql} AND t.completed>=? AND t.completed<? GROUP BY t.company
+          FROM delivery_tasks t WHERE ${taskFilter.sql} AND t.completed>=? AND t.completed<? GROUP BY t.company
         )
         SELECT a.company,k.recurring,f.revenue,f.costs,f.hourly,coalesce(f.revision,0) revision,coalesce(d.actual,0) actual,
           coalesce(d.missing,0) missing,coalesce(d.completed,0) completed
         FROM crm_accounts a LEFT JOIN contracted k ON k.company=a.company
         LEFT JOIN delivered d ON d.company=a.company LEFT JOIN delivery_finance f ON f.company=a.company AND f.month=?
-        WHERE ${account.sql} ORDER BY a.company`).bind(...account.args, limit, limit + "T03:00:00", ...task.args, base, limit, month, ...account.args),
-      db.prepare(`SELECT count(*) total FROM delivery_tasks t WHERE ${task.sql} AND (? IS NULL OR t.company=?)`).bind(...task.args, filters, filters),
+        WHERE ${account.sql} ORDER BY a.company`).bind(...account.args, limit, limit + "T03:00:00", ...taskFilter.args, base, limit, month, ...account.args),
+      db.prepare(`SELECT count(*) total FROM delivery_tasks t WHERE ${taskFilter.sql} AND (? IS NULL OR t.company=?)`).bind(...taskFilter.args, filters, filters),
     ]);
     return reply({
       tasks: tasks[0].results, total: Number(tasks[5].results[0]?.total || 0), accounts: tasks[1].results,
-      members: tasks[2].results, capacity: tasks[3].results, finance: tasks[4].results, month, week, today: day, admin: session.admin, me: session.id,
+      members: tasks[2].results, capacity: tasks[3].results, finance: tasks[4].results, month, week, today: day, admin: session.admin && !archived, me: session.id, readOnly: !!archived,
     } as unknown as Delivery);
   } catch {
     return fail("Não foi possível carregar a execução.", 503);
@@ -131,6 +140,7 @@ export async function POST(request: Request) {
       .bind(owner, status, due, estimate, actual, status, today(), taskId, revision, ...scope.args).run();
     return changed.meta.changes ? reply({ ok: true }) : fail("Tarefa indisponível ou alterada em outra sessão. Recarregue a execução.", 409);
   } catch (error) {
+    if (isArchiveConflict(error)) return fail(archiveConflictMessage, 409);
     if (error instanceof RequestBodyError) return fail(error.message, error.status);
     return fail("Não foi possível salvar a execução.", 503);
   }

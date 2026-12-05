@@ -12,6 +12,7 @@ import {
 } from "../../../conteudo/biblioteca/model";
 import {
   access,
+  activeMaterial,
   errorReply,
   idSchema,
   latestRows,
@@ -25,6 +26,8 @@ import {
   urlSchema,
 } from "../../../conteudo/biblioteca/server";
 import type { Asset } from "../../../conteudo/model";
+import { activeItem, itemArchived, trashEnabled } from "../../../lixeira/server";
+
 export const dynamic = "force-dynamic";
 const catalogColumns = `id,title,kind,profile,version,${reviewStatusColumn} reviewStatus,
   substr(coalesce(nullif(json_extract(data,'$.note'),''),json_extract(data,'$.segments[0].text'),''),1,720) excerpt,
@@ -33,6 +36,13 @@ const catalogColumns = `id,title,kind,profile,version,${reviewStatusColumn} revi
 export async function GET(req: Request) {
   try {
     const { db, brand, query, session } = await access(req);
+    if (query.has("selecionado")) {
+      const ids = z.array(idSchema).min(1).max(5).parse(query.getAll("selecionado"));
+      const { results } = await db.prepare(`SELECT target FROM workspace_archived
+        WHERE scope=? AND kind='material' AND target IN (SELECT value FROM json_each(?))`)
+        .bind(brand, JSON.stringify(ids)).all<{ target: string }>();
+      return reply({ archived: results.map((row) => row.target) });
+    }
     if (query.has("id")) {
       const item = await material(
         db,
@@ -64,6 +74,8 @@ export async function GET(req: Request) {
         .first();
       return reply({
         item,
+        archived: await itemArchived(db, { kind: "material", scope: brand, target: item.id }),
+        canTrash: session.admin && trashEnabled(),
         canReview: session.admin && item.knowledge?.status === "pending_review" && !query.has("versao"),
         related: related.results,
         uses: uses.results,
@@ -82,7 +94,7 @@ export async function GET(req: Request) {
       .parse(query.get("pagina") || 1);
     const filter =
       " FROM creative_materials m WHERE brand=? AND " +
-      latestRows +
+      latestRows + " AND " + activeItem("material", "m.id", "m.brand") +
       " AND instr(search,?)>0 AND (?='' OR kind=?) AND (?='' OR profile=? OR profile='Antonio e EBA Web') AND (?='' OR json_extract(data,'$.topic')=?)" +
       (query.get("disponiveis") === "1" ? ` AND coalesce(${reviewStatusColumn},'')<>'pending_review'` : "");
     const params = [brand, term, kind, kind, profile, profile, topic, topic];
@@ -189,7 +201,7 @@ export async function POST(req: Request) {
     if (raw && typeof raw === "object" && "action" in raw && raw.action === "revisar-muse") {
       if (!session.admin) throw new LibraryError("Acesso administrativo necessário.", 403);
       const ref = refSchema.parse(raw);
-      const { id, version, title, kind, profile, ...data } = await material(db, brand, ref.id);
+      const { id, version, title, kind, profile, ...data } = await activeMaterial(db, brand, ref.id);
       if (version !== ref.version || data.knowledge?.status !== "pending_review")
         throw new LibraryError("Reabra a versão atual para revisar o material.", 409);
       data.knowledge = { ...data.knowledge, status: "approved", reviewedBy: session.id, reviewedAt: new Date().toISOString() };
@@ -241,13 +253,13 @@ export async function POST(req: Request) {
       })
       .safeParse(raw);
     if (build.success) {
-      const day = requireReviewed(await material(
+      const day = requireReviewed(await activeMaterial(
         db,
         brand,
         build.data.pauta.id,
         build.data.pauta.version,
       ));
-      const format = requireReviewed(await material(
+      const format = requireReviewed(await activeMaterial(
         db,
         brand,
         build.data.formato.id,
@@ -257,7 +269,7 @@ export async function POST(req: Request) {
         throw new LibraryError("Escolha uma pauta e um formato criativo.");
       const exists = await db
         .prepare(
-          "SELECT id,version FROM creative_materials m WHERE brand=? AND kind='Roteiro' AND " +
+          "SELECT id,version FROM creative_materials m WHERE brand=? AND kind='Roteiro' AND " + activeItem("material", "m.id", "m.brand") + " AND " +
             latestRows +
             " AND EXISTS(SELECT 1 FROM json_each(m.data,'$.related') WHERE value=?) AND EXISTS(SELECT 1 FROM json_each(m.data,'$.related') WHERE value=?) ORDER BY version DESC LIMIT 1",
         )
@@ -334,7 +346,7 @@ export async function POST(req: Request) {
     }
     const input = edit.parse(raw);
     const prior = input.version
-      ? await material(db, brand, input.id, input.version)
+      ? await activeMaterial(db, brand, input.id, input.version)
       : null;
     const data: MaterialData = {
       note: input.note,
@@ -404,13 +416,13 @@ export async function POST(req: Request) {
             "Informe a publicação da variante e a fonte das leituras.",
           );
       }
-      for (const id of [
-        input.experiment?.publicationA,
-        input.experiment?.publicationB,
-      ].filter(Boolean)) {
+      for (const variant of ["publicationA", "publicationB"] as const) {
+        const id = input.experiment?.[variant];
+        if (!id || id === data.script.experiment[variant]) continue;
         const found = await db
           .prepare(
-            "SELECT 1 FROM hub_entries WHERE brand=? AND kind='publication' AND id=? AND json_extract(data,'$.published')<>'' LIMIT 1",
+            `SELECT 1 FROM hub_entries p WHERE p.brand=? AND p.kind='publication' AND p.id=? AND json_extract(p.data,'$.published')<>''
+              AND ${activeItem("piece", "json_extract(p.data,'$.piece')", "p.brand")} LIMIT 1`,
           )
           .bind(brand, id)
           .first();

@@ -1,0 +1,26 @@
+.trash-dialog {
+  width: min(460px, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  margin: auto;
+  padding: var(--space-panel);
+  border: 1px solid var(--stroke, #405148);
+  border-radius: 12px;
+  background: #141c16;
+  color: #f4f6f1;
+}
+
+.trash-dialog::backdrop { background: rgb(0 0 0 / 70%); }
+.trash-dialog p { margin-block: .7rem; }
+.trash-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-inline); }
+.trash-dialog .trash-actions { justify-content: end; margin-top: var(--space-flow); }
+.trash-entries { list-style: none; padding: 0; }
+.trash-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-inline);
+  border-bottom: 1px solid var(--stroke, #405148);
+  padding-block: var(--space-inline);
+}
+.trash-entry small { display: block; }

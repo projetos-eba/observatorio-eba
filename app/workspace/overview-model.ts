@@ -14,6 +14,7 @@ export type Commitment = {
 };
 
 export type Overview = {
+  canTrash?: boolean;
   name: string;
   clients: number;
   monthly: number | null;

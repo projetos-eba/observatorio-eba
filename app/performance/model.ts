@@ -54,6 +54,7 @@ export type Review = {
   decisions: { id: string; step: string; status: string }[];
 };
 export type Performance = {
+  readOnly?: boolean;
   accounts: { id: string; name: string }[]; admin: boolean; from: string; through: string; quarter: string;
   rows: MetricRow[]; sources: Source[]; opportunities: { company: string; value: number }[];
   targets: { company: string; metric: GoalMetric; target: number; actual: number | null; projection: number | null; observedThrough: string; trend: { week: string; value: number }[] }[];

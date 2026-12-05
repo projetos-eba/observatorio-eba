@@ -8,9 +8,10 @@ import {
   CircleHelp,
   List,
   Plus,
-  X,
 } from "lucide-react";
+import { DeleteButton } from "@/components/ui/delete-button";
 import {
+  activePieces,
   dateLabel,
   editionFor,
   latest,
@@ -50,7 +51,7 @@ export function Planning({
   const year = d.getUTCFullYear(),
     index = d.getUTCMonth();
   const days = new Date(Date.UTC(year, index + 1, 0)).getUTCDate();
-  const entries = latest(hub.pieces)
+  const entries = (hub.brand.archivedAt ? latest(hub.pieces) : activePieces(hub))
     .flatMap((piece) => {
       const edition = editionFor(hub, piece);
       return edition?.due.startsWith(month + "-") ? [{ piece, edition }] : [];
@@ -218,13 +219,13 @@ export function Planning({
                   >
                     <div className="bc-day-top">
                       <strong>{i + 1}</strong>
-                      <button
+                      {!hub.brand.archivedAt && <button
                         className="crm-secondary"
                         aria-label={"Criar pauta em " + dateLabel(date)}
                         onClick={() => create(date)}
                       >
                         <Plus size={17} />
-                      </button>
+                      </button>}
                     </div>
                     {contents.map(item)}
                   </section>
@@ -242,14 +243,14 @@ export function Planning({
               ))}
             </div>
           )}
-          <button
+          {!hub.brand.archivedAt && <button
             className="crm-primary"
             onClick={() =>
               create(month === now.slice(0, 7) ? now : month + "-01")
             }
           >
             <Plus size={18} /> Criar pauta
-          </button>
+          </button>}
         </section>
         <aside
           className="bc-plan-sidebar"
@@ -287,13 +288,10 @@ export function Planning({
                   {refs.map((r) => (
                     <li key={r.id}>
                       <a href={libraryUrl(brand, r.id, r.version)}>{r.title}</a>
-                      <button
-                        className="crm-secondary"
-                        aria-label={"Retirar " + r.title}
+                      <DeleteButton
+                        label={"Retirar da pauta: " + r.title}
                         onClick={() => toggle(r)}
-                      >
-                        <X size={17} />
-                      </button>
+                      />
                     </li>
                   ))}
                 </ul>

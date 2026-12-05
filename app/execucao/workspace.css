@@ -32,6 +32,7 @@
 .delivery-panel summary { cursor: pointer; padding-block: .35rem; }
 .delivery-panel :is(ul, ol) { margin-block: var(--space-inline); padding-inline-start: 1.25rem; }
 .delivery-panel li + li { margin-top: .5rem; }
+.delivery-linked-decision { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-inline); }
 .delivery-panel > :last-child { margin-bottom: 0; }
 .delivery-kanban { display: grid; grid-template-columns: repeat(4, minmax(220px, 1fr)); gap: var(--space-inline); overflow-x: auto; }
 .delivery-kanban > .delivery-panel { margin-block: .25rem var(--space-flow); }

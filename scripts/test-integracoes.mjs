@@ -13,6 +13,13 @@ export async function checkIntegrations(inspect=async()=>{}){
  let mediaCalls=0;
  const feedCalls = [];
  let clarityAvailable = false;
+ let googleGate;
+ function pauseGoogleCollection() {
+   const started = Promise.withResolvers();
+   const released = Promise.withResolvers();
+   googleGate = { started, released };
+   return { started: started.promise, release: released.resolve };
+ }
  let consentCount = 0, wrongEmail = false, expireGa4 = false, revokedProperty = "", lastSecret = "";
  const officialEmail = "dados@eba.example";
  const oauthClient = "1234-hub.apps.googleusercontent.com";
@@ -20,7 +27,7 @@ export async function checkIntegrations(inspect=async()=>{}){
   host:"127.0.0.1",port:0,modulesRoot:realpathSync("dist/server"),
   modules:["index.js",...readdirSync("dist/server",{recursive:true}).filter(f=>f.endsWith(".js")&&f!=="index.js")].map(file=>({type:"ESModule",path:join(realpathSync("dist/server"),file)})),
   compatibilityDate:"2026-01-01",compatibilityFlags:["nodejs_compat"],
-  bindings:{EBA_INTEGRATION_KEY:randomBytes(32).toString("hex"),EBA_INTEGRATION_SCHEDULER:secret,EBA_GOOGLE_CLIENT_ID:"oauth-test",EBA_GOOGLE_CLIENT_SECRET:"secret-test",EBA_GOOGLE_ADS_DEVELOPER_TOKEN:"developer-test"},
+  bindings:{EBA_TRASH_ENABLED:"1",EBA_INTEGRATION_KEY:randomBytes(32).toString("hex"),EBA_INTEGRATION_SCHEDULER:secret,EBA_GOOGLE_CLIENT_ID:"oauth-test",EBA_GOOGLE_CLIENT_SECRET:"secret-test",EBA_GOOGLE_ADS_DEVELOPER_TOKEN:"developer-test"},
   d1Databases:{DB:"integration-test"},r2Buckets:{BUCKET:"integration-test"},
   assets:{directory:realpathSync("dist/client"),binding:"ASSETS",routerConfig:{has_user_worker:true,invoke_user_worker_ahead_of_assets:true}},
   outboundService:async req=>{
@@ -83,6 +90,12 @@ export async function checkIntegrations(inspect=async()=>{}){
     assert.equal(req.method, "POST");
     assert.equal(req.headers.get("Authorization"), shared ? "Bearer google-agency-access" : "Bearer google-test-access");
     const body = await req.json();
+    if (googleGate) {
+      const gate = googleGate;
+      googleGate = undefined;
+      gate.started.resolve();
+      await gate.released.promise;
+    }
     const at = body.dateRanges?.[0].endDate || body.endDate || [...body.query.matchAll(/'([0-9-]+)'/g)].at(-1)[1];
     if (address.hostname === "googleads.googleapis.com") {
      assert.equal(req.headers.get("developer-token"), shared ? null : "developer-test");
@@ -486,7 +499,7 @@ export async function checkIntegrations(inspect=async()=>{}){
   assert.equal(reader.canManage,false);
   assert.deepEqual(reader.audit,[]);
   assert(reader.jobs.every(job=>job.provider==="meta_ads"));
-  await inspect((await mf.ready).origin,actor,publication);
+  await inspect((await mf.ready).origin, actor, publication, { db, request: (path, init) => mf.dispatchFetch(origin + path, init), editor, pauseGoogleCollection, bucket: await mf.getR2Bucket("BUCKET") });
   console.log("Integrações validadas: descoberta, atualização, paginação, erro parcial, retomada, credenciais, vínculo com o Hub e desconexão.");
  }finally{release?.();await mf.dispose()}
 }

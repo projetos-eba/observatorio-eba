@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Copy, ExternalLink, KeyRound } from "lucide-react";
+import { DeleteButton } from "@/components/ui/delete-button";
 import { useData } from "../conteudo/biblioteca/client";
 import { knowledgeApi, knowledgeDoc, museBrand, museSettings, reviewLabels, type MuseSettings } from "../conteudo/biblioteca/knowledge-contract";
 import { json, libraryUrl } from "../conteudo/biblioteca/model";
@@ -97,8 +98,9 @@ export function MuseIntegration() {
               <p>Chave ativa desde {fmtDate(key.created)}</p>
               {confirm ? (
                 <div className="bc-actions">
-                  <button type="button" className="crm-secondary" disabled={busy} onClick={() => void change("revoke")}>Confirmar revogação</button>
+                  <span>Revogar a chave de acesso ativa?</span>
                   <button type="button" className="link-action" disabled={busy} onClick={() => setConfirm(false)}>Cancelar</button>
+                  <DeleteButton label="Confirmar revogação" disabled={busy} onClick={() => void change("revoke")} />
                 </div>
               ) : (
                 <button type="button" className="crm-secondary" disabled={busy} onClick={() => setConfirm(true)}>Revogar chave</button>

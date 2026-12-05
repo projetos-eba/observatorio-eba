@@ -12,6 +12,7 @@ import {
 import { money } from "../crm/model";
 import {
   credited,
+  isPieceArchived,
   dateLabel,
   editionFor,
   latest,
@@ -103,6 +104,7 @@ function PublicationDetail({
   const [message, setMessage] = useState("");
   const e = editionFor(data, p),
     current = latest(data.pieces).find((row) => row.id === p.piece);
+  const readOnly = isPieceArchived(data, p.piece);
   const results = credited(data, p),
     idea = suggestion(data, p);
   const approved = data.feedback.find(
@@ -126,7 +128,7 @@ function PublicationDetail({
             v{p.edition}
           </p>
         </div>
-        {p.published ? (
+        {readOnly ? <span>Somente leitura</span> : p.published ? (
           <button
             className="crm-primary"
             onClick={() => open({ type: "result", pub: p })}
@@ -258,12 +260,12 @@ function EventDetail({
             {result.value !== null && "· " + money(result.value)}
           </p>
         </div>
-        <button
+        {!data.brand.archivedAt && !(p && isPieceArchived(data, p.piece)) && <button
           className="crm-secondary"
           onClick={() => open({ type: "result", edit: result })}
         >
           Corrigir evento
-        </button>
+        </button>}
       </header>
       <section className="hub-panel">
         <h3>Evidência registrada</h3>
@@ -345,7 +347,7 @@ export function Evidence({
             Vínculos pendentes · {pending.length}
           </button>
         </div>
-        <div className="hub-actions">
+        {!data.brand.archivedAt && <div className="hub-actions">
           <button
             className="crm-secondary"
             onClick={() => open({ type: "csv" })}
@@ -360,7 +362,7 @@ export function Evidence({
             <Plus size={15} />
             Registrar resultado
           </button>
-        </div>
+        </div>}
       </div>
       {view === "pending" ? (
         pending.length ? (

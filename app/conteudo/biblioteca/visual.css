@@ -347,6 +347,7 @@
 }
 .bc-card-actions {
   align-self: end;
+  align-items: center;
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
