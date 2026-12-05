@@ -11,6 +11,6 @@ O código do Observatório fica no repositório privado [projetos-eba/observator
    ```
 
 2. Faça a alteração e rode as [verificações do projeto](../README.md#verificações). Na PR, descreva o que mudou, como revisar e se a entrega exige migração ou alteração operacional.
-3. Envie a branch e abra a PR para `main`. Após revisão e merge, use o commit mesclado como referência para o build de produção.
+3. Envie a branch e abra a PR para `main`. Depois da revisão e do merge, acompanhe **HUB EBA · Pages** na aba **Actions** e confira o SHA publicado.
 
-O Pages deste projeto usa Direct Upload. O merge atualiza o código no GitHub. O [runbook do Cloudflare](cloudflare-pages.md) cobre a publicação e a conferência no domínio.
+O Pages usa Direct Upload pelo GitHub Actions. O [runbook do Cloudflare](cloudflare-pages.md) cobre credenciais, migrações, conferência e reversão. O build é publicado quando as verificações e a versão aprovada do esquema D1 permitem.

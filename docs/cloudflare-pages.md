@@ -1,6 +1,32 @@
 # Publicação no Cloudflare Pages
 
-O projeto Pages `observatorio-eba` atende o [Hub da EBA](https://hub.ebaagencia.com/) em **Direct Upload**, com `main` como branch de produção. O merge no GitHub disponibiliza o commit para build. O deploy é feito separadamente pelo painel ou pelo Wrangler. [Documentação de Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/)
+O projeto Pages `observatorio-eba` atende o [Hub da EBA](https://hub.ebaagencia.com/) em **Direct Upload**, com `main` como branch de produção. O GitHub Actions usa o Wrangler para publicar o pacote verificado. O painel também permite publicar e reverter manualmente. [Direct Upload com CI](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/)
+
+## Publicação automática pelo GitHub Actions
+
+O workflow [HUB EBA · Pages](../.github/workflows/hub-pages.yml) verifica os PRs com build e testes em armazenamento temporário. Depois do merge em **main**, publica o mesmo pacote testado via Wrangler no projeto Pages existente. O job confirma que o SHA veio de um PR mesclado, confere se continua na main e publica um deploy de produção por vez. A execução em PR roda sem credenciais de produção.
+
+O environment **hub-production** deve aceitar deployments somente da branch **main**. Configure o secret CLOUDFLARE_API_TOKEN com um token dedicado à conta do HUB, com **Account → Cloudflare Pages → Edit**. Configure as variáveis CLOUDFLARE_ACCOUNT_ID e HUB_D1_SCHEMA_SHA256 nesse environment. Permissões para D1, R2, Workers, DNS ou Access não são necessárias para o token de publicação. Cadastre o valor do token diretamente no environment e acompanhe sua expiração.
+
+O job confere o domínio canônico, os bindings de D1 e R2, a presença das variáveis do Access e a configuração de falha fechada. O Wrangler recebe o bundle e o SHA sem um arquivo de configuração de deploy. Os ajustes de produção continuam administrados no painel do Cloudflare. O fluxo não aplica migrações, não sincroniza dados nem publica os Workers agendados.
+
+### Lançamento com mudança de esquema
+
+O deploy fica bloqueado quando mudar o conteúdo versionado em drizzle/ ou db/schema.ts. Na revisão do lançamento, confirme a compatibilidade entre o código ativo, o código novo e a migração. Use mudanças aditivas e verifique o ponto de recuperação no D1 antes de aplicá-las. Use os comandos em [Antes do deploy](#antes-do-deploy) para aplicar e confirmar as migrações em uma operação separada.
+
+Com o esquema confirmado em produção e o commit revisado no checkout, atualize a variável HUB_D1_SCHEMA_SHA256. Obtenha o valor com:
+
+    node scripts/pages-release.mjs --schema-fingerprint
+
+Após atualizar a variável, reexecute o workflow de main se ele já tiver sido bloqueado. Use a execução mais recente e confira o SHA canônico no Cloudflare.
+
+### Verificação e reversão
+
+O job compara o SHA com o deploy canônico informado pela API do Pages e verifica de fora que a página inicial e /api/crm continuam protegidas pelo Cloudflare Access. Os fluxos autenticados, escopos e integrações são testados localmente com fixtures. Depois de uma mudança sensível, confira também os fluxos afetados com sua sessão no domínio.
+
+Se o domínio passar a responder de forma incompatível com o Access, o job só tenta reverter quando o deploy com falha continua canônico. Se a verificação falhar por indisponibilidade de rede ou a API não confirmar o resultado, confira o deploy em **Workers & Pages → observatorio-eba → Deployments**. Use **Rollback to this deployment** no deploy saudável. A reversão do Pages troca o pacote da aplicação e preserva os recursos vinculados. Confirme a compatibilidade do esquema já aplicado antes de reverter.
+
+Para interromper publicações automáticas durante um incidente, desabilite o workflow **HUB EBA · Pages** na aba **Actions**. Os procedimentos abaixo continuam disponíveis para uma publicação manual revisada.
 
 ## Antes do deploy
 
