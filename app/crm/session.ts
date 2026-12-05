@@ -6,16 +6,18 @@ export async function getCrmMember() {
   if (!user) return null;
   const db = env.DB;
   if (!db) throw new Error("Banco D1 indisponível.");
-  await db
-    .prepare(
-      "INSERT INTO crm_members (id,name) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name WHERE name<>excluded.name",
-    )
-    .bind(user.userId, user.displayName)
-    .run();
-  const admin = user.userId === env.EBA_DEV_ADMIN || !!(await db
-    .prepare("SELECT 1 FROM workspace_permissions WHERE member=? AND scope='admin' AND target=''")
-    .bind(user.userId)
-    .first());
+  const upsert = db.prepare(
+    "INSERT INTO crm_members (id,name) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name WHERE name<>excluded.name",
+  ).bind(user.userId, user.displayName);
+  if (user.userId === env.EBA_DEV_ADMIN) {
+    await upsert.run();
+    return { db, id: user.userId, admin: true };
+  }
+  const [, grants] = await db.batch([
+    upsert,
+    db.prepare("SELECT 1 FROM workspace_permissions WHERE member=? AND scope='admin' AND target=''").bind(user.userId),
+  ]);
+  const admin = grants.results.length > 0;
   return { db, id: user.userId, admin };
 }
 

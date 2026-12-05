@@ -70,21 +70,21 @@
 }
 .portfolio-actions {
   display: flex;
-  gap: 8px;
+  gap: var(--space-inline);
   flex-wrap: wrap;
   justify-content: flex-end;
-  margin: 14px 0;
+  margin: var(--space-flow) 0;
 }
 .portfolio-filters {
   display: flex;
-  gap: 10px;
+  gap: var(--space-inline);
   align-items: end;
   flex-wrap: wrap;
-  margin: 23px 0 15px;
+  margin: var(--space-panel) 0 var(--space-flow);
 }
 .portfolio-filters > label:not(.crm-search) {
   display: grid;
-  gap: 3px;
+  gap: .45rem;
   color: var(--soft);
   font-size: 11px;
 }
@@ -693,5 +693,5 @@
 .portfolio-live-heading {
   font-size: 19px;
   letter-spacing: -0.025em;
-  margin-top: 14px !important;
+  margin-block: var(--space-panel) var(--space-inline);
 }

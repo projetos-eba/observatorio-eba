@@ -4,8 +4,10 @@ import { useEffect, useState } from "react";
 import { ArrowRight, CalendarDays, Layers, Target, UserRound } from "lucide-react";
 import { monday } from "./carteira/model";
 import { dateLabel, money, offsetDay, today } from "./crm/model";
+import { workspaceError, writeWorkspace } from "./workspace/http";
+import { useWorkspaceQuery } from "./workspace/use-query";
 import { WorkspaceShell } from "./workspace/shell";
-import { commitmentAction, returnGoal, type Commitment, type Overview } from "./workspace/overview-model";
+import { commitmentAction, defaultReturnGoal, type Commitment, type Overview } from "./workspace/overview-model";
 import "./crm/workspace.css";
 import "./workspace/operation.css";
 
@@ -25,16 +27,16 @@ function AgendaRows({ items, day }: { items: Commitment[]; day: string }) {
       <div><b>{item.title}</b><span>{item.summary}</span></div>
       <ArrowRight size={16} aria-hidden="true" />
     </a></li>
-  )}</ul> : <p className="operation-empty">Nenhum compromisso neste período.</p>;
+  )}</ul> : <p className="operation-empty">Nenhum compromisso neste período. <a href="/crm?acao=nova">Planejar um retorno</a></p>;
 }
 
 export default function Home() {
   const [offset, setOffset] = useState(0);
-  const [data, setData] = useState<Overview>();
-  const [error, setError] = useState("");
-  const [retry, setRetry] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const week = offsetDay(monday(today()), offset * 7);
+  const { data, previous, error, loading, refresh } = useWorkspaceQuery<Overview>(
+    "/api/visao-geral?" + new URLSearchParams({ semana: week }), "Não foi possível carregar a operação.",
+  );
   useEffect(() => {
     function redirectRadar() {
       const legacy = window.location;
@@ -47,28 +49,35 @@ export default function Home() {
     if (redirectRadar()) return;
     window.addEventListener("hashchange", redirectRadar);
     document.title = "Visão geral · EBA Growth";
-    const abort = new AbortController();
-    fetch("/api/visao-geral?" + new URLSearchParams({ semana: week }), { cache: "no-store", signal: abort.signal })
-      .then(async (response) => {
-        if (!response.ok) {
-          const problem = await response.json() as { error?: string };
-          throw Error(problem.error || "Não foi possível carregar a operação.");
-        }
-        return await response.json() as Overview;
-      })
-      .then((overview) => { if (!abort.signal.aborted) { setData(overview); setError(""); } })
-      .catch((problem) => { if (!abort.signal.aborted) setError(problem.message || "Não foi possível carregar a operação."); });
-    return () => {
-      abort.abort();
-      window.removeEventListener("hashchange", redirectRadar);
-    };
-  }, [week, retry]);
-  const selected = data?.week === week ? data : undefined;
+    return () => window.removeEventListener("hashchange", redirectRadar);
+  }, []);
+  const selected = data;
+  const returnGoal = selected?.goal ?? defaultReturnGoal;
   const percent = selected ? Math.round(selected.returns * 100 / returnGoal) : 0;
   const limit = Math.min(100, percent);
   const agenda = selected?.commitments || [];
   const upcoming = selected ? agenda.filter((item) => offset < 0 || item.date >= selected.today) : [];
-  return <WorkspaceShell current="/" name={data?.name}>
+  const [goalSaving, setGoalSaving] = useState(false);
+  const [goalError, setGoalError] = useState("");
+  const [goalNotice, setGoalNotice] = useState("");
+  async function saveGoal(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (goalSaving || loading) return;
+    const form = event.currentTarget;
+    setGoalSaving(true);
+    setGoalError("");
+    setGoalNotice("");
+    try {
+      const target = Number(new FormData(form).get("target"));
+      await writeWorkspace("/api/visao-geral", { week, target }, "Não foi possível salvar a meta.", "PUT");
+      setGoalNotice("Meta da semana salva.");
+      refresh();
+      form.closest("details")?.removeAttribute("open");
+    } catch (problem) {
+      setGoalError(workspaceError(problem, "Não foi possível salvar a meta.").message);
+    } finally { setGoalSaving(false); }
+  }
+  return <WorkspaceShell current="/" name={previous?.name}>
     <section className="operation-hero">
       <div className="operation-orbits" aria-hidden="true"><i/><i/><i/><i/><b/><b/><b/></div>
       <div className="operation-hero-content">
@@ -78,29 +87,42 @@ export default function Home() {
         <a className="operation-action" href="#agenda" onClick={() => setExpanded(true)}>Abrir agenda <ArrowRight size={18} /></a>
       </div>
     </section>
-    <section className="operation-pulse" aria-labelledby="pulse-title" aria-busy={!selected && !error}>
+    <section className="operation-pulse" aria-labelledby="pulse-title" aria-busy={loading}>
       <header>
         <div><h2 id="pulse-title">Pulso da semana</h2><span>{weekLabel(week)}</span></div>
-        <label><CalendarDays size={16} aria-hidden="true" /><select aria-label="Semana de referência" value={offset} onChange={(event) => { setError(""); setExpanded(false); setOffset(Number(event.target.value)); }}>
+        <label><CalendarDays size={16} aria-hidden="true" /><select aria-label="Semana de referência" value={offset} onChange={(event) => { setGoalError(""); setGoalNotice(""); setExpanded(false); setOffset(Number(event.target.value)); }}>
           {periods.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>
       </header>
-      {error && <p className="crm-error" role="alert">{error} <button type="button" onClick={() => { setError(""); setRetry(retry + 1); }}>Tentar novamente</button></p>}
-      {!selected && !error && <p className="sr-only" role="status">Carregando indicadores da semana…</p>}
+      {error && <p className="crm-error" role="alert">{error.message} {error.status === 401 ? <a href="/signin-with-chatgpt?return_to=%2F">Entrar</a> :
+        <button type="button" onClick={refresh}>Tentar novamente</button>}</p>}
+      {goalNotice && <p role="status">{goalNotice}</p>}
+      {loading && <p className="sr-only" role="status">Carregando indicadores da semana…</p>}
       <div className="operation-metrics">
-        <div><span><UserRound size={17} />Clientes ativos</span><strong className="operation-accent">{data ? pad(data.clients) : "—"}</strong><small>Carteira atual</small></div>
+        <div><span><UserRound size={17} />Clientes ativos</span><strong className="operation-accent">{previous ? pad(previous.clients) : "—"}</strong><small>Carteira atual</small></div>
         <div><span><CalendarDays size={17} />Compromissos da semana</span><strong>{selected ? pad(agenda.length) : "—"}</strong><small>{selected ? agenda.filter((item) => item.date === selected.today).length + " hoje" : "Na semana"}</small></div>
-        <div><span><Layers size={17} />Receita recorrente</span><strong className="operation-currency">{data ? money(data.monthly) : "—"}</strong><small>Carteira atual · mensalidades</small></div>
-        <div><span><Target size={17} />Meta de retornos</span><div className="operation-goal"><strong>{selected ? pad(selected.returns) : "—"}<small>/{pad(returnGoal)}</small></strong><b>{selected ? percent + "%" : "—"}</b></div><progress aria-label="Progresso da meta de retornos" max={100} value={limit} /></div>
+        <div><span><Layers size={17} />Receita recorrente</span><strong className="operation-currency">{previous ? money(previous.monthly) : "—"}</strong><small>Carteira atual · mensalidades</small></div>
+        <div><span><Target size={17} />Meta de retornos</span><div className="operation-goal"><strong>{selected ? pad(selected.returns) : "—"}<small>/{pad(returnGoal)}</small></strong><b>{selected ? percent + "%" : "—"}</b></div><progress aria-label="Progresso da meta de retornos" max={100} value={limit} />
+          {selected && <details key={week}><summary>Ajustar minha meta</summary><form onSubmit={saveGoal}>
+            <label>Retornos nesta semana <input name="target" type="number" min={1} max={999} key={selected.goal} defaultValue={selected.goal} required /></label>
+            <button className="crm-secondary" disabled={goalSaving || loading}>{goalSaving ? "Salvando…" : "Salvar"}</button>
+            {goalError && <p role="alert">{goalError}</p>}
+          </form></details>}
+        </div>
       </div>
     </section>
     <div className="operation-columns">
       <section aria-labelledby="priorities-title">
         <h2 id="priorities-title"><span className="operation-heading-icon"><Target size={20} /></span>Prioridades de hoje</h2>
-        {data ? data.priorities.length ? <ul className="operation-list operation-priorities">{data.priorities.map((item) => <li key={item.kind + item.id}>
-          <b>{item.title}</b><span>{item.summary}</span><a href={item.href} className={item.kind === "return" ? "crm-primary" : "crm-secondary"}>{commitmentAction[item.kind]}</a>
-        </li>)}</ul> : <p className="operation-empty">Nenhuma prioridade para hoje.</p> : !error && <p className="operation-empty">Carregando prioridades…</p>}
-        <a className="operation-action radar-entry" href="/radar#radar">Últimos sinais do Radar <ArrowRight size={17} /></a>
+        {selected?.recommendation && <div className="operation-next">
+          <small>Próxima melhor ação</small><b>{selected.recommendation.item.title}</b>
+          <p>{selected.recommendation.item.summary}</p><p>{selected.recommendation.reason}</p>
+          <a className="crm-primary" href={selected.recommendation.item.href}>{commitmentAction[selected.recommendation.item.kind]}</a>
+        </div>}
+        {selected ? selected.priorities.length ? <ul className="operation-list operation-priorities">{selected.priorities.map((item) => <li key={item.kind + item.id}>
+          <b>{item.title}</b><span>{item.summary}<br />{item.urgency} · Impacto {item.impact.toLowerCase()}</span><a href={item.href} className={item.kind === "return" ? "crm-primary" : "crm-secondary"}>{commitmentAction[item.kind]}</a>
+        </li>)}</ul> : <p className="operation-empty">Nenhuma prioridade para hoje. <a href="/crm?vista=funil">Revisar o funil</a></p> : !error && <p className="operation-empty">Carregando prioridades…</p>}
+        <a className="operation-action radar-entry" href="/radar/fontes">Últimos sinais do Radar <ArrowRight size={17} /></a>
       </section>
       <section className="operation-agenda" id="agenda" aria-labelledby="agenda-title">
         <h2 id="agenda-title"><CalendarDays size={22} /> {expanded ? "Agenda da semana" : "Próximos compromissos"}</h2>

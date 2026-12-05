@@ -8,6 +8,7 @@ import {
   CircleHelp,
   Clapperboard,
   Play,
+  Sparkles,
   X,
 } from "lucide-react";
 import {
@@ -17,11 +18,14 @@ import {
   materialExcerpt,
 } from "./catalog";
 import { useSavedMaterials } from "./board";
+import { AiPanel } from "./ai-panel";
 import { path, useData, type List, type Detail } from "./client";
 import { Recording, StartScript } from "./recording";
 import { LegacyProgress } from "./legacy-progress";
 import { MaterialForm } from "./material-form";
-import { mediaUrl, timeLabel, type EditorialSeed, type Summary } from "./model";
+import { KnowledgeDetail } from "./knowledge-detail";
+import { reviewLabels } from "./knowledge-contract";
+import { json, mediaUrl, timeLabel, type EditorialSeed, type Summary } from "./model";
 import { editionFor, latest, nameUrl, type HubData } from "../model";
 import type { Dialog } from "../forms";
 import "./workspace.css";
@@ -110,6 +114,8 @@ const safeTime = (value: number | undefined, duration: number) =>
   value !== undefined && Number.isFinite(value)
     ? Math.max(0, Math.min(value, Number.isFinite(duration) ? duration : value))
     : undefined;
+const capturing = (d: Detail) =>
+  d.capture === "queued" || d.capture === "preparing";
 type Focus = {
   id: string;
   version?: number;
@@ -135,6 +141,7 @@ export function CreativeLibrary({
   const [tick, refresh] = useState(0);
   const { refs, toggle } = useSavedMaterials(hub);
   const [message, setMessage] = useState("");
+  const [reviewing, setReviewing] = useState(false);
   const [selectionOpen, setSelectionOpen] = useState(false);
   const guide = nameUrl(brand, "guia");
   function update(next: Partial<typeof defaultFilters>) {
@@ -160,6 +167,7 @@ export function CreativeLibrary({
       new URLSearchParams(window.location.search).has("ativo") ? "add" : "view",
     ),
     [target, setTarget] = useState(""),
+    [combining, combine] = useState(false),
     [asset, setAsset] = useState(
       () => new URLSearchParams(window.location.search).get("ativo") || "",
     );
@@ -168,6 +176,7 @@ export function CreativeLibrary({
       setFocus(locationFocus());
       setMode("view");
       setSelectionOpen(false);
+      combine(false);
     };
     window.addEventListener("popstate", back);
     return () => window.removeEventListener("popstate", back);
@@ -197,8 +206,22 @@ export function CreativeLibrary({
         })
       : "",
     tick,
+    mode === "view" && !focus.version ? capturing : undefined,
   );
   const item = detail.data?.item;
+  const pendingReview = item?.knowledge?.status === "pending_review";
+  async function approve(id: string, version: number) {
+    setReviewing(true);
+    setMessage("");
+    try {
+      await json(path(brand), { action: "revisar-muse", id, version });
+      refresh((n) => n + 1);
+    } catch (error) {
+      setMessage((error as Error).message);
+    } finally {
+      setReviewing(false);
+    }
+  }
   function visit(
     id: string,
     version?: number,
@@ -224,6 +247,7 @@ export function CreativeLibrary({
       window.history.pushState(null, "", link);
     setFocus({ id, version, second, page: p, anchor });
     setMode("view");
+    combine(false);
     setSelectionOpen(false);
     if (id === focus.id && player.current && second !== undefined)
       player.current.currentTime =
@@ -364,7 +388,23 @@ export function CreativeLibrary({
                 ? "Adicionar à pauta escolhida"
                 : "Criar pauta com materiais"}
             </button>
+            <button
+              className="crm-secondary"
+              aria-expanded={combining}
+              onClick={() => combine(!combining)}
+            >
+              <Sparkles size={17} /> Combinar com IA
+            </button>
           </div>
+          {combining && (
+            <AiPanel
+              brand={brand}
+              refs={refs}
+              operation="combinar"
+              apply={apply}
+              visit={visit}
+            />
+          )}
         </section>
       )}
       {mode === "add" && (
@@ -514,25 +554,27 @@ export function CreativeLibrary({
                 <p className="bc-detail-meta">
                   Versão {item.version}
                   {item.byline && " · " + item.byline}
+                  {item.knowledge && " · " + reviewLabels[item.knowledge.status] + " · " + item.knowledge.category}
                 </p>
                 <div className="bc-actions">
-                  <button
-                    className="crm-primary"
-                    onClick={() =>
-                      open({ type: "edition", seed: { refs: [item] } })
-                    }
-                  >
-                    <ArrowRight size={18} /> Usar este material
-                  </button>
-                  <button
-                    className="crm-secondary"
-                    aria-pressed={selected}
-                    disabled={!selected && refs.length >= 5}
-                    onClick={() => choose(item)}
-                  >
-                    <Bookmark size={18} />{" "}
-                    {selected ? "Retirar da seleção" : "Salvar na pauta"}
-                  </button>
+                  {detail.data?.canReview && mode === "view" && (
+                    <button className="crm-primary" disabled={reviewing} onClick={() => void approve(item.id, item.version)}>
+                      Aprovar material
+                    </button>
+                  )}
+                  {!pendingReview && (
+                    <>
+                      <button className="crm-primary" onClick={() => open({ type: "edition", seed: { refs: [item] } })}>
+                        <ArrowRight size={18} /> Usar este material
+                      </button>
+                      <button
+                        className="crm-secondary" aria-pressed={selected}
+                        disabled={!selected && refs.length >= 5} onClick={() => choose(item)}
+                      >
+                        <Bookmark size={18} /> {selected ? "Retirar da seleção" : "Salvar na pauta"}
+                      </button>
+                    </>
+                  )}
                   <button
                     className="crm-secondary"
                     onClick={() => setMode("edit")}
@@ -554,12 +596,25 @@ export function CreativeLibrary({
               )}
               <div className="bc-detail-grid">
                 <div className="bc-detail-content">
+                  {detail.data && capturing(detail.data) && (
+                    <p role="status">
+                      {detail.data.capture === "queued"
+                        ? "Aguardando a extração do texto."
+                        : "Extraindo trechos para a busca."}
+                    </p>
+                  )}
+                  {detail.data?.capture === "failed" && (
+                    <p>
+                      Texto indisponível para extração. Você pode anotar um
+                      trecho em Editar material.
+                    </p>
+                  )}
                   {item.note && (
                     <section className="hub-panel bc-detail-block">
                       <h2>
                         {item.kind === "Formato"
                           ? "Resumo do formato"
-                          : item.topic || item.note.length > 850
+                          : item.knowledge || item.topic || item.note.length > 850
                             ? "Resumo rápido"
                             : "Sobre este material"}
                       </h2>
@@ -586,6 +641,7 @@ export function CreativeLibrary({
                       )}
                     </section>
                   )}
+                  {item.knowledge && <KnowledgeDetail knowledge={item.knowledge} />}
                   {!!item.segments.length && (
                     <section className="hub-panel bc-detail-block">
                       <h2>
@@ -594,8 +650,8 @@ export function CreativeLibrary({
                           : item.topic
                             ? "Como aplicar"
                             : item.kind === "Tema"
-                            ? "Ideias e referências"
-                            : "Trechos e anotações"}
+                              ? "Ideias e referências"
+                              : "Trechos e anotações"}
                       </h2>
                       <div
                         className={
@@ -683,6 +739,21 @@ export function CreativeLibrary({
                       ))}
                     </details>
                   ) : null}
+                  {!pendingReview && (
+                    <details className="hub-panel bc-analysis">
+                      <summary>
+                        <Sparkles size={19} /> Analisar com IA
+                      </summary>
+                      <AiPanel
+                        key={item.id + item.version}
+                        brand={brand}
+                        refs={[item]}
+                        operation="analisar"
+                        apply={apply}
+                        visit={visit}
+                      />
+                    </details>
+                  )}
                 </div>
                 <aside
                   className="bc-detail-rail"

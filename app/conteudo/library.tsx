@@ -112,6 +112,7 @@ function AssetDetail({
               Comprovante · <Source value={a.proof} />
             </p>
           )}
+          <a className="link-action" href={sectionUrl(data,"biblioteca")+"&ativo="+encodeURIComponent(pointerKey(a))}>Usar ativo como referência</a>
           {a.file ? (
             <a
               className="link-action"

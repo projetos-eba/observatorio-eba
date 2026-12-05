@@ -1,3 +1,4 @@
+import { onboarding } from "../../execucao/onboarding";
 import { z } from "zod";
 import { accountScope, canAccessAccount, dealScope, getCrmMember, type WorkspaceSession } from "../../crm/session";
 import { monday } from "../../carteira/model";
@@ -427,6 +428,7 @@ export async function POST(req: Request) {
           v.date,
         ),
       );
+      statements.push(...onboarding(db, { deal, company: d.company, lead: v.lead, date: v.date, scope: v.scope + " " + d.service }));
       kind = "Venda ganha";
       note = v.first + " · " + v.date;
     }

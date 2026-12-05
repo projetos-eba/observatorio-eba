@@ -2,7 +2,7 @@
 
 ## Permissões
 
-O Cloudflare Access controla o login. O D1 controla os registros que a pessoa pode acessar depois de entrar. A equipe existente é identificada pelo ID autenticado salvo em `crm_members`. As permissões explícitas ficam em `workspace_permissions`. Aplique a migração `0006_operacao_segura.sql` antes de publicar o build do Pages e registre o titular do workspace como administrador usando seu ID autenticado.
+O Cloudflare Access controla o login. O D1 controla os registros que a pessoa pode acessar depois de entrar. A equipe existente é identificada pelo ID autenticado salvo em `crm_members`. As permissões explícitas ficam em `workspace_permissions`. No provisionamento, siga as [migrações de produção](cloudflare-pages.md#antes-do-deploy) e conceda o escopo de administrador ao titular do workspace pelo ID autenticado.
 
 | Escopo | Valor em `target` | Acesso |
 | --- | --- | --- |
@@ -23,6 +23,11 @@ npx wrangler deploy --config wrangler.sync.jsonc
 npx wrangler secret put EBA_INTEGRATION_KEY --config wrangler.sync.jsonc
 ```
 
-O secret precisa ter o mesmo valor no Pages e no Worker. Preserve a chave vigente quando houver conexões. Uma chave nova não abre credenciais criptografadas com a anterior. O agendador tenta a coleta a partir das 8h em São Paulo. Com uma coleta bem-sucedida no dia, ignora novas tentativas do mesmo provedor. O WhatsApp Business tem verificação de acesso, enquanto Instagram e Meta Ads têm coleta de métricas.
+O secret `EBA_INTEGRATION_KEY` usa 32 bytes em 64 caracteres hexadecimais e precisa ter o mesmo valor no Pages e no Worker. Preserve a chave vigente quando houver conexões. Uma chave nova não abre credenciais criptografadas com a anterior. O agendador tenta a coleta a partir das 8h em São Paulo. Com uma coleta bem-sucedida no dia, ignora novas tentativas do mesmo provedor. O WhatsApp Business tem verificação de acesso, enquanto Instagram e Meta Ads têm coleta de métricas.
 
 Na Central, confira a última coleta bem-sucedida e as mensagens de erro ou credencial expirada. Depois das 9h, uma conexão sem sucesso naquele dia mostra atraso. Limites dos provedores e falhas temporárias entram na próxima tentativa elegível. A interface mostra os alertas no painel.
+
+
+A mesma rotina coleta os feeds do Radar uma vez por hora, registra indisponibilidades isoladas e prepara a revisão da semana anterior por cliente. Uma revisão com fontes pendentes é assinalada como parcial e fica elegível para recomposição após uma hora. As fontes Google são sincronizadas diariamente. Quando uma coleta Google falha, as leituras anteriores permanecem disponíveis e a tentativa fica elegível novamente após duas horas.
+
+Em Performance, vincule cada recurso ao cliente certo. Uma fonte ligada à conta fica disponível para quem tem acesso àquela conta. Use credenciais OAuth com renovação e os escopos `https://www.googleapis.com/auth/adwords`, `https://www.googleapis.com/auth/analytics.readonly` ou `https://www.googleapis.com/auth/webmasters.readonly`, conforme o provedor. O Google Ads requer também um token de desenvolvedor e, para acesso por conta administradora, o ID dessa conta. A leitura mostra os dias disponíveis em cada fonte, com a atribuição e o calendário do provedor. A projeção depende de cobertura contínua desde o início do trimestre.

@@ -1,27 +1,16 @@
-# Publicar o repositório no GitHub
+# Fluxo de revisão no GitHub
 
-Esta pasta é um repositório Git independente com a branch principal `main` e um commit inicial. A branch `codex/crm-em-desenvolvimento` guarda o piloto implementado da Fase 1. Abra o terminal na pasta que contém este README e o diretório `.git`.
+O código do Observatório fica no repositório privado [projetos-eba/observatorio-eba](https://github.com/projetos-eba/observatorio-eba). Use `main` como referência para mudanças novas e consulte as PRs para recuperar decisões e verificações de cada entrega.
 
-1. Confira a branch, o conteúdo e os remotos locais.
+1. Confira o remoto e a branch. Atualize a referência de `origin/main` e crie a branch de trabalho a partir dela.
 
    ```sh
-   git status --short --branch
-   git branch --list
    git remote -v
+   git fetch origin main
+   git switch -c codex/nome-da-mudanca origin/main
    ```
 
-2. No GitHub, crie um repositório vazio na conta ou organização correta. A visibilidade privada é uma opção adequada para o piloto interno da EBA. Deixe README, licença e gitignore iniciais desmarcados, pois o conteúdo local já tem histórico próprio.
-3. Copie a URL HTTPS ou SSH exibida pelo GitHub. Substitua o valor entre aspas abaixo pela URL copiada e execute com a sua própria autenticação.
+2. Faça a alteração e rode as [verificações do projeto](../README.md#verificações). Na PR, descreva o que mudou, como revisar e se a entrega exige migração ou alteração operacional.
+3. Envie a branch e abra a PR para `main`. Após revisão e merge, use o commit mesclado como referência para o build de produção.
 
-   ```sh
-   git remote add origin "URL-COPIADA-DO-GITHUB"
-   git push -u origin main
-   ```
-
-4. Para levar também a implementação do CRM ao mesmo repositório, envie a branch separadamente.
-
-   ```sh
-   git push -u origin codex/crm-em-desenvolvimento
-   ```
-
-No GitHub, confirme o README em português, os documentos em `docs/` e as branches desejadas. Para publicar a aplicação acessível pelo navegador, use o fluxo da hospedagem do Site com o Worker e o D1. O GitHub Pages oferece hospedagem estática e, sozinho, não executa essas APIs.
+O Pages deste projeto usa Direct Upload. O merge atualiza o código no GitHub. O [runbook do Cloudflare](cloudflare-pages.md) cobre a publicação e a conferência no domínio.

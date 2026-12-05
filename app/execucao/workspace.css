@@ -1,0 +1,55 @@
+.delivery-heading { margin-block: 0 var(--space-section); }
+.delivery-heading h1 { margin: 0 0 .5rem; }
+.delivery-heading p { max-width: 66ch; line-height: 1.55; }
+.delivery-heading > p + a { margin-top: var(--space-flow); }
+.delivery-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-inline) var(--space-flow);
+  align-items: end;
+  margin-block: var(--space-flow);
+}
+.delivery-form label { display: grid; gap: .45rem; min-width: min(8rem, 100%); }
+.delivery-form :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 40px;
+  padding: .5rem .65rem;
+  border: 1px solid var(--line, #2b372e);
+  border-radius: 8px;
+  background: var(--surface, #141c16);
+  color: inherit;
+}
+.delivery-panel {
+  min-width: 0;
+  padding: var(--space-panel);
+  margin-block: var(--space-panel);
+  border: 1px solid var(--line, #2b372e);
+  border-radius: 12px;
+}
+.delivery-panel h2 { margin: 0 0 var(--space-inline); font-size: 1.19rem; }
+.delivery-panel p { margin-block: .4rem var(--space-inline); line-height: 1.55; }
+.delivery-panel summary { cursor: pointer; padding-block: .35rem; }
+.delivery-panel :is(ul, ol) { margin-block: var(--space-inline); padding-inline-start: 1.25rem; }
+.delivery-panel li + li { margin-top: .5rem; }
+.delivery-panel > :last-child { margin-bottom: 0; }
+.delivery-kanban { display: grid; grid-template-columns: repeat(4, minmax(220px, 1fr)); gap: var(--space-inline); overflow-x: auto; }
+.delivery-kanban > .delivery-panel { margin-block: .25rem var(--space-flow); }
+.delivery-card { padding: var(--space-inline); margin-block: var(--space-inline); border: 1px solid var(--line, #2b372e); border-radius: 8px; }
+.delivery-card h3 { font-size: .98rem; margin: 0 0 .4rem; }
+.delivery-card .delivery-form { display: grid; }
+.delivery-table { overflow-x: auto; margin-block: var(--space-flow); }
+.delivery-table table { width: 100%; }
+.delivery-panel a:not([class]) { text-decoration: underline; }
+
+@media (max-width: 680px) {
+  .delivery-kanban { scroll-snap-type: x proximity; }
+  .delivery-kanban > section { scroll-snap-align: start; }
+}
+@media (max-width: 510px) {
+  .delivery-table .operation-queue { display: table; min-width: 33rem; table-layout: auto; }
+  .delivery-table .operation-queue thead { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+  .delivery-table .operation-queue tbody { display: table-row-group; }
+  .delivery-table .operation-queue tbody tr { display: table-row; }
+  .delivery-table .operation-queue :is(th, td) { padding: .65rem .5rem; text-align: left; }
+}

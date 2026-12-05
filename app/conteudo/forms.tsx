@@ -36,10 +36,9 @@ import {
   type ResultInput,
   type Stage,
 } from "./model";
-import { cents, csvModel, resultPreview } from "./results-csv";
-
 import { ReferencePicker } from "./biblioteca/picker";
 import type { EditorialSeed, Selection } from "./biblioteca/model";
+import { cents, csvModel, resultPreview } from "./results-csv";
 
 export type Workflow =
   | "Produzir"
@@ -49,7 +48,7 @@ export type Workflow =
   | "Avaliar"
   | "Comentar";
 export type Dialog =
-  | { type: "edition"; edit?: Edition; seed?: EditorialSeed; reuse?: Publication; decision?: string }
+  | { type: "edition"; edit?: Edition; seed?: EditorialSeed; reuse?: Publication; decision?: string; due?: string }
   | { type: "asset"; edit?: Asset }
   | { type: "guide"; edit?: Directive }
   | { type: "assetApprove"; record: Asset }
@@ -61,7 +60,7 @@ export type Dialog =
   | { type: "csv" };
 type Save = (change: Record<string, unknown>) => Promise<void>;
 const titles = {
-  edition: "Briefing da peça",
+  edition: "Pauta de conteúdo",
   asset: "Versão do ativo",
   guide: "Diretriz de marca",
   assetApprove: "Aprovar ativo",
@@ -159,13 +158,10 @@ export function HubForm({
     idea?.channel || prior?.channel || "Instagram",
   );
   const seed = dialog.type === "edition" ? dialog.seed : undefined;
-  const [library, setLibrary] = useState<Selection>(() => {
-    const refs = [...(prior?.library ?? []), ...(seed?.refs ?? [])];
-    return Array.from(new Map(refs.map((ref) => [ref.id, ref])).values());
-  });
-  const [goal, setGoal] = useState<Goal>(
+  const [library,setLibrary]=useState<Selection>(()=>Array.from(new Map([...(prior?.library||[]),...(seed?.refs||[])].map(x=>[x.id,x])).values()));
+  const [goal, setGoal] = useState<Edition["goal"]>(
     (dialog.type === "result" ? dialog.edit?.goal : prior?.goal) ||
-      "Lead confirmado",
+      (seed ? "Editorial" : "Lead confirmado"),
   );
   const [stage, setStage] = useState<Stage>(
     prior?.stage ||
@@ -227,6 +223,8 @@ export function HubForm({
               em até 30 dias · {idea.publication.code}
             </p>
           )}
+          {seed?.proposal && <fieldset className="cw hub-choice"><legend>Aplicar sugestão ao briefing</legend>
+            {Object.entries({title:seed.proposal.title,brief:[seed.proposal.angle,seed.proposal.audience,seed.proposal.hook,seed.proposal.demonstration,seed.proposal.cta].join("\n\n"),plan:seed.proposal.metric}).map(([field,text])=><div key={field}><p>{text}</p><button className="crm-secondary" type="button" onClick={e=>{const target=e.currentTarget.form?.elements.namedItem(field);if(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement){target.value=text;target.focus();}}}>Aplicar {field==="title"?"título":field==="plan"?"medição":"hipótese"}</button></div>)}</fieldset>}
           <div className="cw">
             {input(
               "title",
@@ -262,35 +260,20 @@ export function HubForm({
               value={goal}
               onChange={(e) => setGoal(e.target.value as Goal)}
             >
-              {outcomes.map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Etapa PICO
-            <select
-              value={stage}
-              onChange={(e) => setStage(e.target.value as Stage)}
-            >
-              {pico.map((v) => (
+              {[...outcomes,"Editorial"].map((v) => (
                 <option key={v}>{v}</option>
               ))}
             </select>
           </label>
           {select("owner", "Responsável", team, leaf?.owner || data.me)}
-          {input("due", "Prazo", leaf?.due || today(), {
+          {input("due", "Prazo", leaf?.due || dialog.due || today(), {
             type: "date",
             required: true,
           })}
-          {area("brief", "Briefing e hipótese", leaf?.brief || precopy)}
-          <details className="cw" open={library.length > 0}>
-            <summary>Referências da Biblioteca{library.length > 0 && " (" + library.length + ")"}</summary>
-            <ReferencePicker brand={data.brand.id} refs={library} onChange={setLibrary} />
-          </details>
+          {area("brief", "O que você quer mostrar ou explicar?", leaf?.brief || precopy)}
           {area(
             "plan",
-            "Plano de medição",
+            "Como você vai saber se funcionou?",
             leaf?.plan ||
               (idea
                 ? "Registrar " +
@@ -298,6 +281,19 @@ export function HubForm({
                   " com o código da nova publicação e revisar após 30 dias."
                 : ""),
           )}
+          <details className="cw bc-form-extras" open={!!library.length}>
+            <summary>Referências da Biblioteca{library.length > 0 && " (" + library.length + ")"}</summary>
+            <ReferencePicker brand={data.brand.id} refs={library} onChange={setLibrary}/>
+          </details>
+          <details className="cw bc-form-extras">
+            <summary>Mais opções de planejamento</summary>
+            <div className="bc-form">
+              <label>
+                Etapa PICO
+                <select value={stage} onChange={(e) => setStage(e.target.value as Stage)}>
+                  {pico.map((v) => <option key={v}>{v}</option>)}
+                </select>
+              </label>
           {select(
             "decision",
             "Decisão da Carteira",
@@ -367,6 +363,8 @@ export function HubForm({
               <p>Nenhuma diretriz aprovada coincide com este foco.</p>
             )}
           </div>
+          </div>
+          </details>
         </>
       );
       break;
@@ -521,11 +519,12 @@ export function HubForm({
                 setDestination(e.target.value as typeof destination)
               }
             >
+              <option>Canal</option>
               <option>Site</option>
               <option>WhatsApp</option>
             </select>
           </label>
-          {destination === "Site" ? (
+          {destination !== "WhatsApp" ? (
             input("target", "URL HTTPS do destino", "", {
               type: "url",
               required: true,
@@ -701,7 +700,8 @@ export function HubForm({
               channel,
               goal,
               stage,
-              library: library.map(({ id, version }) => ({ id, version })),
+              proposalOrigin: seed?.origin || prior?.proposalOrigin,
+              library: library.map(({id,version})=>({id,version})),
               reuse: dialog.reuse?.id || "",
               assets: assets
                 .filter((a) => chosen.includes(pointerKey(a)))
@@ -809,7 +809,7 @@ export function HubForm({
           break;
         case "result": {
           const row: ResultInput = {
-            goal,
+            goal: goal as Goal,
             externalId: value("externalId"),
             date: value("date"),
             source: value("source"),

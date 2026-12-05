@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { api, json, partSize, type Material, type CatalogItem } from "./model";
 export type List = { items: CatalogItem[]; next: boolean; total: number };
 export type Detail = {
+  capture?: string;
+  canReview?: boolean;
   item: Material;
   related: CatalogItem[];
   uses: { id: string; version: number; title: string }[];

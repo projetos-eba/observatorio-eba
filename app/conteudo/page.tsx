@@ -1,8 +1,13 @@
+/* eslint-disable @next/next/no-html-link-for-pages -- Cloudflare Pages uses document navigation. */
 "use client";
+
+import { CommandButton } from "../workspace/command";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
   BookOpen,
+  CalendarDays,
+  CircleHelp,
   BriefcaseBusiness,
   ChartNoAxesCombined,
   FolderOpen,
@@ -15,7 +20,9 @@ import { Editorial, Today, Blank } from "./editorial";
 import { Evidence } from "./evidence";
 import { Library } from "./library";
 import { CreativeLibrary } from "./biblioteca/workspace";
-import { CreativeGuide } from "./biblioteca/journey";
+import { CreativeGuide, CreativeStart } from "./biblioteca/journey";
+import { Planning } from "./biblioteca/planning";
+import { ReadyAnalyses } from "./biblioteca/ai-panel";
 import { HubForm, type Dialog } from "./forms";
 import { nameUrl, type HubData } from "./model";
 import "../crm/workspace.css";
@@ -23,14 +30,17 @@ import "./workspace.css";
 
 const navigation = [
   { id: "hoje", title: "Hoje", icon: LayoutGrid },
+  { id: "planejamento", title: "Planejamento", icon: CalendarDays },
   { id: "editorial", title: "Conteúdo", icon: FolderOpen },
+  { id: "biblioteca", title: "Biblioteca Visual", icon: BookOpen },
+  { id: "guia", title: "Guia passo a passo", icon: CircleHelp },
   { id: "resultados", title: "Resultados", icon: ChartNoAxesCombined },
   { id: "marca", title: "Marca e ativos", icon: BookOpen },
-  { id: "biblioteca", title: "Biblioteca Visual", icon: BookOpen },
 ];
 const descriptions: Record<string, string> = {
-  biblioteca: "Encontre estudos, exemplos e referências para sua pauta.",
-  guia: "Aprenda a usar as referências da Biblioteca Visual em uma pauta.",
+  biblioteca: "Veja vídeos, PDFs, ganchos e roteiros. Salve o que quiser usar na sua próxima pauta.",
+  planejamento: "Veja as datas e o andamento dos conteúdos da equipe.",
+  guia: "Aprenda a passar de uma ideia para um conteúdo pronto, com exemplos para cada etapa.",
   hoje: "Acompanhe o que vai ao ar e transforme resultados confirmados em novos briefings.",
   editorial:
     "Organize entregas, aprove as versões e prepare os links de cada publicação.",
@@ -44,7 +54,7 @@ function getLocation() {
     view = query.get("vista");
   return {
     brand: query.get("marca") || "",
-    view: view === "guia" || navigation.some((n) => n.id === view) ? view! : "hoje",
+    view: navigation.some((n) => n.id === view) ? view! : "hoje",
     selected: query.get("id") || "",
     decision: query.get("decisao") || "",
   };
@@ -120,7 +130,8 @@ export default function HubPage() {
     };
   }, []);
   useEffect(() => {
-    load(loc.brand).catch(() => {});
+    const pendingLoad = window.setTimeout(() => { void load(loc.brand).catch(() => {}); }, 0);
+    return () => clearTimeout(pendingLoad);
   }, [loc.brand, load]);
   useEffect(() => {
     if (
@@ -134,9 +145,12 @@ export default function HubPage() {
       !data.references.some((r) => r.kind === "PICO" && r.id === loc.decision)
     )
       return;
-    opened.current = loc.decision;
-    pending.current = null;
-    setModal({ dialog: { type: "edition", decision: loc.decision }, data });
+    const pendingDialog = window.setTimeout(() => {
+      opened.current = loc.decision;
+      pending.current = null;
+      setModal({ dialog: { type: "edition", decision: loc.decision }, data });
+    }, 0);
+    return () => clearTimeout(pendingDialog);
   }, [data, loc.brand, loc.decision]);
   useEffect(() => {
     if (!data || data.brand.id !== loc.brand) return;
@@ -196,7 +210,7 @@ export default function HubPage() {
     if (change.kind === "results" && (change.rows as unknown[]).length === 1)
       take("resultados", String(change.correct || id));
   }
-  const view = loc.view === "guia" ? { id: "guia", title: "Guia da Biblioteca Visual" } : navigation.find((n) => n.id === loc.view)!;
+  const view = navigation.find((n) => n.id === loc.view)!;
   const links = navigation.map(({ id, title, icon: Icon }) => (
     <a
       key={id}
@@ -257,6 +271,7 @@ export default function HubPage() {
       </aside>
       <main className="crm-main" id="hub-content">
         <header className="crm-bar hub-bar">
+          <CommandButton compact />
           <a href="/" aria-label="Observatório">
             <LayoutGrid size={15} />
             <span>Observatório</span>
@@ -286,7 +301,7 @@ export default function HubPage() {
           <nav className="crm-mobile-nav" aria-label="Vistas do Hub">
             {links}
           </nav>
-          {intro && (
+          {intro && !(loc.view === "hoje" && hub?.brand.active) && (
             <div className="crm-intro hub-intro">
               <div>
                 <span className="eyebrow">
@@ -364,9 +379,14 @@ export default function HubPage() {
           )}
           {hub?.brand.active && (
             <>
-              {loc.view === "hoje" && <Today data={hub} open={show} />}
-              {loc.view === "biblioteca" && <CreativeLibrary key={hub.brand.id} hub={hub} initial={loc.selected} open={show} />}
+              {loc.view === "hoje" && <>
+                <CreativeStart hub={hub} />
+                <div className="bc-home-activity"><h2>Seu trabalho hoje</h2><button className="crm-secondary" onClick={() => show({ type: "edition" })}><Plus size={18}/> Criar pauta</button></div>
+                <Today data={hub} open={show} /><ReadyAnalyses brand={hub.brand.id}/>
+              </>}
               {loc.view === "guia" && <CreativeGuide hub={hub} open={show} />}
+              {loc.view === "planejamento" && <Planning key={hub.brand.id} hub={hub} open={show} />}
+              {loc.view === "biblioteca" && <CreativeLibrary key={hub.brand.id} hub={hub} initial={loc.selected} open={show}/>}
               {loc.view === "editorial" && (
                 <Editorial data={hub} selected={loc.selected} open={show} />
               )}

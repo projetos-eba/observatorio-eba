@@ -1,4 +1,4 @@
-export const returnGoal = 8;
+export const defaultReturnGoal = 8;
 
 export type Commitment = {
   id: string;
@@ -8,6 +8,9 @@ export type Commitment = {
   kind: "return" | "handoff" | "decision" | "piece";
   href: string;
   review?: boolean;
+  impact: "Alto" | "Médio" | "Baixo";
+  urgency?: "Atrasado" | "Hoje" | "Em breve" | "Revisão";
+  lastContact?: string;
 };
 
 export type Overview = {
@@ -15,6 +18,8 @@ export type Overview = {
   clients: number;
   monthly: number | null;
   returns: number;
+  goal: number;
+  recommendation: { item: Commitment; reason: string } | null;
   week: string;
   end: string;
   today: string;

@@ -10,8 +10,8 @@
 .integration-cards {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 18px;
+  gap: var(--space-inline);
+  margin-bottom: var(--space-panel);
 }
 .integration-card {
   display: grid;
@@ -19,7 +19,7 @@
   align-items: center;
   gap: 8px;
   text-align: left;
-  padding: 14px;
+  padding: var(--space-panel);
   color: var(--white);
   background: #141e16;
   border: 1px solid var(--stroke);
@@ -62,7 +62,7 @@
   padding: 3px 5px;
 }
 .connection-detail {
-  padding: 17px;
+  padding: var(--space-panel);
   border: 1px solid var(--stroke);
   border-radius: 9px;
   background: #111a14;
@@ -73,20 +73,25 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 9px;
+  gap: var(--space-inline) var(--space-panel);
   flex-wrap: wrap;
 }
+.connection-heading { align-items: start; }
+.connection-heading > div:first-child { flex: 1 1 23rem; min-width: 0; }
 .connection-heading h2 {
   font-size: 26px;
   letter-spacing: -0.05em;
 }
 .connection-heading p {
+  max-width: 66ch;
+  margin-top: .45rem;
+  line-height: 1.55;
   color: var(--soft);
   font-size: 13px;
 }
 .connection-toolbar {
   justify-content: flex-start;
-  margin-top: 12px;
+  margin-top: var(--space-flow);
 }
 .connection-toolbar span {
   margin-right: auto;
@@ -144,7 +149,7 @@
 }
 .source-toolbar label {
   display: grid;
-  gap: 3px;
+  gap: .45rem;
   color: var(--soft);
   font-size: 12px;
 }
@@ -152,19 +157,22 @@
   max-width: 100%;
 }
 .integration-data {
-  padding: 12px 0;
+  padding: var(--space-panel) 0;
 }
 .integration-data h3 {
   font-size: 19px;
   letter-spacing: -0.03em;
-  margin-bottom: 5px;
+  margin-bottom: var(--space-inline);
 }
+.integration-history-filter { display: grid; gap: .45rem; width: fit-content; max-width: 100%; }
+.integration-history-filter select { min-height: 40px; max-width: 100%; }
+.integration-data .integration-empty { margin-top: var(--space-flow); }
 .integration-data-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 11px 0;
+  gap: var(--space-inline);
+  padding: var(--space-flow) 0;
   border-bottom: 1px solid var(--stroke);
   font-size: 12px;
 }
@@ -177,6 +185,7 @@
 }
 .integration-data-row small {
   display: block;
+  margin-top: .35rem;
 }
 .integration-data-row > div:first-child {
   flex: 1;
@@ -185,12 +194,12 @@
 @media (max-width: 730px) {
   .integration-cards {
     grid-template-columns: 1fr;
-    gap: 6px;
+    gap: .5rem;
   }
   .integration-card {
     grid-template-columns: auto 1fr auto;
-    padding: 9px;
-    gap: 3px 8px;
+    padding: var(--space-inline);
+    gap: .3rem var(--space-inline);
   }
   .integration-card svg {
     grid-row: 1/3;
@@ -209,7 +218,7 @@
     grid-row: 1;
   }
   .connection-toolbar {
-    gap: 6px;
+    gap: .5rem;
   }
   .connection-toolbar span {
     flex-basis: 100%;
@@ -224,3 +233,41 @@
     font-size: 21px;
   }
 }
+
+.integration-groups { display: flex; flex-wrap: wrap; gap: var(--space-inline); margin-bottom: var(--space-panel); }
+.integration-groups [aria-current="page"] { border-color: var(--lime); color: var(--lime); }
+.google-sources { scroll-margin-top: 1rem; }
+.google-connect-flow { display: grid; gap: var(--space-flow); margin: var(--space-panel) 0; padding: var(--space-panel); background: #142017; border: 1px solid var(--stroke); border-radius: 8px; }
+.google-connect-flow > :is(a, button) { justify-self: start; }
+.google-connect-flow > p { max-width: 68ch; line-height: 1.55; }
+.google-connect-flow > .delivery-form { margin-block: 0; }
+.google-setup p { color: var(--soft); }
+.google-setup p + :is(button, label, details) { margin-top: var(--space-inline); }
+.google-connect-flow label { flex: 1 1 13rem; min-width: 0; }
+.google-connect-flow select { width: 100%; }
+.google-connect-flow details { margin-block: .65rem; }
+.google-connect-flow summary { cursor: pointer; }
+.google-setup { border-left: 3px solid #a4bd62; padding: var(--space-inline) var(--space-flow); background: #1c2b1a; }
+.google-source-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem var(--space-inline); }
+.google-sources .integration-data-row { align-items: start; flex-wrap: wrap; gap: .65rem; }
+.google-sources .integration-data-row small { overflow-wrap: anywhere; }
+
+.google-guide-steps { display: grid; gap: var(--space-panel); margin: var(--space-section) 0; padding-left: 1.45rem; }
+.google-guide-steps h3, .google-account-heading h4 { margin: 0 0 .4rem; font-size: 1.02rem; }
+.google-guide-steps p, .google-access-guide p { margin: .55rem 0 var(--space-inline); max-width: 75ch; line-height: 1.6; }
+.google-guide-steps a, .google-access-guide a { text-decoration: underline; }
+.google-guide-steps li::marker { color: var(--lime); font-weight: 700; }
+.google-guide-steps summary, .google-access-guide summary { cursor: pointer; }
+.google-scopes li { overflow-wrap: anywhere; }
+.google-copy-value, .google-message textarea { padding: .55rem; color: inherit; background: #142017; border: 1px solid var(--stroke); border-radius: 6px; }
+.google-copy-value { width: min(100%, 36rem); margin: .4rem .3rem .4rem 0; }
+.google-copy-status { display: inline-block; margin-left: .4rem; }
+.google-setup-form { display: grid; align-items: start; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
+.google-setup-form > :is(p, div, button) { grid-column: 1 / -1; justify-self: start; }
+.google-setup-form label.google-confirm { display: flex; align-items: center; min-height: 2rem; }
+.google-account-heading { display: flex; gap: var(--space-inline); flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.google-account-heading label { display: grid; gap: .4rem; }
+.google-account-heading label select { background: #141e16; color: inherit; border: 1px solid var(--stroke); border-radius: 6px; padding: .35rem; max-width: 100%; }
+.google-message { display: grid; gap: .35rem; margin: .6rem 0; max-width: 45rem; }
+.google-message textarea { max-width: 100%; resize: vertical; }
+.google-link-preview { flex: 1 1 100%; }

@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-html-link-for-pages -- Cloudflare Pages uses document navigation. */
 "use client";
 import {
   useCallback,
@@ -15,14 +16,18 @@ import {
   Check,
   ChevronRight,
   Copy,
-  Camera,
   Link2,
-  MessageCircle,
   Plug,
   RefreshCw,
   X,
 } from "lucide-react";
+import { CreativeAI } from "./creative-ai";
+import { MuseIntegration } from "./muse";
+import "../conteudo/biblioteca/workspace.css";
+import { GoogleSources } from "./google-sources";
+import { googleConnectionsHref } from "../performance/model";
 import { guides } from "./guides";
+import { CommandButton } from "../workspace/command";
 import {
   cost,
   fmtDate,
@@ -37,11 +42,12 @@ import {
 } from "./model";
 import "../crm/workspace.css";
 import "./workspace.css";
+import "../execucao/workspace.css";
 
 const symbols = {
-  instagram: Camera,
-  meta_ads: ChartNoAxesCombined,
-  whatsapp: MessageCircle,
+  instagram: "/platforms/instagram.svg",
+  meta_ads: "/platforms/meta.svg",
+  whatsapp: "/platforms/whatsapp.svg",
 };
 const statusLabels: Record<string, string> = {
   connected: "Conectada",
@@ -394,6 +400,7 @@ function HistoryPages({ page, next, change, label }: { page: number; next: boole
   </div>;
 }
 export default function Integrations() {
+  const [entry, setEntry] = useState<{ google: boolean; result: string; company: string; provider: string; setup: boolean }>();
   const [app, setApp] = useState<Provider>("instagram"),
     [resource, setResource] = useState(""),
     [page, setPage] = useState(1);
@@ -410,6 +417,18 @@ export default function Integrations() {
   const [busy, setBusy] = useState<Provider | null>(null),
     [notice, setNotice] = useState(""),
     [copied, setCopied] = useState("");
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const requested = providers.find(value => value === params.get("app"));
+    const id = params.get("recurso") || "";
+    const frame = window.setTimeout(() => {
+      setEntry({ google: params.get("grupo") === "google", result: params.get("google") || "",
+        company: params.get("cliente") || "", provider: params.get("app") || "", setup: params.get("etapa") === "configuracao" });
+      if (requested) setApp(requested);
+      if (/^\d{1,32}$/.test(id)) setResource(id);
+    }, 0);
+    return () => clearTimeout(frame);
+  }, []);
   const gen = useRef(0);
   const load = useCallback(async () => {
     const n = ++gen.current;
@@ -448,11 +467,13 @@ export default function Integrations() {
   }, [app, resource, page, jobPage, jobStatus, auditPage]);
   useEffect(() => {
     document.title = "Integrações · EBA Growth";
-    void load();
+    if (!entry || entry.google) return;
+    const pendingLoad = window.setTimeout(() => { void load(); }, 0);
     return () => {
+      clearTimeout(pendingLoad);
       gen.current++;
     };
-  }, [load]);
+  }, [load, entry]);
   function tab(provider: Provider) {
     setApp(provider);
     setResource("");
@@ -542,7 +563,7 @@ export default function Integrations() {
           <a href="/">Observatório</a>
           <ChevronRight size={14} />
           <b>Integrações</b>
-          <span>EBA Growth</span>
+          <CommandButton compact />
         </header>
         <div className="crm-inner integration-inner">
           <div className="crm-intro integration-intro">
@@ -556,11 +577,14 @@ export default function Integrations() {
                 na operação da EBA.
               </p>
             </div>
-            <a className="crm-secondary" href="/conteudo">
-              <BookOpen size={16} />
-              Abrir Hub
-            </a>
+            {entry && !entry.google && <a className="crm-secondary" href="/performance">Ver Performance</a>}
           </div>
+          <nav className="integration-groups" aria-label="Grupos de integrações">
+            <a className="crm-secondary" href={googleConnectionsHref()} aria-current={entry?.google ? "page" : undefined}>Google Ads, GA4 e Search Console</a>
+            <a className="crm-secondary" href="/integracoes" aria-current={entry && !entry.google ? "page" : undefined}>Instagram, Meta Ads e WhatsApp</a>
+          </nav>
+          {entry?.google && <GoogleSources company={entry.company} provider={entry.provider} result={entry.result} showSetup={entry.setup} />}
+          {entry && !entry.google && <>
           {login && (
             <section className="crm-access">
               <div>
@@ -585,13 +609,25 @@ export default function Integrations() {
           {!data && loading && <p role="status">Carregando conexões…</p>}
           {data && (
             <>
+              {data.canManage && (
+                <>
+                  <details className="delivery-panel" id="muse-ai">
+                    <summary>Muse AI · Biblioteca Criativa</summary>
+                    <MuseIntegration />
+                  </details>
+                  <details className="delivery-panel">
+                    <summary>IA da Biblioteca Criativa · OpenAI e Claude</summary>
+                    <CreativeAI />
+                  </details>
+                </>
+              )}
               <div
                 className="integration-cards"
                 role="group"
                 aria-label="Apps da EBA"
               >
                 {providers.map((p) => {
-                  const Icon = symbols[p],
+                  const icon = symbols[p],
                     c = data.connected.find((x) => x.provider === p),
                     s = data.sources.find(
                       (x) => x.provider === p && x.id === c?.id,
@@ -603,7 +639,8 @@ export default function Integrations() {
                       onClick={() => tab(p)}
                       aria-pressed={app === p}
                     >
-                      <Icon size={22} />
+                      {/* eslint-disable-next-line @next/next/no-img-element -- Local vector asset. */}
+                      <img src={icon} width={22} height={22} alt="" />
                       <span className="connection-state">
                         {c?.overdue && !c.error && !c.busy ? "Coleta atrasada" : connectionStatus(c)}
                       </span>
@@ -887,7 +924,7 @@ export default function Integrations() {
               )}
               <section className="integration-data">
                   <h3>Histórico de consultas</h3>
-                  <label>Estado da consulta{" "}
+                  <label className="integration-history-filter">Estado da consulta
                     <select value={jobStatus} onChange={(event) => { setJobStatus(event.target.value); setJobPage(1); }}>
                       <option value="">Todos</option>
                       <option value="ok">Concluída</option>
@@ -896,7 +933,7 @@ export default function Integrations() {
                       <option value="cancelled">Cancelada</option>
                     </select>
                   </label>
-                  {!data.jobs.length && <p>Nenhuma consulta neste filtro.</p>}
+                  {!data.jobs.length && <p className="integration-empty">Nenhuma consulta neste filtro.</p>}
                   {data.jobs.map((j) => (
                     <article key={j.id} className="integration-data-row">
                       <div>
@@ -958,6 +995,7 @@ export default function Integrations() {
               )}
             </>
           )}
+          </>}
         </div>
         <footer className="crm-foot">
           EBA Growth <ArrowUpRight size={12} /> Integrações

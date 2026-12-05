@@ -1,0 +1,137 @@
+import { readJsonRequest, RequestBodyError } from "../../../lib/http-body";
+import { z } from "zod";
+import { validDate } from "../../carteira/csv";
+import { monday } from "../../carteira/model";
+import { fail, reply, sameOrigin } from "../../conteudo/server";
+import { offsetDay, today } from "../../crm/model";
+import { accountScope, canAccessAccount, getCrmMember } from "../../crm/session";
+import { taskKinds, taskStatuses, type Delivery } from "../../execucao/model";
+
+export const dynamic = "force-dynamic";
+const date = z.string().refine(validDate);
+const monthOf = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).refine((month) => validDate(month + "-01"));
+const id = z.string().trim().min(1).max(180);
+const amount = z.number().int().min(0).max(9999999999);
+const minutes = z.number().int().min(0).max(100_000);
+const command = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("create"), id: z.string().uuid(), company: id, owner: id, title: z.string().trim().min(1).max(240),
+    kind: z.enum(taskKinds), due: date, estimate: minutes.nullable() }),
+  z.object({ action: z.literal("update"), id, revision: z.number().int().positive(), owner: id,
+    status: z.enum(taskStatuses), due: date, estimate: minutes.nullable(), actual: minutes.nullable() }),
+  z.object({ action: z.literal("capacity"), week: date.refine((week) => week === monday(week)), minutes: minutes.max(24 * 60 * 7) }),
+  z.object({ action: z.literal("finance"), company: id, month: monthOf, revenue: amount, costs: amount, hourly: amount, revision: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER - 1).default(0) }),
+]);
+
+export async function GET(request: Request) {
+  try {
+    const session = await getCrmMember();
+    if (!session) return fail("Entre para abrir a execução.", 401);
+    const day = today(), week = monday(day), end = offsetDay(week, 6);
+    const query = new URL(request.url).searchParams;
+    const month = query.get("mes") || day.slice(0, 7);
+    if (!monthOf.safeParse(month).success) return fail("Mês inválido.");
+    const base = month + "-01";
+    const until = new Date(base + "T12:00:00Z");
+    until.setUTCMonth(until.getUTCMonth() + 1);
+    const limit = until.toISOString().slice(0, 10);
+    const { db } = session;
+    const account = accountScope(session, "a.company");
+    const task = accountScope(session, "t.company");
+    const filters = query.get("cliente");
+    const page = Math.max(1, Math.min(1000, Number.parseInt(query.get("pagina") || "", 10) || 1));
+    const tasks = await db.batch<Record<string, unknown>>([
+      db.prepare(`SELECT t.* FROM delivery_tasks t WHERE ${task.sql} AND (? IS NULL OR t.company=?)
+        ORDER BY t.status='Concluída',t.due,t.id LIMIT 48 OFFSET ?`).bind(...task.args, filters, filters, (page - 1) * 48),
+      db.prepare(`SELECT a.company id,c.name FROM crm_accounts a JOIN crm_companies c ON c.id=a.company
+        WHERE ${account.sql} ORDER BY c.name`).bind(...account.args),
+      db.prepare("SELECT id,name FROM crm_members ORDER BY name"),
+      db.prepare(`WITH workload AS (
+          SELECT t.owner,count(*) pending,sum(t.status='Bloqueada') blocked,sum(t.due<?) overdue,
+            coalesce(sum(t.estimate),0) estimated,sum(t.estimate IS NULL) unestimated
+          FROM delivery_tasks t WHERE ${task.sql} AND t.status<>'Concluída' AND t.due<=? GROUP BY t.owner
+        ), owners AS (
+          SELECT owner FROM workload UNION SELECT ? UNION SELECT member FROM delivery_capacity WHERE week=? AND ?
+        )
+        SELECT o.owner,coalesce(w.pending,0) pending,coalesce(w.blocked,0) blocked,coalesce(w.overdue,0) overdue,
+          coalesce(w.estimated,0) estimated,coalesce(w.unestimated,0) unestimated,p.minutes available
+        FROM owners o LEFT JOIN workload w ON w.owner=o.owner LEFT JOIN delivery_capacity p ON p.member=o.owner AND p.week=?
+        ORDER BY blocked DESC,overdue DESC,estimated DESC,o.owner`).bind(day, ...task.args, end, session.id, week, Number(session.admin), week),
+      db.prepare(`WITH contracted AS (
+          SELECT d.company,sum(d.monthly) recurring FROM crm_deals d JOIN crm_handoffs h ON h.deal=d.id
+          JOIN crm_accounts a ON a.company=d.company WHERE ${account.sql} AND d.status='Ganho' AND a.since<? AND
+          EXISTS(SELECT 1 FROM crm_activities r WHERE r.deal=d.id AND r.kind='Venda ganha' AND r.at<?) GROUP BY d.company
+        ), delivered AS (
+          SELECT t.company,sum(coalesce(t.actual,0)) actual,sum(t.actual IS NULL) missing,count(*) completed
+          FROM delivery_tasks t WHERE ${task.sql} AND t.completed>=? AND t.completed<? GROUP BY t.company
+        )
+        SELECT a.company,k.recurring,f.revenue,f.costs,f.hourly,coalesce(f.revision,0) revision,coalesce(d.actual,0) actual,
+          coalesce(d.missing,0) missing,coalesce(d.completed,0) completed
+        FROM crm_accounts a LEFT JOIN contracted k ON k.company=a.company
+        LEFT JOIN delivered d ON d.company=a.company LEFT JOIN delivery_finance f ON f.company=a.company AND f.month=?
+        WHERE ${account.sql} ORDER BY a.company`).bind(...account.args, limit, limit + "T03:00:00", ...task.args, base, limit, month, ...account.args),
+      db.prepare(`SELECT count(*) total FROM delivery_tasks t WHERE ${task.sql} AND (? IS NULL OR t.company=?)`).bind(...task.args, filters, filters),
+    ]);
+    return reply({
+      tasks: tasks[0].results, total: Number(tasks[5].results[0]?.total || 0), accounts: tasks[1].results,
+      members: tasks[2].results, capacity: tasks[3].results, finance: tasks[4].results, month, week, today: day, admin: session.admin, me: session.id,
+    } as unknown as Delivery);
+  } catch {
+    return fail("Não foi possível carregar a execução.", 503);
+  }
+}
+
+export async function POST(request: Request) {
+  if (!sameOrigin(request)) return fail("Origem inválida.", 403);
+  try {
+    const session = await getCrmMember();
+    if (!session) return fail("Entre para alterar a execução.", 401);
+    const checked = command.safeParse(await readJsonRequest(request));
+    if (!checked.success) return fail("Confira os dados de execução.");
+    const commandValue = checked.data;
+    const { db } = session;
+    if (commandValue.action === "capacity") {
+      await db.prepare(`INSERT INTO delivery_capacity(member,week,minutes) VALUES(?,?,?)
+        ON CONFLICT(member,week) DO UPDATE SET minutes=excluded.minutes`).bind(session.id, commandValue.week, commandValue.minutes).run();
+      return reply({ ok: true });
+    }
+    if (commandValue.action === "finance") {
+      if (!session.admin) return fail("Apenas administradores podem registrar valores financeiros.", 403);
+      const { company, month, revenue, costs, hourly, revision } = commandValue;
+      const saved = revision === 0
+        ? await db.prepare(`INSERT INTO delivery_finance(company,month,revenue,costs,hourly)
+            SELECT company,?,?,?,? FROM crm_accounts WHERE company=? ON CONFLICT(company,month) DO NOTHING`)
+            .bind(month, revenue, costs, hourly, company).run()
+        : await db.prepare(`UPDATE delivery_finance SET revenue=?,costs=?,hourly=?,revision=revision+1
+            WHERE company=? AND month=? AND revision=?`).bind(revenue, costs, hourly, company, month, revision).run();
+      if (saved.meta.changes) return reply({ ok: true, revision: revision + 1 });
+      const current = await db.prepare("SELECT revenue,costs,hourly,revision FROM delivery_finance WHERE company=? AND month=?")
+        .bind(company, month).first<{ revenue: number; costs: number; hourly: number; revision: number }>();
+      if (current?.revision === revision + 1 && current.revenue === revenue && current.costs === costs && current.hourly === hourly)
+        return reply({ ok: true, revision: current.revision });
+      return current ? fail("Os valores foram alterados em outra sessão. Recarregue a execução.", 409) : fail("Registro financeiro indisponível.", 404);
+    }
+    if (!(await db.prepare("SELECT 1 FROM crm_members WHERE id=?").bind(commandValue.owner).first()))
+      return fail("Selecione um responsável válido.");
+    if (commandValue.action === "create") {
+      const { id, company, owner, title, kind, due, estimate } = commandValue;
+      if (!(await canAccessAccount(session, company))) return fail("Cliente indisponível.", 404);
+      const saved = await db.prepare(`INSERT INTO delivery_tasks(id,company,owner,title,kind,status,due,estimate,revision)
+        SELECT ?,company,?,?,?,'A fazer',?,?,1 FROM crm_accounts WHERE company=? ON CONFLICT(id) DO NOTHING`)
+        .bind(id, owner, title, kind, due, estimate, company).run();
+      if (saved.meta.changes) return reply({ ok: true }, 201);
+      const prior = await db.prepare("SELECT 1 FROM delivery_tasks WHERE id=? AND company=? AND owner=? AND title=? AND kind=? AND due=? AND estimate IS ?")
+        .bind(id, company, owner, title, kind, due, estimate).first();
+      return prior ? reply({ ok: true }) : fail("O pedido foi alterado. Recarregue e tente novamente.", 409);
+    }
+    const { id: taskId, revision, owner, status, due, estimate, actual } = commandValue;
+    const scope = accountScope(session, "delivery_tasks.company");
+    const changed = await db.prepare(`UPDATE delivery_tasks SET owner=?,status=?,due=?,estimate=?,actual=?,
+      completed=CASE WHEN ?='Concluída' THEN coalesce(completed,?) END,revision=revision+1
+      WHERE id=? AND revision=? AND ${scope.sql}`)
+      .bind(owner, status, due, estimate, actual, status, today(), taskId, revision, ...scope.args).run();
+    return changed.meta.changes ? reply({ ok: true }) : fail("Tarefa indisponível ou alterada em outra sessão. Recarregue a execução.", 409);
+  } catch (error) {
+    if (error instanceof RequestBodyError) return fail(error.message, error.status);
+    return fail("Não foi possível salvar a execução.", 503);
+  }
+}

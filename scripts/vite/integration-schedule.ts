@@ -60,6 +60,16 @@ export function integrationRuntime() {
           running = false;
         }
       }
+      let consuming=false;
+      const creativeTimer=setInterval(async()=>{
+        const address=http.address();
+        if(consuming || !address || typeof address==="string")return;
+        consuming=true;
+        const host=address.address.includes(":")?"[::1]":"127.0.0.1";
+        try{await fetch("http://"+host+":"+address.port+"/api/integracoes/sync?biblioteca=1",{method:"POST",headers:{Authorization:"Bearer "+secret},signal:AbortSignal.timeout(240000)});}catch{/* Retry queued jobs on the next tick. */}finally{consuming=false;}
+      },15000);
+      creativeTimer.unref();
+      http.once("close",()=>clearInterval(creativeTimer));
       http.once("listening", () => {
         void tick();
         timer = setInterval(() => void tick(), 15 * 60_000);

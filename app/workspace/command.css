@@ -1,0 +1,12 @@
+.workspace-command { gap: .55rem; justify-content: start; text-align: left; }
+.workspace-command kbd { margin-inline-start: auto; font: inherit; opacity: .75; }
+.workspace-command-dialog { box-sizing: border-box; width: min(38rem, calc(100% - 2rem)); max-height: 80dvh; padding: 1.25rem; border: 1px solid var(--line, #2b372e); border-radius: 16px; background: var(--surface, #141c16); color: var(--text, #f2f6ed); box-shadow: 0 16px 56px #090e0aaa; }
+.workspace-command-dialog::backdrop { background: #060c08bc; }
+.workspace-command-dialog header, .workspace-command-dialog label, .workspace-command-results li :is(a, button) { display: flex; align-items: center; gap: .75rem; justify-content: space-between; }
+.workspace-command-dialog h2 { margin: 0; font-size: 1.15rem; }
+.workspace-command-dialog label { padding: .75rem; margin-block: .85rem .45rem; border: 1px solid #4d604d; border-radius: 9px; }
+.workspace-command-dialog input { width: 100%; min-width: 0; background: transparent; border: 0; color: inherit; font: inherit; }
+.workspace-command-results ul { list-style: none; padding: 0; margin: 0; }
+.workspace-command-results li :is(a, button) { width: 100%; text-align: left; padding: .62rem .75rem; border-radius: 8px; }
+.workspace-command-results li :is(a, button):is(:hover,:focus-visible) { background: #263523; }
+.workspace-command-results small { display: block; color: #c4d2bf; }

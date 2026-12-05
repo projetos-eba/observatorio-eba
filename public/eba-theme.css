@@ -81,3 +81,20 @@ select:focus-visible,
 textarea:focus-visible {
   outline-color: #d2ff48;
 }
+
+/* Radar standalone views share the workspace spacing scale. */
+#app .page-head { gap: var(--space-panel); margin-bottom: var(--space-section); }
+#app .page-head p { line-height: 1.55; }
+#app .toolbar { gap: var(--space-inline); margin-block: var(--space-flow); }
+#app .tabs { margin-block: var(--space-panel) var(--space-inline); }
+#app .filter-grid { gap: var(--space-inline) var(--space-flow); }
+#app .filterbox label { gap: .45rem; }
+#app .filter-actions { margin-top: var(--space-flow); }
+#app .empty { margin-top: var(--space-flow); padding: var(--space-section) var(--space-panel); }
+#app .signals > .section-head, #app .queue-head { margin-bottom: var(--space-inline); }
+#app .compare-item dd { line-height: 1.55; }
+
+@media (max-width: 420px) {
+  #app .toolbar { flex-wrap: wrap; gap: .5rem; }
+  #app .toolbar .search { flex-basis: 100%; }
+}
