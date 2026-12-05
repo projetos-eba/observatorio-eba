@@ -1,0 +1,114 @@
+name: HUB EBA · Pages
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  WRANGLER_SEND_METRICS: "false"
+  TZ: America/Sao_Paulo
+
+jobs:
+  checks:
+    name: Validar pacote e jornadas
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+      - run: npm run install:ci
+      - run: npx --no-install tsc --noEmit
+      - run: npm run lint
+      - run: npm run build:pages:upload
+      - run: node scripts/check-pages.mjs dist/pages-upload
+      - run: node scripts/test-crm.mjs
+      - run: node scripts/test-integracoes.mjs
+      - run: node scripts/test-biblioteca-fila.mjs
+      - run: node scripts/test-biblioteca-ia.mjs
+      - run: node --test scripts/test-pages-release.mjs
+      - name: Empacotar build verificado
+        if: github.ref == 'refs/heads/main'
+        run: tar -C dist/pages-upload -czf "$RUNNER_TEMP/hub-pages.tgz" .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: github.ref == 'refs/heads/main'
+        with:
+          name: hub-pages
+          path: ${{ runner.temp }}/hub-pages.tgz
+          if-no-files-found: error
+          retention-days: 3
+
+  authorize:
+    name: Confirmar merge e revisão atual
+    if: github.repository == 'projetos-eba/observatorio-eba' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      eligible: ${{ steps.merge.outputs.eligible }}
+    steps:
+      - id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          current="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          if [ "$current" != "$GITHUB_SHA" ]; then
+            echo "Main avançou. Esta execução não publica."
+            echo 'eligible=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          pull_requests="$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+            | jq --arg sha "$GITHUB_SHA" -r '.[] | select(.merged_at != null and .base.ref == "main" and .merge_commit_sha == $sha) | .number')"
+          if [ -z "$pull_requests" ]; then
+            echo '::error::O SHA de main deve vir de um PR mesclado.'
+            exit 1
+          fi
+          echo 'eligible=true' >> "$GITHUB_OUTPUT"
+
+  production:
+    name: Publicar HUB em produção
+    needs: [checks, authorize]
+    if: needs.authorize.outputs.eligible == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: hub-pages-production
+      cancel-in-progress: false
+    environment:
+      name: hub-production
+      url: https://hub.ebaagencia.com
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+      - run: npm ci --ignore-scripts --include=optional --no-audit --no-fund
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: hub-pages
+          path: ${{ runner.temp }}
+      - name: Restaurar pacote verificado
+        run: |
+          mkdir -p dist/pages-upload
+          tar -xzf "$RUNNER_TEMP/hub-pages.tgz" -C dist/pages-upload
+          test -s dist/pages-upload/_worker.js
+      - name: Verificar projeto e publicar revisão
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          HUB_D1_SCHEMA_SHA256: ${{ vars.HUB_D1_SCHEMA_SHA256 }}
+        run: node scripts/pages-release.mjs
