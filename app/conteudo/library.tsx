@@ -67,7 +67,7 @@ function AssetDetail({
             · {memberName(data, asset.owner)}
           </p>
         </div>
-        <div className="hub-actions">
+        {!data.brand.archivedAt && <div className="hub-actions">
           <button
             className="crm-secondary"
             onClick={() => open({ type: "asset", edit: asset })}
@@ -82,7 +82,7 @@ function AssetDetail({
               Aprovar ativo
             </button>
           )}
-        </div>
+        </div>}
       </header>
       <AssetPreview asset={effective || asset} data={data} />
       {section("Versões, direitos e histórico de uso")}
@@ -112,7 +112,7 @@ function AssetDetail({
               Comprovante · <Source value={a.proof} />
             </p>
           )}
-          <a className="link-action" href={sectionUrl(data,"biblioteca")+"&ativo="+encodeURIComponent(pointerKey(a))}>Usar ativo como referência</a>
+          {!data.brand.archivedAt && <a className="link-action" href={sectionUrl(data,"biblioteca")+"&ativo="+encodeURIComponent(pointerKey(a))}>Usar ativo como referência</a>}
           {a.file ? (
             <a
               className="link-action"
@@ -195,7 +195,7 @@ function DirectiveDetail({
               : "Aprovação pendente"}
           </p>
         </div>
-        <div className="hub-actions">
+        {!data.brand.archivedAt && <div className="hub-actions">
           <button
             className="crm-secondary"
             onClick={() => open({ type: "guide", edit: guide })}
@@ -210,7 +210,7 @@ function DirectiveDetail({
               Aprovar diretriz
             </button>
           )}
-        </div>
+        </div>}
       </header>
       <HubHistory<Directive> key={guide.id} brand={data.brand.id} revision={data.version} id={guide.id} kind="guide" render={(g) => (
           <details className="hub-history" key={g.version} open={g.version === guide.version}>
@@ -303,7 +303,7 @@ export function Library({
               ))}
             </select>
           )}
-          <button
+          {!data.brand.archivedAt && <button
             className="crm-primary"
             onClick={() =>
               open(view === "assets" ? { type: "asset" } : { type: "guide" })
@@ -311,7 +311,7 @@ export function Library({
           >
             <Plus size={16} />
             {view === "assets" ? "Novo ativo" : "Nova diretriz"}
-          </button>
+          </button>}
         </div>
       </div>
       {view === "guides" ? (

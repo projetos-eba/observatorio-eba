@@ -7,6 +7,8 @@ import { validDate } from "../../carteira/csv";
 import { defaultReturnGoal, type Commitment, type Overview } from "../../workspace/overview-model";
 import { z } from "zod";
 
+import { activeClient, activeItem, trashEnabled } from "../../lixeira/server";
+
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
@@ -25,13 +27,13 @@ export async function GET(request: Request) {
     const returnWindows = [week, offsetDay(week, 7), currentWeek, offsetDay(currentWeek, 7)].map((date) => date + "T03:00:00");
     const accounts = accountScope(session, "a.company");
     const decisions = accountScope(session, "p.company");
-    const brands = (await brandsFor(session)).filter((brand) => brand.active);
+    const brands = (await brandsFor(session)).filter((brand) => brand.active && !brand.archivedAt);
     const [member, goal, book, returns, crm, handoffs, pico, pieces] = await db.batch<Record<string, unknown>>([
       db.prepare("SELECT name FROM crm_members WHERE id=?").bind(session.id),
       db.prepare("SELECT week,target FROM workspace_return_goals WHERE member=? AND week IN (?,?)").bind(session.id, week, currentWeek),
       db.prepare(`SELECT COUNT(DISTINCT a.company) clients, SUM(d.monthly) monthly
         FROM crm_accounts a LEFT JOIN crm_deals d ON d.company=a.company AND d.status='Ganho'
-        WHERE ${accounts.sql}`).bind(...accounts.args),
+        WHERE ${accounts.sql} AND ${activeClient("a.company")}`).bind(...accounts.args),
       db.prepare(`SELECT
         count(*) FILTER (WHERE r.at>=? AND r.at<?) amount,
         count(*) FILTER (WHERE r.at>=? AND r.at<?) currentAmount
@@ -43,15 +45,15 @@ export async function GET(request: Request) {
       db.prepare(`SELECT d.id,d.due date,d.next summary,d.stage,d.monthly,d.once,
         (SELECT max(r.at) FROM crm_activities r WHERE r.deal=d.id AND r.kind IN ('WhatsApp','Ligação','Reunião','E-mail','Nota')) lastContact,COALESCE(c.name,x.name,'Oportunidade') title
         FROM crm_deals d LEFT JOIN crm_companies c ON c.id=d.company LEFT JOIN crm_contacts x ON x.id=d.contact
-        WHERE ${deals.sql} AND d.status='Aberto' AND d.due<>'' AND d.due<=? AND d.next<>''`)
+        WHERE ${deals.sql} AND ${activeClient('d.company')} AND d.status='Aberto' AND d.due<>'' AND d.due<=? AND d.next<>''`)
         .bind(...deals.args, until),
       db.prepare(`SELECT h.deal id,h.date,h."first" summary,c.name title
         FROM crm_handoffs h JOIN crm_deals d ON d.id=h.deal JOIN crm_companies c ON c.id=h.company
-        WHERE ${deals.sql} AND h.date BETWEEN ? AND ?`).bind(...deals.args, week < day ? week : day, until),
+        WHERE ${deals.sql} AND ${activeClient("h.company")} AND h.date BETWEEN ? AND ?`).bind(...deals.args, week < day ? week : day, until),
       db.prepare(`SELECT p.id,p.company,c.name title,json_extract(p.data,'$.due') date,
         COALESCE(NULLIF(json_extract(p.data,'$.step'),''),json_extract(p.data,'$.action')) summary
         FROM carteira_decisions p JOIN crm_companies c ON c.id=p.company
-        WHERE ${decisions.sql} AND json_extract(p.data,'$.status')='Aberta'
+        WHERE ${decisions.sql} AND ${activeClient("p.company")} AND json_extract(p.data,'$.status')='Aberta'
         AND json_extract(p.data,'$.due') BETWEEN '0001-01-01' AND ?
         AND NOT EXISTS (SELECT 1 FROM carteira_decisions newer WHERE newer.id=p.id AND newer.version>p.version)`)
         .bind(...decisions.args, until),
@@ -59,7 +61,7 @@ export async function GET(request: Request) {
         json_extract(p.data,'$.status') status
         FROM hub_entries p JOIN hub_entries e ON e.brand=p.brand AND e.id=p.id AND e.kind='edition'
           AND e.version=json_extract(p.data,'$.edition')
-        WHERE p.kind='piece' AND p.brand IN (SELECT value FROM json_each(?))
+        WHERE p.kind='piece' AND ${activeItem('piece','p.id','p.brand')} AND p.brand IN (SELECT value FROM json_each(?))
         AND json_extract(p.data,'$.status') NOT IN ('Publicada','Avaliada')
         AND (json_extract(e.data,'$.due') BETWEEN '0001-01-01' AND ? OR json_extract(p.data,'$.status')='Revisão')
         AND NOT EXISTS (SELECT 1 FROM hub_entries newer WHERE newer.brand=p.brand AND newer.kind=p.kind
@@ -117,7 +119,7 @@ export async function GET(request: Request) {
       commitments: items.filter((item) => item.date >= week && item.date <= end),
       priorities: priorities.map(({ item }) => item),
     };
-    return reply(overview);
+    return reply({ ...overview, canTrash: session.admin && trashEnabled() });
   } catch {
     return fail("Não foi possível carregar a operação.", 503);
   }

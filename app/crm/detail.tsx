@@ -92,6 +92,7 @@ export function Detail({
       ))}
     </dl>
   );
+  const canEdit = d.status === "Aberto" && !d.archivedAt;
   const hand = s.handoffs.find((x) => x.deal === d.id);
   const accountUrl = hand && "/carteira?" + new URLSearchParams({ vista: "contas", conta: hand.company });
   const contacts = s.contacts.filter(
@@ -111,7 +112,7 @@ export function Detail({
     >
       <header>
         <span className="eyebrow">
-          {d.status} · {d.stage}
+          {d.status} · {d.stage}{d.archivedAt ? " · Cliente na Lixeira" : ""}
         </span>
         <button
           className="icon-action"
@@ -124,7 +125,7 @@ export function Detail({
         <p>{memberName(s, d.owner)}</p>
       </header>
       <div className="detail-body">
-        {d.status === "Aberto" && (
+        {canEdit && (
           <section className="next-box">
             <small>Próximo passo · {dateLabel(d.due)}</small>
             <h3>{d.next || "Definir próximo passo"}</h3>
@@ -157,7 +158,7 @@ export function Detail({
         <section>
           <div className="detail-heading">
             <h3>Dados comerciais</h3>
-            {d.status === "Aberto" && (
+            {canEdit && (
               <button onClick={() => action("edit")}>
                 Editar oportunidade
               </button>
@@ -175,7 +176,7 @@ export function Detail({
         <section>
           <div className="detail-heading">
             <h3>Contatos</h3>
-            {d.status === "Aberto" && (
+            {canEdit && (
               <button onClick={() => action("contact")}>
                 Vincular contato
               </button>
@@ -188,6 +189,7 @@ export function Detail({
                 person={c}
                 primary={c.id === d.contact}
                 refresh={refresh}
+                readOnly={!!d.archivedAt}
               />
             ))
           ) : (
@@ -195,7 +197,7 @@ export function Detail({
           )}
         </section>
         <ActivityHistory key={d.id + (event || "")} deal={d} state={s} event={event} />
-        {d.status === "Aberto" && (
+        {canEdit && (
           <div className="close-deal">
             <button className="crm-secondary" onClick={() => action("won")}>
               Marcar como ganho

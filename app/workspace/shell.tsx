@@ -4,7 +4,7 @@
 import { useState, type ReactNode } from "react";
 import {
   BookOpen, ChartNoAxesCombined, FlaskConical, Layers, LayoutGrid, Menu,
-  PanelLeft, Plug, Plus, Target, UserRound,
+  PanelLeft, Plug, Plus, Target, Trash2, UserRound,
 } from "lucide-react";
 
 import { CommandButton } from "./command";
@@ -27,11 +27,12 @@ const links = [
   ] },
 ];
 
-export function WorkspaceShell({ current, name, create, title: pageTitle, children }: {
-  current: "/" | "/crm" | "/carteira" | "/radar/fontes" | "/execucao" | "/performance" | "/experimentos";
+export function WorkspaceShell({ current, name, create, title: pageTitle, canTrash, children }: {
+  current: "/" | "/crm" | "/carteira" | "/radar/fontes" | "/execucao" | "/performance" | "/experimentos" | "/lixeira";
   title?: string;
   name?: string;
   create?: () => void;
+  canTrash?: boolean;
   children: ReactNode;
 }) {
   const [menu, setMenu] = useState(false);
@@ -51,7 +52,7 @@ export function WorkspaceShell({ current, name, create, title: pageTitle, childr
           </a>)}
         </div>)}
       </nav>
-      <div className="workspace-nav-foot"><a href="/integracoes"><Plug size={18} aria-hidden="true" /> Integrações</a></div>
+      <div className="workspace-nav-foot">{canTrash && <a href="/lixeira" aria-current={current === "/lixeira" ? "page" : undefined}><Trash2 size={18} aria-hidden="true" /> Lixeira</a>}<a href="/integracoes"><Plug size={18} aria-hidden="true" /> Integrações</a></div>
     </aside>
     <div className="crm-main">
       <header className="crm-bar workspace-bar">

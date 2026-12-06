@@ -13,7 +13,7 @@
       "database_id": "1d6da975-e3ab-4c41-aa12-2926c49965df",
     },
   ],
-  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "site-creator-r2" }],
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "observatorio-eba-arquivos" }],
   "containers": [
     {
       "class_name": "MediaProcessor",

@@ -21,6 +21,8 @@ import {
 } from "../../carteira/model";
 import { measureIssue, validDate } from "../../carteira/csv";
 
+import { activeClient, archiveConflictMessage, isArchiveConflict, trashEnabled } from "../../lixeira/server";
+
 export const dynamic = "force-dynamic";
 const reply = (data: unknown, status = 200) =>
   Response.json(data, {
@@ -141,12 +143,12 @@ function radarSignals(entries: { id: string; data: string }[]): Signal[] {
     ];
   });
 }
-async function portfolio(session: WorkspaceSession): Promise<Portfolio> {
+async function portfolio(session: WorkspaceSession, requested = ""): Promise<Portfolio> {
   const { db, id: me } = session;
   const hasRadar = await canAccessBrand(session, "eba");
   function scoped(sql: string, field: string, order = "") {
     const scope = accountScope(session, field);
-    return db.prepare(sql + " WHERE " + scope.sql + order).bind(...scope.args);
+    return db.prepare(sql + ` WHERE (${scope.sql}) AND (${activeClient(field)} OR ${field}=?)` + order).bind(...scope.args, requested);
   }
   const minuteScope = accountScope(session, "json_extract(item.value,'$.company')");
   const [
@@ -164,7 +166,7 @@ async function portfolio(session: WorkspaceSession): Promise<Portfolio> {
     db.prepare(
       "SELECT COALESCE(MAX(version),0) AS version FROM carteira_commands",
     ),
-    scoped("SELECT a.company,a.since,c.name FROM crm_accounts a JOIN crm_companies c ON a.company=c.id", "a.company", " ORDER BY c.name"),
+    scoped("SELECT a.company,a.since,c.name,(SELECT at FROM workspace_archived_clients ac WHERE ac.company=a.company) archivedAt FROM crm_accounts a JOIN crm_companies c ON a.company=c.id", "a.company", " ORDER BY c.name"),
     scoped("SELECT h.company,h.deal AS id,h.scope,h.terms,d.goal,h.first,h.date,h.lead,d.proposalUrl FROM crm_handoffs h JOIN crm_deals d ON d.id=h.deal", "h.company", " ORDER BY d.updated DESC,h.deal"),
     db.prepare("SELECT id,name FROM crm_members ORDER BY name"),
     scoped("SELECT data FROM carteira_profiles", "carteira_profiles.company"),
@@ -195,6 +197,7 @@ async function portfolio(session: WorkspaceSession): Promise<Portfolio> {
     );
   return {
     canClose: session.admin,
+    canTrash: session.admin && trashEnabled(),
     version: Number(revision.results[0].version),
     me,
     accounts: (accounts.results as Omit<Account, "contracts">[]).map((a) => ({
@@ -278,7 +281,7 @@ export async function GET(request: Request) {
       return reply({ entries: results.slice(0, 15).map(({ data, ...metadata }) =>
         ({ ...JSON.parse(data), ...metadata })), next: results.length > 15 });
     }
-    return reply(await portfolio(session));
+    return reply(await portfolio(session, id.safeParse(query.get("conta")).data ?? ""));
   } catch {
     return fail("Não foi possível carregar a Carteira.", 503);
   }
@@ -325,6 +328,8 @@ export async function POST(req: Request) {
     };
     const previous = await receipt();
     if (previous) return previous;
+    if ("company" in change && await db.prepare("SELECT 1 FROM workspace_archived_clients WHERE company=?").bind(change.company).first())
+      return fail(archiveConflictMessage, 409);
     const data = await portfolio(session);
     if (data.version !== version)
       return (
@@ -571,7 +576,8 @@ export async function POST(req: Request) {
       throw error;
     }
     return reply({ version: seq });
-  } catch {
+  } catch (error) {
+    if (isArchiveConflict(error)) return fail(archiveConflictMessage, 409);
     return fail("Não foi possível salvar a alteração. Tente novamente.", 503);
   }
 }

@@ -9,8 +9,9 @@ import {
   Clapperboard,
   Play,
   Sparkles,
-  X,
 } from "lucide-react";
+import { ArchiveAction } from "../../lixeira/archive-action";
+import { DeleteButton } from "@/components/ui/delete-button";
 import {
   Catalog,
   defaultFilters,
@@ -18,6 +19,7 @@ import {
   materialExcerpt,
 } from "./catalog";
 import { useSavedMaterials } from "./board";
+import { SavedMaterialButton } from "./saved-material-button";
 import { AiPanel } from "./ai-panel";
 import { path, useData, type List, type Detail } from "./client";
 import { Recording, StartScript } from "./recording";
@@ -26,7 +28,7 @@ import { MaterialForm } from "./material-form";
 import { KnowledgeDetail } from "./knowledge-detail";
 import { reviewLabels } from "./knowledge-contract";
 import { json, mediaUrl, timeLabel, type EditorialSeed, type Summary } from "./model";
-import { editionFor, latest, nameUrl, type HubData } from "../model";
+import { activePieces, editionFor, latest, nameUrl, type HubData } from "../model";
 import type { Dialog } from "../forms";
 import "./workspace.css";
 import "./visual.css";
@@ -140,6 +142,11 @@ export function CreativeLibrary({
   }));
   const [tick, refresh] = useState(0);
   const { refs, toggle } = useSavedMaterials(hub);
+  const brandArchived = !!hub.brand.archivedAt;
+  const savedStates = useData<{ archived: string[] }>(refs.length
+    ? path(brand) + "&" + new URLSearchParams(refs.map((ref) => ["selecionado", ref.id]))
+    : "", tick);
+  const staleRefs = new Set(savedStates.data?.archived || []);
   const [message, setMessage] = useState("");
   const [reviewing, setReviewing] = useState(false);
   const [selectionOpen, setSelectionOpen] = useState(false);
@@ -298,7 +305,8 @@ export function CreativeLibrary({
     if (selectionOpen) selection.current?.scrollIntoView({ block: "start" });
   }
   function apply(seed: EditorialSeed) {
-    const p = hub.pieces.find((p) => p.id === target);
+    if (brandArchived || seed.refs.some((ref) => staleRefs.has(ref.id))) return;
+    const p = activePieces(hub).find((p) => p.id === target);
     open({ type: "edition", edit: p ? editionFor(hub, p) : undefined, seed });
   }
   function saved(id: string) {
@@ -310,6 +318,7 @@ export function CreativeLibrary({
     detail.data?.related.filter(
       (x) => x.kind === "Vídeo" || x.kind === "PDF",
     ) || [];
+  const materialReadOnly = brandArchived || !!detail.data?.archived;
   const example =
     examples.find((x) => item?.related.includes(x.id)) || examples[0];
   return (
@@ -330,7 +339,7 @@ export function CreativeLibrary({
           )}
         </div>
       )}
-      {selectionOpen && refs.length > 0 && (
+      {!brandArchived && selectionOpen && refs.length > 0 && (
         <section
           id="bc-selection"
           ref={selection}
@@ -359,15 +368,12 @@ export function CreativeLibrary({
                   className="link-action"
                   onClick={() => visit(x.id, x.version)}
                 >
-                  {x.title}
+                  {x.title}{staleRefs.has(x.id) && " · Na Lixeira"}
                 </button>
-                <button
-                  className="crm-secondary"
-                  aria-label={"Retirar " + x.title}
+                <DeleteButton
+                  label={"Retirar da pauta: " + x.title}
                   onClick={() => choose(x)}
-                >
-                  <X size={17} />
-                </button>
+                />
               </li>
             ))}
           </ul>
@@ -375,7 +381,7 @@ export function CreativeLibrary({
             Onde quer usar os materiais?
             <select value={target} onChange={(e) => setTarget(e.target.value)}>
               <option value="">Criar uma nova pauta</option>
-              {latest(hub.pieces).map((p) => (
+              {activePieces(hub).map((p) => (
                 <option key={p.id} value={p.id}>
                   {editionFor(hub, p)?.title}
                 </option>
@@ -383,20 +389,21 @@ export function CreativeLibrary({
             </select>
           </label>
           <div className="bc-actions">
-            <button className="crm-primary" onClick={() => apply({ refs })}>
+            <button className="crm-primary" disabled={staleRefs.size > 0 || !savedStates.data} onClick={() => apply({ refs })}>
               {target
                 ? "Adicionar à pauta escolhida"
                 : "Criar pauta com materiais"}
             </button>
             <button
               className="crm-secondary"
+              disabled={staleRefs.size > 0 || !savedStates.data}
               aria-expanded={combining}
               onClick={() => combine(!combining)}
             >
               <Sparkles size={17} /> Combinar com IA
             </button>
           </div>
-          {combining && (
+          {combining && !staleRefs.size && savedStates.data && (
             <AiPanel
               brand={brand}
               refs={refs}
@@ -407,7 +414,7 @@ export function CreativeLibrary({
           )}
         </section>
       )}
-      {mode === "add" && (
+      {!brandArchived && mode === "add" && (
         <div ref={form} className="bc-add">
           {brand === "eba" && (
             <LegacyProgress
@@ -455,6 +462,7 @@ export function CreativeLibrary({
         <div className="bc-library-layout" id="catalog-start" tabIndex={-1}>
           <Catalog
             guide={guide}
+            readOnly={brandArchived}
             brand={brand}
             data={list.data}
             error={list.error}
@@ -497,7 +505,7 @@ export function CreativeLibrary({
                     className="link-action"
                     onClick={() => visit(ref.id, ref.version)}
                   >
-                    {ref.title}
+                    {ref.title}{staleRefs.has(ref.id) && " · Na Lixeira"}
                   </button>
                 ))}
                 <button
@@ -557,33 +565,34 @@ export function CreativeLibrary({
                   {item.knowledge && " · " + reviewLabels[item.knowledge.status] + " · " + item.knowledge.category}
                 </p>
                 <div className="bc-actions">
-                  {detail.data?.canReview && mode === "view" && (
+                  {!materialReadOnly && detail.data?.canReview && mode === "view" && (
                     <button className="crm-primary" disabled={reviewing} onClick={() => void approve(item.id, item.version)}>
                       Aprovar material
                     </button>
                   )}
-                  {!pendingReview && (
+                  {!materialReadOnly && !pendingReview && (
                     <>
                       <button className="crm-primary" onClick={() => open({ type: "edition", seed: { refs: [item] } })}>
                         <ArrowRight size={18} /> Usar este material
                       </button>
-                      <button
-                        className="crm-secondary" aria-pressed={selected}
-                        disabled={!selected && refs.length >= 5} onClick={() => choose(item)}
+                      <SavedMaterialButton
+                        title={item.title}
+                        saved={selected}
+                        limitReached={refs.length >= 5}
+                        onToggle={() => choose(item)}
                       >
-                        <Bookmark size={18} /> {selected ? "Retirar da seleção" : "Salvar na pauta"}
-                      </button>
+                        Salvar na pauta
+                      </SavedMaterialButton>
                     </>
                   )}
-                  <button
-                    className="crm-secondary"
-                    onClick={() => setMode("edit")}
-                  >
-                    Editar material
-                  </button>
+                  {!materialReadOnly && <button className="crm-secondary" onClick={() => setMode("edit")}>Editar material</button>}
+                  {!materialReadOnly && detail.data?.canTrash && !focus.version &&
+                    <ArchiveAction item={{ kind: "material", scope: brand, target: item.id }} title={item.title}
+                      onArchived={() => { setMode("view"); refresh((value) => value + 1); }} />}
+                  {materialReadOnly && <span role="status">Material arquivado · somente leitura.</span>}
                 </div>
               </header>
-              {mode === "edit" && (
+              {!materialReadOnly && mode === "edit" && (
                 <div ref={form}>
                   <MaterialForm
                     key={item.id + item.version}
@@ -705,7 +714,7 @@ export function CreativeLibrary({
                       }
                     </p>
                   )}
-                  {item.kind === "Pauta" && (
+                  {!materialReadOnly && item.kind === "Pauta" && (
                     <StartScript
                       key={item.id}
                       item={item}
@@ -718,6 +727,7 @@ export function CreativeLibrary({
                       key={item.id + item.version}
                       item={item}
                       hub={hub}
+                      readOnly={materialReadOnly}
                       changed={() => saved(item.id)}
                     />
                   )}
@@ -740,14 +750,15 @@ export function CreativeLibrary({
                     </details>
                   ) : null}
                   {!pendingReview && (
-                    <details className="hub-panel bc-analysis">
+                    <details className="hub-panel bc-analysis" open={materialReadOnly && new URLSearchParams(window.location.search).has("analise") || undefined}>
                       <summary>
-                        <Sparkles size={19} /> Analisar com IA
+                        <Sparkles size={19} /> {materialReadOnly ? "Histórico de análises" : "Analisar com IA"}
                       </summary>
                       <AiPanel
                         key={item.id + item.version}
                         brand={brand}
                         refs={[item]}
+                        readOnly={materialReadOnly}
                         operation="analisar"
                         apply={apply}
                         visit={visit}

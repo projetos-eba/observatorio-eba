@@ -134,6 +134,7 @@ export async function processOne(env: Env) {
         },
         { ...data, segments: [...data.segments, ...excerpts] },
         version,
+        { id: jobId, updated: lease },
       );
       await finish("done", { message: "Texto indexado." });
       return true;
@@ -162,7 +163,10 @@ export async function processOne(env: Env) {
       return key;
     }
     async function begin() {
-      if (!billed) {
+      if (billed) {
+        const active = await db.prepare("SELECT 1 FROM creative_jobs WHERE id=? AND updated=? AND state='running'").bind(jobId, lease).first();
+        if (!active) throw Error("Execução interrompida.");
+      } else {
         const started = now();
         const changed = await db
           .prepare(

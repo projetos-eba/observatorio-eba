@@ -16,6 +16,7 @@ export type Task = {
 };
 export type Option = { id: string; name: string };
 export type Delivery = {
+  readOnly?: boolean;
   tasks: Task[];
   total: number;
   month: string;

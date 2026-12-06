@@ -6,6 +6,8 @@ import { agencyAuthorization, agencyReconnect, expireAgencyAuthorization } from 
 import type { GoogleProvider } from "./model";
 import type { Daily, Provider, SourceConfig } from "./model";
 
+import { activeClient, archiveConflictMessage, itemArchived } from "../lixeira/server";
+
 type Configuration = { company: string; provider: Provider; resource: string; config: SourceConfig };
 type StoredSource = Omit<Configuration, "config"> & { id: string; config: string; credential: string | null; googleShared: number; generation: string; synced: string; error: string };
 const context = (provider: Provider, resource: string, company: string) => JSON.stringify(["performance", provider, resource, company]);
@@ -24,6 +26,7 @@ function writeDays(db: D1Database, id: string, from: string, through: string, ro
 
 export async function configureSource(db: D1Database, source: Configuration, auth?: OAuth) {
   const { company, provider, resource, config } = source;
+  if (await itemArchived(db, { kind: "client", scope: "", target: company })) throw new ProviderError(archiveConflictMessage, 409);
   const existing = await db.prepare("SELECT id,company,generation FROM performance_sources WHERE provider=? AND resource=?")
     .bind(provider, resource).first<{ id: string; company: string; generation: string }>();
   if (existing && existing.company !== company) throw new ProviderError("Este recurso já pertence a outro cliente.", 409);
@@ -52,6 +55,7 @@ export async function configureSource(db: D1Database, source: Configuration, aut
 type Binding = { refreshToken: string; grant: string; member: string } | { authorization: string };
 export async function queueGoogle(db: D1Database, source: Configuration, binding: Binding) {
   const { provider, company, resource, config } = source;
+  if (await itemArchived(db, { kind: "client", scope: "", target: company })) throw new ProviderError(archiveConflictMessage, 409);
   const generation = crypto.randomUUID();
   const shared = "authorization" in binding;
   const credential = shared ? null : await encrypt({ kind: "google", refreshToken: binding.refreshToken } satisfies GoogleGrant, context(provider, resource, company));
@@ -89,7 +93,7 @@ export async function queueGoogle(db: D1Database, source: Configuration, binding
 }
 
 export async function collectGoogle(db: D1Database, id: string, force = false) {
-  const source = await db.prepare("SELECT * FROM performance_sources WHERE id=? AND (googleShared=1 OR credential IS NOT NULL)").bind(id).first<StoredSource>();
+  const source = await db.prepare(`SELECT * FROM performance_sources WHERE id=? AND (googleShared=1 OR credential IS NOT NULL) AND ${activeClient("performance_sources.company")}`).bind(id).first<StoredSource>();
   if (!source || source.provider === "meta_ads") {
     if (force) throw new ProviderError("Fonte Google indisponível.", 404);
     return;
@@ -101,7 +105,7 @@ export async function collectGoogle(db: D1Database, id: string, force = false) {
   const retryBefore = new Date(Date.now() - 2 * 60 * 60_000).toISOString();
   const lock = new Date(Date.now() + 4 * 60_000).toISOString();
   const claim = await db.prepare(`UPDATE performance_sources SET lock=?,attempt=? WHERE id=? AND generation=? AND lock<=?
-    AND (? OR (attempt<? AND (? OR synced<?)))`).bind(lock, now, id, source.generation, now, Number(force), queued && !source.error ? now : retryBefore, Number(!!queued), today() + "T03:00:00").run();
+    AND ${activeClient("performance_sources.company")} AND (? OR (attempt<? AND (? OR synced<?)))`).bind(lock, now, id, source.generation, now, Number(force), queued && !source.error ? now : retryBefore, Number(!!queued), today() + "T03:00:00").run();
   if (!claim.meta.changes) {
     if (force) throw new ProviderError("Já existe uma coleta em andamento.", 409);
     return;
@@ -139,7 +143,8 @@ export async function collectGoogle(db: D1Database, id: string, force = false) {
     if (!saved[0].meta.changes) throw new ProviderError("A fonte mudou durante a coleta.", 409);
   } catch (error) {
     let problem = error instanceof ProviderError ? error : new ProviderError("Não foi possível gravar a coleta.");
-    if (source.googleShared && problem.code === "authorization_required") {
+    if (source.googleShared && problem.code === "authorization_required" &&
+        await db.prepare("SELECT 1 FROM performance_sources WHERE id=? AND generation=? AND lock=?").bind(id, generation, lock).first()) {
       if (sharedGeneration) await expireAgencyAuthorization(db, provider as GoogleProvider, sharedGeneration);
       problem = new ProviderError(agencyReconnect, 409, "authorization_required");
     }
@@ -150,7 +155,7 @@ export async function collectGoogle(db: D1Database, id: string, force = false) {
 }
 export async function scheduledGoogle(db: D1Database) {
   const retryBefore = new Date(Date.now() - 2 * 60 * 60_000).toISOString();
-  const rows = await db.prepare(`SELECT id FROM performance_sources WHERE (credential IS NOT NULL OR
+  const rows = await db.prepare(`SELECT id FROM performance_sources WHERE ${activeClient("performance_sources.company")} AND (credential IS NOT NULL OR
     (googleShared=1 AND EXISTS(SELECT 1 FROM performance_google_authorizations a
       WHERE a.provider=performance_sources.provider AND a.expired=0))) AND lock<=?
     AND ((attempt<? AND synced<?) OR ((error='' AND attempt<? OR attempt<?)

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { DeleteButton } from "@/components/ui/delete-button";
 import { dateLabel } from "../crm/model";
 import { googleConnectionsHref, googleSetupHref, providerNames, type GoogleSetup, type Performance } from "../performance/model";
 import { workspaceError, writeWorkspace, type WorkspaceRequestError } from "../workspace/http";
@@ -90,7 +91,8 @@ export function GoogleSources({ company, provider, result, showSetup }: { compan
           {disconnect === row.id && <>
             <span>Encerrar a coleta desta conta?</span>
             <button type="button" className="crm-secondary" disabled={!!busy} onClick={() => setDisconnect("")}>Cancelar</button>
-            <button type="button" className="crm-primary" disabled={!!busy} onClick={() => void manage("disconnect", row.id)}>Confirmar</button>
+            <DeleteButton label={"Confirmar desconexão de " + row.name} disabled={!!busy}
+              onClick={() => void manage("disconnect", row.id)} />
           </>}
         </div>
       </article>)}

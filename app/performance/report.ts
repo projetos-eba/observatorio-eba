@@ -2,6 +2,8 @@ import { monday } from "../carteira/model";
 import { offsetDay, today } from "../crm/model";
 import { campaignPageSize, catalog, dayGap, goalMetrics, quarterDates, type CampaignPage, type DailySeries, type Metric, type MetricRow, type Performance, type Review } from "./model";
 
+import { activeClient } from "../lixeira/server";
+
 type DBValue = string | number | null;
 export type Scope = { sql: string; args: DBValue[] };
 const metrics = Object.keys(catalog).filter((key) => key !== "opportunities") as Exclude<Metric, "opportunities">[];
@@ -152,8 +154,7 @@ export async function detectAnomalies(db: D1Database, scope: Scope, from: string
   return anomalies(rows.results, anomalyWindow(from, through));
 }
 
-export async function getPerformance(db: D1Database, scope: Scope, from: string, through: string, quarter: string, admin: boolean): Promise<Performance> {
-  const day = today();
+export async function getPerformance(db: D1Database, scope: Scope, from: string, through: string, quarter: string, admin: boolean, day = today()): Promise<Performance> {
   const q = quarterDates(quarter);
   const quarterThrough = q.end < day ? q.end : day;
   const reviewWeek = offsetDay(monday(day), -7);
@@ -216,7 +217,7 @@ export async function prepareReviews(db: D1Database, day = today()) {
   const generated = new Date().toISOString();
   const retryBefore = new Date(Date.parse(generated) - 60 * 60_000).toISOString();
   const accounts = await db.prepare(`SELECT a.company FROM crm_accounts a
-    LEFT JOIN performance_reviews r ON r.company=a.company AND r.week=? WHERE a.since<?
+    LEFT JOIN performance_reviews r ON r.company=a.company AND r.week=? WHERE a.since<? AND ${activeClient("a.company")}
     AND (r.company IS NULL OR (coalesce(json_array_length(r.data,'$.pending'),-1)<>0 AND r.generated<?))
     ORDER BY r.generated,a.company LIMIT 20`).bind(week, cutoff, retryBefore).all<{ company: string }>();
   if (!accounts.results.length) return;
@@ -253,7 +254,9 @@ export async function prepareReviews(db: D1Database, day = today()) {
       decisions: decisions.results.filter((row) => row.company === company)
         .map((row) => ({ id: String(row.id), step: String(row.step || "Abrir decisão"), status: String(row.status) })),
     };
-    return db.prepare(`INSERT INTO performance_reviews(company,week,generated,data) VALUES(?,?,?,?)
+    return db.prepare(`INSERT INTO performance_reviews(company,week,generated,data) SELECT ?1,?2,?3,?4 WHERE ${activeClient("?1")}
+        AND NOT EXISTS(SELECT 1 FROM workspace_item_state lifecycle WHERE lifecycle.kind='client'
+          AND lifecycle.scope='' AND lifecycle.target=?1 AND lifecycle.at>=?3)
       ON CONFLICT(company,week) DO UPDATE SET generated=excluded.generated,data=excluded.data
       WHERE excluded.generated>performance_reviews.generated AND coalesce(json_array_length(performance_reviews.data,'$.pending'),-1)<>0`)
       .bind(company, week, generated, JSON.stringify(review));

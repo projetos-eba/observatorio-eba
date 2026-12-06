@@ -1,8 +1,9 @@
 "use client";
 
+import { ArchiveAction } from "../lixeira/archive-action";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { ArrowRight, ArrowUpRight, Plus } from "lucide-react";
-import { editionFor, type HubData } from "../conteudo/model";
+import { activePieces, editionFor, latest, type HubData } from "../conteudo/model";
 import { businessDay } from "../crm/model";
 import { validDate } from "./csv";
 import type { Modal } from "./forms";
@@ -144,13 +145,15 @@ function Content({ company }: { company: string }) {
   const mark = "conta:" + company;
   const source = useSource<HubData>("/api/conteudo?" + new URLSearchParams({ marca: mark }));
   const editorial = "/conteudo?" + new URLSearchParams({ marca: mark, vista: "editorial" });
+  const hub = source.data;
+  const pieces = hub ? hub.brand.archivedAt ? latest(hub.pieces) : activePieces(hub) : [];
   return <section className="customer-panel">
     <header className="customer-panel-head"><h2>Conteúdo da marca</h2>
       <a className="operation-action" href={editorial}>Abrir Hub <ArrowRight size={16} /></a>
     </header>
     {!source.data ? <LoadingSource {...source} label="o espaço editorial" /> :
-      source.data.pieces.length ? <ul className="customer-timeline">
-        {source.data.pieces.map((piece) => {
+      pieces.length ? <ul className="customer-timeline">
+        {pieces.map((piece) => {
           const edition = editionFor(source.data!, piece);
           return edition && <li key={piece.id}><a href={editorial + "&id=" + encodeURIComponent(piece.id)}>
             <time dateTime={edition.due || undefined}>{dateLabel(edition.due)}</time>
@@ -161,19 +164,20 @@ function Content({ company }: { company: string }) {
   </section>;
 }
 
-export function CustomerProfile({ account, data, show, link }: {
-  account: Account; data: Portfolio; show: (form: Modal) => void; link: (id: string, linked: boolean) => void;
+export function CustomerProfile({ account, data, show, link, afterArchive }: {
+  account: Account; data: Portfolio; show: (form: Modal) => void; link: (id: string, linked: boolean) => void; afterArchive: () => void;
 }) {
   const [location, setLocation] = useState(readLocation);
+  const readOnly = !!account.archivedAt;
   const decisionShortcut = useRef(false);
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (decisionShortcut.current || url.searchParams.get("acao") !== "decisao") return;
+    if (readOnly || decisionShortcut.current || url.searchParams.get("acao") !== "decisao") return;
     decisionShortcut.current = true;
     url.searchParams.delete("acao");
     window.history.replaceState(null, "", url);
     show({ kind: "decision", account });
-  }, [account, show]);
+  }, [account, readOnly, show]);
   const baseUrl = accountUrl(account.company);
   const profile = profileFor(data, account.company);
   const measurements = data.measurements.filter((m) => m.company === account.company).sort((a, b) => b.week.localeCompare(a.week));
@@ -221,12 +225,15 @@ export function CustomerProfile({ account, data, show, link }: {
       <div className="customer-initials" aria-hidden="true">{initials}</div>
       <div>
         <h1>{account.name}<em>.</em></h1>
-        <p><span><i className="crm-light" /> Cliente ativo</span>
+        <p><span>{readOnly ? "Cliente na Lixeira · somente leitura" : <><i className="crm-light" /> Cliente ativo</>}</span>
           <span>{contract ? nameOf(data, profile?.owner || contract.lead) : "EBA Growth"}</span>
           {contract && <a href={"/crm?vista=contas&ficha=" + encodeURIComponent(contract.id)}>Ver origem no CRM <ArrowUpRight size={15} /></a>}
         </p>
       </div>
-      <button className="crm-primary" onClick={measure}><Plus size={18} /> {profile ? "Registrar medição" : "Configurar indicador"}</button>
+      {!readOnly && <div className="trash-actions">
+        <button className="crm-primary" onClick={measure}><Plus size={18} /> {profile ? "Registrar medição" : "Configurar indicador"}</button>
+        {data.canTrash && <ArchiveAction item={{ kind: "client", scope: "", target: account.company }} title={account.name} onArchived={afterArchive} />}
+      </div>}
     </header>
     <nav className="operation-crm-tabs customer-tabs" aria-label="Seções da ficha do cliente">
       {(Object.keys(tabs) as Tab[]).map((tab) => <a key={tab} href={baseUrl + (tab === "geral" ? "" : "&aba=" + tab)}
@@ -268,7 +275,7 @@ export function CustomerProfile({ account, data, show, link }: {
         {snapshot.data ? <DecisionCard d={snapshot.data as Decision} data={data} anchor="customer-decision-version" /> :
           <LoadingSource {...snapshot} label="a versão da decisão" />}
       </section>}
-      <AccountPlan account={account} data={data} show={show} link={link} />
+      <AccountPlan account={account} data={data} show={readOnly ? undefined : show} link={readOnly ? undefined : link} />
     </div>}
     {location.tab === "resultados" && <section className="customer-panel customer-tab-body" id="indicadores" tabIndex={-1}>
       <header className="customer-panel-head"><h2>Indicadores da conta</h2>
@@ -282,9 +289,9 @@ export function CustomerProfile({ account, data, show, link }: {
           <div id={"medicao-" + week} tabIndex={-1}>
             {activeMeasurement && <div className="customer-measure-action">
               <span>Versão {activeMeasurement.version}{historicalMeasurement ? " · Histórica" : ""}</span>
-              <button className="crm-secondary" onClick={() => show({ kind: "decision", account, measurement: activeMeasurement })}>
+              {!readOnly && <button className="crm-secondary" onClick={() => show({ kind: "decision", account, measurement: activeMeasurement })}>
                 <Plus size={16} /> Criar decisão PICO
-              </button>
+              </button>}
             </div>}
             {!activeMeasurement && <p className="operation-empty">Nenhuma medição registrada para esta semana.</p>}
             <MeasurementPanel data={data} profile={profile} company={account.company} week={week} measurement={activeMeasurement} />
@@ -292,6 +299,12 @@ export function CustomerProfile({ account, data, show, link }: {
       </>}
     </section>}
     {location.tab === "conteudo" && <Content company={account.company} />}
-    {location.tab === "historico" && <History company={account.company} data={data} />}
+    {location.tab === "historico" && <>
+      <History company={account.company} data={data} />
+      {readOnly && <div className="trash-actions">
+        <a className="crm-secondary" href={"/execucao?" + new URLSearchParams({ cliente: account.company })}>Consultar tarefas e valores</a>
+        <a className="crm-secondary" href={"/performance?" + new URLSearchParams({ cliente: account.company })}>Consultar performance</a>
+      </div>}
+    </>}
   </div>;
 }

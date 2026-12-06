@@ -44,6 +44,9 @@ import {
   uuid,
 } from "../../conteudo/server";
 
+import { archiveConflictMessage, isArchiveConflict, itemArchived } from "../../lixeira/server";
+import { isPieceArchived } from "../../conteudo/model";
+
 export const dynamic = "force-dynamic";
 const url = z
   .string()
@@ -155,7 +158,7 @@ export async function GET(request: Request) {
     const session = await getCrmMember();
     if (!session) return fail("Entre para acessar o Hub.", 401);
     const query = new URL(request.url).searchParams;
-    const brand = query.get("marca") || (await brandsFor(session))[0]?.id;
+    const brand = query.get("marca") || (await brandsFor(session)).find((entry) => !entry.archivedAt)?.id;
     if (!brand) return fail("Nenhuma marca disponível para sua conta.", 403);
     if (query.has("historico")) {
       if (!(await canAccessBrand(session, brand))) return fail("Marca indisponível.", 404);
@@ -237,6 +240,7 @@ export async function POST(request: Request) {
         (await receipt()) ||
         fail("O Hub mudou. Reabra o formulário para usar a revisão atual.", 409)
       );
+    if (state.brand.archivedAt) return fail(archiveConflictMessage, 409);
     if (!state.brand.active && change.kind !== "activate")
       return fail("Ative o espaço editorial desta marca.");
     const seq = version + 1,
@@ -254,8 +258,10 @@ export async function POST(request: Request) {
     const stamp = { author, at };
     const hasMember = (person: string) =>
       state.members.some((m) => m.id === person);
-    const currentPiece = (piece: string) =>
-      state.pieces.find((p) => p.id === piece);
+    const currentPiece = (piece: string) => {
+      if (isPieceArchived(state, piece)) throw new LibraryError(archiveConflictMessage, 409);
+      return state.pieces.find((p) => p.id === piece);
+    };
     const effectiveAssets = (e: Edition, referenceDay = day) =>
       e.assets
         .map((p) => assetIssue(state, p, e.channel, referenceDay))
@@ -378,6 +384,9 @@ export async function POST(request: Request) {
         if (issue) return fail(issue);
         const prior = old && editionFor(state, old);
         const library = input.library ? await Promise.all(input.library.map(async ref=>{
+          if (!prior?.library?.some((entry) => entry.id === ref.id && entry.version === ref.version) &&
+            await itemArchived(db, { kind: "material", scope: brand, target: ref.id }))
+            throw new LibraryError(archiveConflictMessage, 409);
           const {id,version,title,kind,profile}=requireReviewed(await material(db,brand,ref.id,ref.version));
           return {id,version,title,kind,profile};
         })) : prior?.library;
@@ -611,6 +620,7 @@ export async function POST(request: Request) {
     }
     return reply({ version: seq, id });
   } catch (err) {
+    if (isArchiveConflict(err)) return fail(archiveConflictMessage, 409);
     if(err instanceof LibraryError) return fail(err.message,err.status);
     return fail("Não foi possível confirmar a gravação. Tente novamente.", 503);
   }

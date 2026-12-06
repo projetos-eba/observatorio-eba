@@ -83,6 +83,7 @@ export function integrationRuntime() {
     vars: {
       EBA_INTEGRATION_KEY: localKey(),
       EBA_DEV_ADMIN: "local_seedy",
+      EBA_TRASH_ENABLED: "1",
       EBA_INTEGRATION_SCHEDULER: secret,
     },
   };

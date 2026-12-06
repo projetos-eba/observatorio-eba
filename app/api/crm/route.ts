@@ -14,6 +14,8 @@ import {
   type Person,
 } from "../../crm/model";
 import { matchingPhones, normalizePhone } from "../../crm/phone";
+import { activeClient, archiveConflictMessage, isArchiveConflict } from "../../lixeira/server";
+
 export const dynamic = "force-dynamic";
 const reply = (data: unknown, status = 200) =>
   Response.json(data, {
@@ -114,7 +116,7 @@ async function reactivation(ctx: WorkspaceSession, query: URLSearchParams) {
   const visible = dealScope(ctx, "d");
   const where = `FROM crm_activities a JOIN crm_deals d ON d.id=a.deal
     LEFT JOIN crm_companies c ON c.id=d.company LEFT JOIN crm_contacts p ON p.id=d.contact
-    WHERE lower(trim(d.source))='ex-cliente' AND ${visible.sql} AND a.at>=? AND a.at<?`;
+    WHERE lower(trim(d.source))='ex-cliente' AND ${visible.sql} AND ${activeClient('d.company')} AND a.at>=? AND a.at<?`;
   const args = [...visible.args, week.data + "T03:00:00", offsetDay(week.data, 7) + "T03:00:00"];
   const columns = Object.entries(reactivationRules)
     .map(([key, rule]) => `COUNT(CASE WHEN ${rule} THEN 1 END) AS ${key}`).join(",");
@@ -154,24 +156,27 @@ export async function GET(request: Request) {
       const entries = results.slice(0, 25);
       return reply({ entries, next: results.length > 25 ? entries.at(-1)?.revision : null });
     }
+    const selected = z.string().uuid().safeParse(query.get("ficha")).data ?? "";
+    const dealFilter = `(${visible.sql}) AND (${activeClient("d.company")} OR d.id=?)`;
     const company = accountScope(ctx, "c.id");
     const account = accountScope(ctx, "a.company");
     const contact = contactScope(ctx, "c.id");
     const statements = {
       members: db.prepare("SELECT id,name FROM crm_members ORDER BY name"),
-      companies: db.prepare("SELECT c.* FROM crm_companies c WHERE " + company.sql).bind(...company.args),
+      companies: db.prepare(`SELECT c.* FROM crm_companies c WHERE (${company.sql})
+        AND (${activeClient("c.id")} OR c.id=(SELECT company FROM crm_deals WHERE id=?))`).bind(...company.args, selected),
       contacts: db.prepare("SELECT c.* FROM crm_contacts c WHERE " + contact.sql).bind(...contact.args),
-      deals: db.prepare(`SELECT d.*,COALESCE(
+      deals: db.prepare(`SELECT d.*,(SELECT at FROM workspace_archived_clients ac WHERE ac.company=d.company) archivedAt,COALESCE(
         (SELECT a.at FROM crm_activities a WHERE a.deal=d.id AND ${matchedStage("d.stage")} ORDER BY a.revision DESC LIMIT 1),
         (SELECT a.at FROM crm_activities a WHERE a.deal=d.id AND a.kind='Cadastro' ORDER BY a.revision ASC LIMIT 1)
-      ) stageSince FROM crm_deals d WHERE ${visible.sql}`).bind(...visible.args),
-      people: db.prepare("SELECT p.* FROM crm_people p JOIN crm_deals d ON d.id=p.deal WHERE " + visible.sql).bind(...visible.args),
+      ) stageSince FROM crm_deals d WHERE ${dealFilter}`).bind(...visible.args, selected),
+      people: db.prepare("SELECT p.* FROM crm_people p JOIN crm_deals d ON d.id=p.deal WHERE " + dealFilter).bind(...visible.args, selected),
       activities: db.prepare(`SELECT id,deal,revision,author,kind,note,at FROM (
         SELECT a.*, ROW_NUMBER() OVER (PARTITION BY a.deal,a.kind ORDER BY a.revision DESC) AS position
-        FROM crm_activities a JOIN crm_deals d ON d.id=a.deal WHERE ${visible.sql}
-      ) WHERE position=1 ORDER BY at DESC, revision DESC`).bind(...visible.args),
-      accounts: db.prepare("SELECT a.* FROM crm_accounts a WHERE " + account.sql).bind(...account.args),
-      handoffs: db.prepare("SELECT h.* FROM crm_handoffs h JOIN crm_deals d ON d.id=h.deal WHERE " + visible.sql).bind(...visible.args),
+        FROM crm_activities a JOIN crm_deals d ON d.id=a.deal WHERE ${dealFilter}
+      ) WHERE position=1 ORDER BY at DESC, revision DESC`).bind(...visible.args, selected),
+      accounts: db.prepare(`SELECT a.* FROM crm_accounts a WHERE ${account.sql} AND ${activeClient("a.company")}`).bind(...account.args),
+      handoffs: db.prepare("SELECT h.* FROM crm_handoffs h JOIN crm_deals d ON d.id=h.deal WHERE " + dealFilter).bind(...visible.args, selected),
     };
     const parts = await db.batch(Object.values(statements));
     return reply({
@@ -522,7 +527,8 @@ export async function POST(req: Request) {
       throw error;
     }
     return reply({ id: deal }, isNew ? 201 : 200);
-  } catch {
+  } catch (error) {
+    if (isArchiveConflict(error)) return reply({ error: archiveConflictMessage }, 409);
     return reply(
       { error: "Não foi possível confirmar a gravação. Tente novamente." },
       503,
@@ -572,7 +578,10 @@ export async function PATCH(req: Request) {
     const email = values.email.toLowerCase();
     const contact = contactEditScope(ctx, "crm_contacts.id");
     const snapshot = [id, previous.name, previous.email, previous.phone, ...contact.args];
-    const unchanged = "id=? AND name=? AND email=? AND phone=? AND " + contact.sql;
+    const linked = "(d.contact=crm_contacts.id OR EXISTS(SELECT 1 FROM crm_people p WHERE p.deal=d.id AND p.contact=crm_contacts.id))";
+    const canEdit = `(NOT EXISTS(SELECT 1 FROM crm_deals d WHERE ${linked})
+      OR EXISTS(SELECT 1 FROM crm_deals d WHERE ${linked} AND ${activeClient("d.company")}))`;
+    const unchanged = "id=? AND name=? AND email=? AND phone=? AND " + contact.sql + " AND " + canEdit;
     if (phone && phone !== previous.phone) {
       const duplicate = await ctx.db.prepare(
         "SELECT 1 FROM crm_contacts WHERE id<>? AND phone IN (?,?,?) " +

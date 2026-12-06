@@ -71,6 +71,7 @@ export type Account = {
   company: string;
   name: string;
   since: string;
+  archivedAt?: string | null;
   contracts: Contract[];
 };
 export type Profile = {
@@ -153,6 +154,7 @@ export type Minutes = {
 };
 export type Portfolio = {
   canClose: boolean;
+  canTrash?: boolean;
   version: number;
   me: string;
   members: Member[];

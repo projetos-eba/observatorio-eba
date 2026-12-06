@@ -93,7 +93,8 @@ export default function PortfolioPage() {
     const active = ++generation.current.request;
     setLoading(true);
     try {
-      const response = await fetch("/api/carteira", { cache: "no-store" });
+      const company = getLocation().company;
+      const response = await fetch("/api/carteira" + (company ? "?" + new URLSearchParams({ conta: company }) : ""), { cache: "no-store" });
       if (active !== generation.current.request) return;
       if (response.status === 401 || response.status === 403) {
         setData(null);
@@ -124,6 +125,7 @@ export default function PortfolioPage() {
   }, []);
   useEffect(() => {
     const sync = () => setLocation(getLocation());
+    const restoreNavigation = () => { sync(); refresh().catch(() => {}); };
     const requests = generation.current;
     let active = true;
     queueMicrotask(() => {
@@ -131,12 +133,12 @@ export default function PortfolioPage() {
       sync();
       refresh().catch(() => {});
     });
-    window.addEventListener("popstate", sync);
+    window.addEventListener("popstate", restoreNavigation);
     document.title = "Clientes · EBA Growth";
     return () => {
       active = false;
       requests.request++;
-      window.removeEventListener("popstate", sync);
+      window.removeEventListener("popstate", restoreNavigation);
     };
   }, [refresh]);
   useEffect(() => {
@@ -217,10 +219,10 @@ export default function PortfolioPage() {
     <button onClick={() => setMessage("")} aria-label="Dispensar aviso">{message}</button>
   </div>;
   if (view === "contas" && company) {
-    return <WorkspaceShell current="/carteira" title={account?.name || "Ficha do cliente"}
+    return <WorkspaceShell current="/carteira" canTrash={data?.canTrash} title={account?.name || "Ficha do cliente"}
       name={data?.members.find((item) => item.id === data.me)?.name}>
       {error && <p className="crm-error" role="alert">{error} <button onClick={() => refresh().catch(() => {})}>Tentar novamente</button></p>}
-      {account && data ? <CustomerProfile key={company} account={account} data={data} show={open} link={(signal, linked) => {
+      {account && data ? <CustomerProfile key={company} account={account} data={data} afterArchive={() => refresh().catch(() => {})} show={open} link={(signal, linked) => {
         if (linkBusy) return;
         setLinkBusy(true);
         send({ kind: "link", company, signal, linked }, data.version)
@@ -264,6 +266,7 @@ export default function PortfolioPage() {
           <span className="eyebrow">Operação de contas</span>
           {navigation}
           <div className="crm-back">
+            {data?.canTrash && <a href="/lixeira">Lixeira</a>}
             <a href="/conteudo"><ClipboardList size={17}/>Hub de Conteúdo</a>
             <a href="/crm">
               <BriefcaseBusiness size={17} />

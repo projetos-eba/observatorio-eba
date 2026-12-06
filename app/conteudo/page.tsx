@@ -136,7 +136,7 @@ export default function HubPage() {
   useEffect(() => {
     if (
       !loc.decision ||
-      !data?.brand.active ||
+      !data?.brand.active || data.brand.archivedAt ||
       data.brand.id !== loc.brand ||
       opened.current === loc.decision
     )
@@ -163,7 +163,7 @@ export default function HubPage() {
     }
   }, [data, loc.brand, loc.selected]);
   function show(dialog: Dialog) {
-    if (data) {
+    if (data && !data.brand.archivedAt) {
       setStatus("");
       pending.current = null;
       setModal({ dialog, data });
@@ -246,6 +246,7 @@ export default function HubPage() {
           <span className="eyebrow">Hub de Conteúdo</span>
           {links}
           <div className="crm-back">
+            {hub?.canTrash && <a href="/lixeira">Lixeira</a>}
             <a href="/integracoes"><ChartNoAxesCombined size={17}/>Integrações</a>
             <a href="/carteira?vista=contas">
               <UsersRound size={17} />
@@ -314,7 +315,7 @@ export default function HubPage() {
                 </h1>
                 <p>{descriptions[view.id]}</p>
               </div>
-              {hub?.brand.active && ["hoje", "editorial"].includes(view.id) && (
+              {hub?.brand.active && !hub.brand.archivedAt && ["hoje", "editorial"].includes(view.id) && (
                 <button
                   className="crm-primary"
                   onClick={() => show({ type: "edition" })}
@@ -353,6 +354,7 @@ export default function HubPage() {
             </div>
           )}
           {!hub && loading && <p role="status">Carregando o Hub…</p>}
+          {hub?.brand.archivedAt && <p className="hub-alert" role="status">Cliente na Lixeira · espaço editorial somente para leitura.</p>}
           {hub && !hub.brand.active && (
             <Blank title="Ative o espaço editorial desta marca">
               <span>
@@ -361,7 +363,7 @@ export default function HubPage() {
               </span>
               <button
                 className="crm-primary"
-                disabled={working}
+                disabled={working || !!hub.brand.archivedAt}
                 onClick={async () => {
                   setWorking(true);
                   try {
@@ -379,12 +381,12 @@ export default function HubPage() {
           )}
           {hub?.brand.active && (
             <>
-              {loc.view === "hoje" && <>
+              {loc.view === "hoje" && !hub.brand.archivedAt && <>
                 <CreativeStart hub={hub} />
                 <div className="bc-home-activity"><h2>Seu trabalho hoje</h2><button className="crm-secondary" onClick={() => show({ type: "edition" })}><Plus size={18}/> Criar pauta</button></div>
                 <Today data={hub} open={show} /><ReadyAnalyses brand={hub.brand.id}/>
               </>}
-              {loc.view === "guia" && <CreativeGuide hub={hub} open={show} />}
+              {loc.view === "guia" && !hub.brand.archivedAt && <CreativeGuide hub={hub} open={show} />}
               {loc.view === "planejamento" && <Planning key={hub.brand.id} hub={hub} open={show} />}
               {loc.view === "biblioteca" && <CreativeLibrary key={hub.brand.id} hub={hub} initial={loc.selected} open={show}/>}
               {loc.view === "editorial" && (
@@ -398,7 +400,7 @@ export default function HubPage() {
               )}
             </>
           )}
-          {modal && (
+          {modal && !hub?.brand.archivedAt && (
             <HubForm
               data={modal.data}
               dialog={modal.dialog}

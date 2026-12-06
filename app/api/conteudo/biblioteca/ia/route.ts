@@ -4,6 +4,7 @@ import { encrypt, decrypt } from "../../../../integracoes/vault";
 import { fingerprint, reply } from "../../../../conteudo/server";
 import {
   access,
+  activeMaterial,
   errorReply,
   LibraryError,
   material,
@@ -16,6 +17,8 @@ import {
   reserveCents,
   spentSql,
 } from "../../../../conteudo/biblioteca/ai-model";
+import { itemArchived } from "../../../../lixeira/server";
+
 export const dynamic = "force-dynamic";
 const config = z.object({
   action: z.literal("configurar"),
@@ -175,7 +178,7 @@ export async function POST(req: Request) {
     }
     const input = p.input;
     const items = await Promise.all(
-      input.refs.map((ref) => material(db, brand, ref.id, ref.version)),
+      input.refs.map((ref) => activeMaterial(db, brand, ref.id, ref.version)),
     );
     items.forEach(requireReviewed);
     const ctx = await db
@@ -190,8 +193,9 @@ export async function POST(req: Request) {
             .filter((id) => !items.some((m) => m.id === id))
             .slice(0, 8)
         : [];
-    const neighbors = (await Promise.all(neighborIds.map((id) => material(db, brand, id))))
-      .filter((m) => m.knowledge?.status !== "pending_review").map(({ id, version }) => ({ id, version }));
+    const neighbors = (await Promise.all(neighborIds.map(async (id) =>
+      await itemArchived(db, { kind: "material", scope: brand, target: id }) ? null : material(db, brand, id))))
+      .flatMap((m) => m && m.knowledge?.status !== "pending_review" ? [{ id: m.id, version: m.version }] : []);
     const analyses =
       input.operation === "combinar"
         ? (

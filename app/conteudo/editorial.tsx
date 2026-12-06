@@ -12,7 +12,9 @@ import {
 } from "lucide-react";
 import { accountUrl } from "../carteira/views";
 import {
+  activePieces,
   assetIssue,
+  isPieceArchived,
   dateLabel,
   editionFor,
   latest,
@@ -29,6 +31,7 @@ import {
   type HubData,
   type Piece,
 } from "./model";
+import { ArchiveAction } from "../lixeira/archive-action";
 import type { Dialog, Workflow } from "./forms";
 
 export type Open = (dialog: Dialog) => void;
@@ -90,7 +93,7 @@ function PieceLink({ data, p, e }: { data: HubData; p: Piece; e: Edition }) {
   );
 }
 export function Today({ data, open }: { data: HubData; open: Open }) {
-  const all = latest(data.pieces);
+  const all = activePieces(data);
   const queue = all
     .flatMap((p) => {
       const e = editionFor(data, p);
@@ -244,7 +247,8 @@ export function Editorial({
     return (
       <PieceDetail data={data} piece={piece} edition={edition} open={open} />
     );
-  const entries = pieces.flatMap((p) => {
+  const available = data.brand.archivedAt ? pieces : activePieces(data);
+  const entries = available.flatMap((p) => {
     const e = editionFor(data, p);
     return e &&
       [e.title, e.channel, e.format]
@@ -330,7 +334,7 @@ export function Editorial({
               </section>
             ))}
           </div>
-          {!hasWeekEntries && pieces.length > 0 && (
+          {!hasWeekEntries && available.length > 0 && (
             <p className="hub-week-empty">Nenhuma peça com prazo nesta semana.</p>
           )}
         </>
@@ -348,15 +352,15 @@ export function Editorial({
           ))}
         </div>
       )}
-      {!pieces.length && (
+      {!available.length && (
         <Blank title="Nenhuma peça nesta marca">
-          <button
+          {!data.brand.archivedAt && <button
             className="crm-secondary"
             onClick={() => open({ type: "edition" })}
           >
             <Plus size={15} />
             Criar briefing
-          </button>
+          </button>}
         </Blank>
       )}
     </>
@@ -374,6 +378,7 @@ function PieceDetail({
   edition: Edition;
   open: Open;
 }) {
+  const readOnly = isPieceArchived(data, piece.id);
   const current = data.feedback.filter(
     (f) => f.piece === piece.id && f.edition === edition.version,
   );
@@ -452,19 +457,19 @@ function PieceDetail({
             {edition.version}
           </p>
         </div>
-        <button
-          className="crm-secondary"
-          onClick={() => open({ type: "edition", edit: edition })}
-        >
-          Editar briefing
-        </button>
+        {!readOnly && <div className="trash-actions">
+          <button className="crm-secondary" onClick={() => open({ type: "edition", edit: edition })}>Editar briefing</button>
+          {data.canTrash && <ArchiveAction item={{ kind: "piece", scope: data.brand.id, target: piece.id }}
+            title={edition.title} onArchived={() => window.location.reload()} />}
+        </div>}
       </header>
-      {warning && (
+      {readOnly && <p className="hub-alert" role="status">Conteúdo arquivado · somente leitura.</p>}
+      {!readOnly && warning && (
         <p className="hub-alert" role="status">
           Revise os ativos antes de publicar · {warning}
         </p>
       )}
-      <div className="hub-actions hub-flow">
+      {!readOnly && <div className="hub-actions hub-flow">
         {piece.status === "Pauta" && workflow("Produzir", true)}
         {piece.status === "Produção" && workflow("Enviar para revisão", true)}
         {piece.status === "Revisão" && (
@@ -483,7 +488,7 @@ function PieceDetail({
         )}
         {piece.status === "Publicada" && workflow("Avaliar")}
         {workflow("Comentar")}
-      </div>
+      </div>}
       <div className="hub-detail-grid">
         <section className="hub-panel">
           <h3>Briefing e hipótese</h3>

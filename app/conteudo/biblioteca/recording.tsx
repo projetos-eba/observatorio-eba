@@ -2,15 +2,17 @@
 import { useState } from "react";
 import { json, timeLabel, type Material } from "./model";
 import { path, useData, type List } from "./client";
-import { latest, editionFor, type HubData } from "../model";
+import { latest, editionFor, isPieceArchived, type HubData } from "../model";
 export function Recording({
   item,
   hub,
   changed,
+  readOnly = false,
 }: {
   item: Material;
   hub: HubData;
   changed: () => void;
+  readOnly?: boolean;
 }) {
   const [variant, setVariant] = useState<"A" | "B">("A"),
     [editing, edit] = useState(false),
@@ -31,15 +33,15 @@ export function Recording({
             Versão {x}
           </button>
         ))}
-        <button className="link-action" onClick={() => edit(!editing)}>
+        {!readOnly && <button className="link-action" onClick={() => edit(!editing)}>
           {editing ? "Voltar à gravação" : "Editar cenas"}
-        </button>
+        </button>}
       </div>
       <form
         className="bc-form"
         onSubmit={async (e) => {
           e.preventDefault();
-          if (busy) return;
+          if (busy || readOnly) return;
           const f = new FormData(e.currentTarget);
           const experiment = Object.fromEntries(
             [
@@ -180,19 +182,20 @@ export function Recording({
           }).map(([k, v]) => (
             <label key={k}>
               {v}
-              <textarea name={k} defaultValue={script.experiment[k] || ""} />
+              <textarea readOnly={readOnly} name={k} defaultValue={script.experiment[k] || ""} />
             </label>
           ))}
           {(["A", "B"] as const).map((v) => (
             <label key={v}>
               Publicação {v}
               <select
+                disabled={readOnly}
                 name={"publication" + v}
                 defaultValue={script.experiment["publication" + v] || ""}
               >
                 <option value="">Selecionar publicação</option>
                 {latest(hub.publications)
-                  .filter((p) => p.published)
+                  .filter((p) => p.published && (!isPieceArchived(hub, p.piece) || script.experiment["publication" + v] === p.id))
                   .map((p) => (
                     <option value={p.id} key={p.id}>
                       {editionFor(hub, p)?.title} · {p.code}
@@ -211,13 +214,11 @@ export function Recording({
           }).map(([k, v]) => (
             <label key={k}>
               {v}
-              <textarea name={k} defaultValue={script.experiment[k] || ""} />
+              <textarea readOnly={readOnly} name={k} defaultValue={script.experiment[k] || ""} />
             </label>
           ))}
         </details>
-        <button className="crm-secondary" disabled={busy}>
-          Salvar roteiro e leituras
-        </button>
+        {!readOnly && <button className="crm-secondary" disabled={busy}>Salvar roteiro e leituras</button>}
         <p role="status">{message}</p>
       </form>
     </section>

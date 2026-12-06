@@ -8,6 +8,8 @@ import { fail, reply, sameOrigin } from "../../conteudo/server";
 import { accountScope, canAccessBrand, getCrmMember } from "../../crm/session";
 import type { DecisionLink, Experiment } from "../../experimentos/model";
 
+import { activeClient, archiveConflictMessage, isArchiveConflict } from "../../lixeira/server";
+
 export const dynamic = "force-dynamic";
 const readDecision = `SELECT p.id,p.company,c.name client,
   coalesce(nullif(json_extract(p.data,'$.step'),''),json_extract(p.data,'$.action')) title`;
@@ -27,14 +29,14 @@ export async function GET(request: Request) {
       const page = Number(params.get("pagina") || "1");
       if (!Number.isSafeInteger(page) || page < 1 || page > 100_000) return fail("Página inválida.");
       const rows = await db.prepare(`${readDecision} FROM carteira_decisions p JOIN crm_companies c ON c.id=p.company
-        WHERE ${scope.sql} AND ${latest} AND instr(${folded("c.name||' '||coalesce(json_extract(p.data,'$.step'),'')||' '||coalesce(json_extract(p.data,'$.reason'),'')||' '||coalesce(json_extract(p.data,'$.action'),'')")},?)>0
+        WHERE ${scope.sql} AND ${activeClient("p.company")} AND ${latest} AND instr(${folded("c.name||' '||coalesce(json_extract(p.data,'$.step'),'')||' '||coalesce(json_extract(p.data,'$.reason'),'')||' '||coalesce(json_extract(p.data,'$.action'),'')")},?)>0
         ORDER BY p.version DESC,p.id LIMIT 21 OFFSET ?`).bind(...scope.args, term, (page - 1) * 20).all<DecisionLink>();
       return reply({ rows: rows.results.slice(0, 20), next: rows.results.length > 20 });
     }
     const [entries, links] = await db.batch<Record<string, unknown>>([
       db.prepare(`SELECT id,collection,revision,CASE WHEN collection='records' THEN json_object('title',json_extract(data,'$.title'))
         ELSE data END data FROM store_entries WHERE collection IN ('tests','records')`),
-      db.prepare(`${readDecision},x.experiment FROM experiment_decisions x JOIN carteira_decisions p ON x.decision=p.id AND p.company=x.company
+      db.prepare(`${readDecision},x.experiment,NOT (${activeClient("p.company")}) archived FROM experiment_decisions x JOIN carteira_decisions p ON x.decision=p.id AND p.company=x.company
         JOIN crm_companies c ON c.id=p.company WHERE ${scope.sql} AND ${latest} ORDER BY x.linkedAt DESC`).bind(...scope.args),
     ]);
     const tests = new Map<string, Experiment>(radarSeed.tests.map((item) => [item.id, { ...item, revision: 0 } as Experiment]));
@@ -75,6 +77,7 @@ export async function POST(request: Request) {
       .bind(experiment, decision, row.company).run();
     return reply({ ok: true });
   } catch (error) {
+    if (isArchiveConflict(error)) return fail(archiveConflictMessage, 409);
     if (error instanceof RequestBodyError) return fail(error.message, error.status);
     return fail("Não foi possível salvar o vínculo da decisão.", 503);
   }

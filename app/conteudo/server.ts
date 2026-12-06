@@ -2,6 +2,7 @@ import { z } from "zod";
 import { radarSeed } from "../../lib/radar-seed";
 import { accountScope, canAccessAccount, canAccessBrand, type WorkspaceSession } from "../crm/session";
 import type { HubData, Brand, Reference } from "./model";
+import { trashEnabled } from "../lixeira/server";
 
 export const reply = (data: unknown, status = 200) =>
   Response.json(data, {
@@ -47,19 +48,20 @@ export function secureUrl(value: string) {
   }
 }
 export { fingerprint } from "../../lib/fingerprint";
-export async function brandsFor(session: WorkspaceSession) {
+export async function brandsFor(session: WorkspaceSession): Promise<Brand[]> {
   const { db } = session;
   const scope = accountScope(session, "a.company");
   const found = await db
     .prepare(
-      `SELECT a.company id,c.name, EXISTS(SELECT 1 FROM hub_entries h WHERE h.brand='conta:'||a.company AND h.kind='brand') AS active
+      `SELECT a.company id,c.name, EXISTS(SELECT 1 FROM hub_entries h WHERE h.brand='conta:'||a.company AND h.kind='brand') AS active,
+         (SELECT at FROM workspace_archived_clients ac WHERE ac.company=a.company) archivedAt
        FROM crm_accounts a JOIN crm_companies c ON c.id=a.company
        WHERE ${scope.sql} OR EXISTS(SELECT 1 FROM workspace_permissions p
          WHERE p.scope='brand' AND p.member=? AND p.target='conta:'||a.company)
        ORDER BY c.name`,
     )
     .bind(...scope.args, session.id)
-    .all<{ id: string; name: string; active: number }>();
+    .all<{ id: string; name: string; active: number; archivedAt: string | null }>();
   return [
     ...(await canAccessBrand(session, "eba") ? [{ id: "eba", name: "EBA Growth", active: true }] : []),
     ...found.results.map((b) => ({
@@ -96,11 +98,12 @@ export async function loadHub(session: WorkspaceSession, brandId: string): Promi
       db.prepare(
         "SELECT collection,id,data FROM store_entries WHERE ? AND collection IN ('records','insights')",
       ).bind(Number(hasRadar)),
+      db.prepare("SELECT target FROM workspace_archived WHERE scope=? AND kind='piece'").bind(brandId),
     ]),
   ]);
   const brand: Brand | undefined = brands.find((b) => b.id === brandId);
   if (!brand) return null;
-  const [revision, members, entries, decisions, radar] = snapshot;
+  const [revision, members, entries, decisions, radar, archived] = snapshot;
   const unpack = <T>(kind: string) =>
     entries.results
       .filter((r) => r.kind === kind)
@@ -147,7 +150,9 @@ export async function loadHub(session: WorkspaceSession, brandId: string): Promi
   }
   return {
     brand,
-    brands,
+    brands: brands.filter((entry) => !entry.archivedAt || entry.id === brandId),
+    canTrash: session.admin && trashEnabled(),
+    archivedPieces: archived.results.map((entry) => String(entry.target)),
     me,
     version: Number(revision.results[0].version),
     members: members.results as HubData["members"],

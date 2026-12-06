@@ -66,7 +66,8 @@ export default function CrmPage() {
   const load = useCallback(async () => {
     const n = ++generation.current.version;
     try {
-      const r = await fetch("/api/crm", { cache: "no-store" });
+      const id = route().deal;
+      const r = await fetch("/api/crm" + (id ? "?" + new URLSearchParams({ ficha: id }) : ""), { cache: "no-store" });
       if (n !== generation.current.version) return;
       if (!r.ok) {
         setAuth(r.status === 401);
@@ -223,9 +224,10 @@ export default function CrmPage() {
   const schedule = (d: Deal) => { open(d); setForm("schedule"); };
   const active = s?.deals.find((d) => d.id === selected);
   const day = today();
-  const openDeals = (s?.deals || []).filter((d) => d.status === "Aberto");
+  const operationalDeals = (s?.deals || []).filter((deal) => !deal.archivedAt);
+  const openDeals = operationalDeals.filter((d) => d.status === "Aberto");
   const owned = openDeals.filter((d) => !mine || d.owner === s?.me);
-  const searched = (s?.deals || []).filter((d) => matches(s!, d, query));
+  const searched = operationalDeals.filter((d) => matches(s!, d, query));
   const origins = [...new Set(["Ex-cliente", ...(s?.deals || []).map((d) => d.source).filter(Boolean)])].sort();
   const originMatches = (d: Deal) => !origin || d.source === origin;
   const commercial = view === "funil" ? openDeals.filter(originMatches) : openDeals;
@@ -439,7 +441,7 @@ export default function CrmPage() {
                   event={eventId}
                 />
               )}
-              {form && (form === "create" || active) && (
+              {form && (form === "create" || active && !active.archivedAt) && (
                 <CrmForm
                   key={form + selected}
                   action={form}

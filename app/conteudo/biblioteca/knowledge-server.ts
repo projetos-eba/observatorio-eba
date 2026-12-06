@@ -1,3 +1,4 @@
+import { activeItem } from "../../lixeira/server";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { fingerprint, reply, secureUrl } from "../server";
@@ -109,7 +110,7 @@ export async function searchKnowledge(request: Request) {
     const rows = await db.prepare(`SELECT id,title,version,${categorySql} category,
       substr(coalesce(nullif(json_extract(data,'$.note'),''),json_extract(data,'$.segments[0].text'),''),1,1200) quickSummary,
       coalesce(json_extract(data,'$.knowledge.status'),'available') status
-      FROM creative_materials m WHERE brand=? AND ${latestRows} AND instr(search,?)>0
+      FROM creative_materials m WHERE brand=? AND ${latestRows} AND ${activeItem("material", "m.id", "m.brand")} AND instr(search,?)>0
       ${id ? "AND id=?" : ""} ${category ? `AND ${categorySql}=? COLLATE NOCASE` : ""}
       ORDER BY created DESC,id LIMIT ? OFFSET ?`)
       .bind(museBrand, fold(q), ...(id ? [id] : []), ...(category ? [category] : []), limit + 1, (page - 1) * limit).all();

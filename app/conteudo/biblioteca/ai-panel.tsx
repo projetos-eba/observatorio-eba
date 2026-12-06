@@ -42,10 +42,12 @@ export function AiPanel({
   operation,
   apply,
   visit,
+  readOnly = false,
 }: {
   brand: string;
   refs: Selection;
   operation: "analisar" | "combinar";
+  readOnly?: boolean;
   apply: (p: EditorialSeed) => void;
   visit: (id: string, version: number, second?: number, page?: number) => void;
 }) {
@@ -94,6 +96,7 @@ export function AiPanel({
     },
     key = JSON.stringify(input);
   async function run(confirmed: boolean) {
+    if (readOnly) return;
     setBusy(true);
     setError("");
     try {
@@ -168,8 +171,9 @@ export function AiPanel({
   return (
     <section className="hub-panel bc-form">
       <h3>
-        {operation === "analisar" ? "Analisar com IA" : "Combinar com IA"}
+        {readOnly ? "Histórico de análises" : operation === "analisar" ? "Analisar com IA" : "Combinar com IA"}
       </h3>
+      {!readOnly && <>
       <div className="bc-fields">
         <label>
           Provedor
@@ -267,6 +271,7 @@ export function AiPanel({
           Ver estimativa
         </button>
       )}
+      </>}
       {history.data?.jobs.length ? (
         <label>
           Histórico
@@ -315,13 +320,13 @@ export function AiPanel({
                 {p.audience} · {p.format} · {p.cta} · {p.metric}
               </p>
               {p.citations.map(citation)}
-              <button
+              {!readOnly && <button
                 type="button"
                 className="crm-primary"
                 onClick={() => void applyProposal(p)}
               >
                 Revisar no briefing
-              </button>
+              </button>}
             </article>
           ))}
         </>

@@ -3,6 +3,7 @@ import { getCrmMember, canAccessBrand } from "../../crm/session";
 import { brandsFor, fail, sameOrigin, secureUrl } from "../server";
 import { RequestBodyError } from "../../../lib/http-body";
 import type { Material, MaterialData, Summary } from "./model";
+import { archiveConflictMessage, isArchiveConflict, isBrandArchived, itemArchived } from "../../lixeira/server";
 import { materialSearchText } from "./search-text.mjs";
 
 export { idSchema, refSchema } from "./reference";
@@ -25,6 +26,7 @@ export class LibraryError extends Error {
   }
 }
 export function errorReply(e: unknown) {
+  if (isArchiveConflict(e)) return fail(archiveConflictMessage, 409);
   if (e instanceof LibraryError || e instanceof RequestBodyError)
     return fail(e.message, e.status);
   if (e instanceof z.ZodError) return fail("Confira os dados do formulário.");
@@ -44,6 +46,8 @@ export async function access(req: Request, admin = false) {
     !(await brandsFor(session)).some((b) => b.id === brand && b.active)
   )
     throw new LibraryError("Marca indisponível.", 404);
+  if (req.method !== "GET" && req.method !== "HEAD" && await isBrandArchived(session.db, brand))
+    throw new LibraryError(archiveConflictMessage, 409);
   return { session, db: session.db, brand, query };
 }
 export const latestRows =
@@ -67,6 +71,12 @@ export async function material(
   const { data, ...summary } = row;
   return { ...summary, ...JSON.parse(data) } as Material;
 }
+export async function activeMaterial(db: D1Database, brand: string, id: string, version?: number) {
+  if (await itemArchived(db, { kind: "material", scope: brand, target: id }))
+    throw new LibraryError(archiveConflictMessage, 409);
+  return material(db, brand, id, version);
+}
+
 export function requireReviewed(item: Material) {
   if (item.knowledge?.status === "pending_review")
     throw new LibraryError("Aprove o material importado antes de usá-lo.", 409);
@@ -79,6 +89,7 @@ export async function saveMaterial(
   s: Summary,
   data: MaterialData,
   expected: number,
+  claim?: { id: string; updated: string },
 ) {
   const searchable = materialSearchText(s, data);
   const serialized = JSON.stringify(data);
@@ -94,7 +105,8 @@ export async function saveMaterial(
     );
   const result = await db
     .prepare(
-      "INSERT OR IGNORE INTO creative_materials(brand,id,version,title,kind,profile,search,data,author,created) SELECT ?,?,?,?,?,?,?,?,?,? WHERE COALESCE((SELECT MAX(version) FROM creative_materials WHERE brand=? AND id=?),0)=?",
+      "INSERT OR IGNORE INTO creative_materials(brand,id,version,title,kind,profile,search,data,author,created) SELECT ?,?,?,?,?,?,?,?,?,? WHERE COALESCE((SELECT MAX(version) FROM creative_materials WHERE brand=? AND id=?),0)=?" + (claim ?
+        " AND EXISTS(SELECT 1 FROM creative_jobs WHERE id=? AND updated=? AND state='preparing')" : ""),
     )
     .bind(
       brand,
@@ -110,6 +122,7 @@ export async function saveMaterial(
       brand,
       s.id,
       expected,
+      ...(claim ? [claim.id, claim.updated] : []),
     )
     .run();
   if (!result.meta.changes) {

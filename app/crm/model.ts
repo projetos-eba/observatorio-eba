@@ -25,6 +25,7 @@ export type Deal = {
   service: string;
   proposalUrl?: string | null;
   stageSince?: string | null;
+  archivedAt?: string | null;
   goal: string;
   monthly: number | null;
   once: number | null;

@@ -77,7 +77,7 @@ export default function Home() {
       setGoalError(workspaceError(problem, "Não foi possível salvar a meta.").message);
     } finally { setGoalSaving(false); }
   }
-  return <WorkspaceShell current="/" name={previous?.name}>
+  return <WorkspaceShell current="/" canTrash={previous?.canTrash} name={previous?.name}>
     <section className="operation-hero">
       <div className="operation-orbits" aria-hidden="true"><i/><i/><i/><i/><b/><b/><b/></div>
       <div className="operation-hero-content">
