@@ -21,6 +21,6 @@
   gap: var(--space-inline);
   min-height: var(--eba-row-min);
   border-bottom: 1px solid var(--stroke, #405148);
-  padding-block: var(--space-inline);
+  padding-block: var(--space-8);
 }
 .trash-entry small { display: block; }
