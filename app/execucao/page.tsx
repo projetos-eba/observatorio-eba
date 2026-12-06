@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { dateLabel, money, today } from "../crm/model";
 import { accessDenied, workspaceError, writeWorkspace, type WorkspaceRequestError } from "../workspace/http";
+import { taskCapturedEvent } from "../workspace/capture";
 import { useWorkspaceQuery } from "../workspace/use-query";
 import { WorkspaceShell } from "../workspace/shell";
 import { taskKinds, taskStatuses, type Delivery, type Option, type Task } from "./model";
@@ -47,6 +48,12 @@ export default function DeliveryPage() {
   const data = accessDenied(writeError) ? undefined : query.data;
   const options = accessDenied(error) ? [] : query.previous?.accounts || [];
   const { loading, refresh } = query;
+  useEffect(() => {
+    // A task captured from this screen should appear without a reload.
+    const onTaskCaptured = () => refresh();
+    window.addEventListener(taskCapturedEvent, onTaskCaptured);
+    return () => window.removeEventListener(taskCapturedEvent, onTaskCaptured);
+  }, [refresh]);
 
   async function save(event: FormEvent<HTMLFormElement>, action: string, extra: Record<string, unknown> = {}) {
     event.preventDefault();

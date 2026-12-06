@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, ArrowUpRight, BriefcaseBusiness, Plus, Search, UsersRound } from "lucide-react";
+import { RangeFilter, type RangeValue } from "../workspace/range";
 import { WorkspaceShell } from "../workspace/shell";
 import { CrmForm, type FormKind } from "./forms";
 import { Detail } from "./detail";
@@ -53,6 +54,7 @@ export default function CrmPage() {
     [stage, setStage] = useState<string>("");
   const [queueFilter, setQueueFilter] = useState("");
   const [origin, setOrigin] = useState("");
+  const [monthlyFilter, setMonthlyFilter] = useState<RangeValue | null>(null);
   const [owner, setOwner] = useState("");
   const [nextFilter, setNextFilter] = useState("");
   const [journeySection, setJourneySection] = useState<JourneySection>("kanban");
@@ -231,7 +233,9 @@ export default function CrmPage() {
   const origins = [...new Set(["Ex-cliente", ...(s?.deals || []).map((d) => d.source).filter(Boolean)])].sort();
   const originMatches = (d: Deal) => !origin || d.source === origin;
   const commercial = view === "funil" ? openDeals.filter(originMatches) : openDeals;
+  const maximumMonthly = operationalDeals.reduce((max, deal) => Math.max(max, deal.monthly ?? 0), 0);
   const funnelList = searched.filter((d) =>
+    (!monthlyFilter || (d.monthly !== null && d.monthly >= monthlyFilter[0] && d.monthly <= monthlyFilter[1])) &&
     originMatches(d) && (status === "Todos" || status === d.status) &&
     (!stage || stage === d.stage) && (!owner || d.owner === owner) &&
     (!nextFilter || (nextFilter === "missing" ? !d.next || !d.due : !!d.next && !!d.due)));
@@ -304,7 +308,7 @@ export default function CrmPage() {
                 <label>Origem <select value={origin} onChange={(e) => setOrigin(e.target.value)}>
                   <option value="">Todas</option>{origins.map((item) => <option key={item}>{item}</option>)}
                 </select></label>
-                <button className="crm-secondary" type="button" aria-pressed={origin === "Ex-cliente"} onClick={() => setOrigin(origin === "Ex-cliente" ? "" : "Ex-cliente")}>
+                <button className="crm-secondary hub-filter-chip" type="button" aria-pressed={origin === "Ex-cliente"} onClick={() => setOrigin(origin === "Ex-cliente" ? "" : "Ex-cliente")}>
                   <UsersRound size={16} /> Ex-cliente
                 </button>
                 <label className="funnel-status">Situação <select value={status} onChange={(e) => setStatus(e.target.value)}>
@@ -344,16 +348,14 @@ export default function CrmPage() {
                   </select>
                 </div>
               </div>}
+              {view === "funil" && maximumMonthly > 0 && <RangeFilter high={Math.max(maximumMonthly, monthlyFilter?.[1] ?? 0)} value={monthlyFilter} change={setMonthlyFilter} />}
               {view === "hoje" && <div className="crm-tools operation-tools">
-                  <div className="crm-switch" role="group" aria-label="Responsável pela fila">
-                    <button aria-pressed={mine} onClick={() => setMine(true)}>Minha fila</button>
-                    <button aria-pressed={!mine} onClick={() => setMine(false)}>Equipe</button>
-                  </div>
+                <label className="hub-switch"><input type="checkbox" role="switch" checked={mine} onChange={(event) => setMine(event.target.checked)} />Só minha fila</label>
                 <label className="crm-search"><Search size={17} aria-hidden="true" />
                   <input aria-label="Buscar no CRM" type="search" placeholder="Buscar oportunidade" value={query} onChange={(e) => updateSearch(e.target.value)} />
                 </label>
                 <div className="operation-queue-filters" role="group" aria-label="Prazo do retorno">
-                  {queueGroups.map((group) => <button className="crm-secondary" key={group} type="button" aria-label={"Filtrar: " + group}
+                  {queueGroups.map((group) => <button className="crm-secondary hub-filter-chip" key={group} type="button" aria-label={"Filtrar: " + group}
                     aria-pressed={queueFilter === group} onClick={() => setQueueFilter(queueFilter === group ? "" : group)}>{group}</button>)}
                 </div>
               </div>}

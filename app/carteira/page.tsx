@@ -2,6 +2,7 @@
 "use client";
 
 import { CommandButton } from "../workspace/command";
+import { CaptureButton } from "../workspace/capture";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
@@ -35,7 +36,7 @@ import {
   Archive,
   Blank,
 } from "./views";
-import { WorkspaceShell } from "../workspace/shell";
+import { WorkspaceBrand, WorkspaceMobileNavigation, WorkspaceNavigation, WorkspaceShell } from "../workspace/shell";
 import { CustomerProfile, openCustomerTab } from "./profile";
 import "../crm/workspace.css";
 import "../workspace/operation.css";
@@ -248,47 +249,15 @@ export default function PortfolioPage() {
       <a className="skip" href="#portfolio-main">
         Ir ao conteúdo
       </a>
-      <aside className="crm-side">
-        <a
-          className="brand-link"
-          href="/"
-          aria-label="EBA Growth, Observatório"
-        >
-          <span className="brand">
-            <span className="brand-eba">
-              eba<span>.</span>
-            </span>
-            <i />
-            <span className="brand-growth">GROWTH</span>
-          </span>
-        </a>
-        <nav aria-label="Carteira">
-          <span className="eyebrow">Operação de contas</span>
-          {navigation}
-          <div className="crm-back">
-            {data?.canTrash && <a href="/lixeira">Lixeira</a>}
-            <a href="/conteudo"><ClipboardList size={17}/>Hub de Conteúdo</a>
-            <a href="/crm">
-              <BriefcaseBusiness size={17} />
-              CRM comercial
-            </a>
-            <a href="/">
-              <ChartIcon />
-              Observatório
-            </a>
-          </div>
-        </nav>
-        <div className="crm-ws">
-          <UsersRound size={18} />
-          <div>
-            <b>EBA Aceleradora</b>
-            <small>Workspace privado</small>
-          </div>
-        </div>
+      <aside className="crm-side hub-sidebar">
+        <WorkspaceBrand />
+        <WorkspaceNavigation current="/carteira" canTrash={data?.canTrash}><div className="hub-nav-sub">{navigation}</div></WorkspaceNavigation>
       </aside>
       <main id="portfolio-main" className="crm-main">
         <header className="crm-bar">
+          <WorkspaceMobileNavigation current="/carteira" canTrash={data?.canTrash} />
           <CommandButton compact />
+          <CaptureButton />
           <a href="/crm">CRM comercial</a>
           <span className="portfolio-breadcrumb">/</span>
           <b>Carteira</b><a href="/conteudo">Hub de Conteúdo</a>
