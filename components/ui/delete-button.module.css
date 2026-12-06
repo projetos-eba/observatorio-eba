@@ -10,12 +10,12 @@
   justify-content: center;
   gap: 2px;
   position: relative;
-  width: 50px;
-  height: 50px;
+  width: var(--eba-button-height);
+  height: var(--eba-button-height);
   padding: 0;
   overflow: hidden;
-  border: 0;
-  border-radius: 50%;
+  border: var(--eba-button-border);
+  border-radius: var(--eba-button-radius);
   background-color: rgb(20, 20, 20);
   box-shadow: 0 0 20px rgba(0, 0, 0, 0.164);
   cursor: pointer;

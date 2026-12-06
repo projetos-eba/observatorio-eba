@@ -99,7 +99,7 @@ export function MuseIntegration() {
               {confirm ? (
                 <div className="bc-actions">
                   <span>Revogar a chave de acesso ativa?</span>
-                  <button type="button" className="link-action" disabled={busy} onClick={() => setConfirm(false)}>Cancelar</button>
+                  <button type="button" className="crm-secondary" disabled={busy} onClick={() => setConfirm(false)}>Cancelar</button>
                   <DeleteButton label="Confirmar revogação" disabled={busy} onClick={() => void change("revoke")} />
                 </div>
               ) : (

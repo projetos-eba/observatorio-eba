@@ -176,8 +176,8 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border-radius: 6px;
-  min-height: 38px;
+  border-radius: var(--eba-button-radius);
+  min-height: var(--eba-button-height);
   padding: 7px 13px;
   font-weight: 700 !important;
   font-size: 12px !important;
@@ -194,7 +194,7 @@
 .icon-action {
   background: #1b241d;
   color: var(--white);
-  border: 1px solid #39473b;
+  border: var(--eba-button-border);
 }
 .crm-secondary:hover,
 .icon-action:hover {
