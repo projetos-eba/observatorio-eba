@@ -1,6 +1,6 @@
 # Identidade visual da evolução
 
-A direção aprovada combina composição editorial escura, imagem de radar, hierarquia tipográfica e cores da EBA. A imagem a seguir registra a direção visual original. A implementação usa essa identidade na navegação, no CRM, no Kanban e na ficha do cliente.
+A direção que antecedeu o Adaptive Lime combinava composição editorial escura, imagem de radar, hierarquia tipográfica e cores da EBA. A imagem a seguir registra a direção visual original. A primeira implementação usava essa identidade na navegação, no CRM, no Kanban e na ficha do cliente.
 
 ![Prévia aprovada da direção verde para o Observatório](referencias/proposta-visual-eba.png)
 
@@ -13,6 +13,26 @@ A direção aprovada combina composição editorial escura, imagem de radar, hie
 Usar tipografia geométrica e numerais tabulares. Na fila comercial, dar mais espaço ao último combinado e à próxima ação. No celular, preservar a ordem de leitura e oferecer controles acionáveis por toque e teclado.
 
 A regra compartilhada para listas suspensas fica no CSS versionado de `app/globals.css`. O ícone tem recuo de 12 px da borda direita e o campo reserva 32 px para separar texto e ícone. Mantenha o controle nativo acionável por teclado e toque.
+
+## Adaptive Lime
+
+Adaptive Lime é a direção visual oficial do HUB EBA. O piloto está na tela Hoje. A aprovação da prévia libera a adoção nos demais módulos. A direção verde anterior fica registrada como referência histórica.
+
+| Papel | Cor |
+| --- | --- |
+| Fundo | `#12161A` |
+| Sidebar | `#181C20` |
+| Superfície | `#23282D` |
+| Borda decorativa | `#383E45` |
+| Texto principal | `#F4F5F6` |
+| Texto secundário | `#AEB5BC` |
+| Destaque e foco | `#D2FF48` |
+
+Os tokens em [`app/workspace/tokens.css`](../app/workspace/tokens.css) oferecem três variantes em `data-eba-surface`. Use `standard` para tabelas, listas, editores e formulários, `soft-light` para cards e grades e `accent` para o Pulso, destaque inicial e onboarding. A iluminação é localizada. Use o lima para ação primária, estado selecionado, foco e informação em destaque. A ação secundária tem contorno e a terciária usa texto ou ícone com rótulo acessível. Reserve fundos de status para mensagens sinalizadas também por texto ou ícone.
+
+Preserve Manrope, a escala de espaçamento e os atalhos ilustrados existentes. Em estados vazios, use arte predominantemente monocromática e uma ação contextual quando houver um fluxo disponível. Em estudos, CRM, formulários e edição, deixe os dados e os controles comandarem a hierarquia. Nos gráficos, ofereça os valores também em texto e diferencie os estados por outros meios além da cor. O Pulso da tela Hoje mostra o histórico diário dos retornos do CRM que a pessoa já pode consultar.
+
+Antes de aprovar uma superfície ou componente, verifique 4,5:1 para texto comum e 3:1 para texto grande e indicadores essenciais, inclusive sobre o ponto mais claro do gradiente. Use um token de contorno próprio quando a borda precisar identificar um controle. Confira foco visível e desobstruído, navegação por teclado e por toque, estados de erro e carregamento e quebra de conteúdo em telas estreitas. [WCAG 2.2](https://www.w3.org/TR/WCAG22/)
 
 ## Espaçamento Confortável
 

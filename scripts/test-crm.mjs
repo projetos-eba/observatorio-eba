@@ -234,7 +234,20 @@ try {
   assert.equal(pulse.clients, 1);
   assert.equal(pulse.monthly, 500000);
   assert.equal(pulse.returns, 0);
-  assert.equal((await overview("atendimento")).returns, 1);
+  assert.deepEqual(pulse.returnsByDay.map(({ count }) => count), Array(7).fill(0));
+  const activityPulse = await overview("atendimento");
+  assert.equal(activityPulse.returns, 1);
+  const expectedDates = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(activityPulse.week + "T12:00:00Z");
+    date.setUTCDate(date.getUTCDate() + index);
+    return date.toISOString().slice(0, 10);
+  });
+  assert.deepEqual(activityPulse.returnsByDay, expectedDates.map((date) => ({
+    date, count: date === activityPulse.today ? 1 : 0,
+  })));
+  const historicalPulse = await overview("atendimento", "?semana=2025-01-06");
+  assert.deepEqual(historicalPulse.returnsByDay[0], { date: "2025-01-06", count: 0 });
+  assert.deepEqual(historicalPulse.returnsByDay.at(-1), { date: "2025-01-12", count: 0 });
   assert.equal((await workspaceWrite("/api/visao-geral", { week: pulse.week, target: 13 }, "comercial", "PUT")).status, 200);
   assert.equal((await overview("comercial")).goal, 13);
   assert.equal((await overview("atendimento")).goal, 8);

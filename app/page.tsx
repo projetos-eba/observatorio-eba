@@ -2,22 +2,24 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  ArrowRight, BookOpen, CalendarDays, Check, CircleCheck, FileText,
-  FolderOpen, GraduationCap, Target, type LucideIcon,
+  Activity, ArrowRight, BookOpen, CalendarDays, Check, CircleCheck, FileText,
+  FolderOpen, GraduationCap, Target, UsersRound, Wallet, type LucideIcon,
 } from "lucide-react";
 import { monday } from "./carteira/model";
-import { dateLabel, money, offsetDay, today } from "./crm/model";
+import { dateLabel, money, offsetDay } from "./crm/model";
 import { workspaceError, writeWorkspace } from "./workspace/http";
 import { useWorkspaceQuery } from "./workspace/use-query";
-import { taskCapturedEvent } from "./workspace/capture";
+import { CaptureButton, taskCapturedEvent } from "./workspace/capture";
 import { WorkspaceShell } from "./workspace/shell";
 import { TodayShortcuts } from "./workspace/today-shortcuts";
+import { ReturnChart, ReturnData } from "./workspace/return-chart";
 import { defaultReturnGoal, type Overview } from "./workspace/overview-model";
 import "./crm/workspace.css";
 import "./workspace/operation.css";
 import "./workspace/today.css";
 
 const periods = [[0, "Esta semana"], [1, "Próxima semana"], [-1, "Semana passada"], [-2, "Há 2 semanas"], [-3, "Há 3 semanas"]] as const;
+const pulseDates = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", timeZone: "UTC" });
 const calendarDate = new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 function Panel({ id, title, description, icon: Icon, action, children }: {
@@ -28,7 +30,7 @@ function Panel({ id, title, description, icon: Icon, action, children }: {
   action?: ReactNode;
   children: ReactNode;
 }) {
-  return <section className="today-panel" id={id} aria-labelledby={id + "-title"}>
+  return <section className="today-panel" data-eba-surface="soft-light" id={id} aria-labelledby={id + "-title"}>
     <header>
       <Icon className="today-panel-icon" size={30} strokeWidth={1.9} aria-hidden="true" />
       <div><h2 id={id + "-title"}>{title}</h2><p>{description}</p></div>
@@ -42,9 +44,21 @@ function PanelLink({ href, children }: { href: string; children: ReactNode }) {
   return <a className="today-panel-link" href={href}>{children}<ArrowRight size={15} aria-hidden="true" /></a>;
 }
 
+function EmptyPanel({ icon: Icon, title, description, children }: {
+  icon: LucideIcon;
+  title: string;
+  description: string;
+  children?: ReactNode;
+}) {
+  return <div className="today-empty">
+    <span className="today-empty-art" aria-hidden="true"><Icon size={56} strokeWidth={1.3} /></span>
+    <div><b>{title}</b><p>{description}</p>{children}</div>
+  </div>;
+}
+
 function OverviewPanels({ overview, loading }: { overview?: Overview; loading: boolean }) {
   const [expanded, setExpanded] = useState(false);
-  const empty = (message: string) => <p className="today-panel-empty">{loading ? "Carregando…" : overview ? message : "Aguardando dados do workspace."}</p>;
+  const empty = (content: ReactNode) => loading && !overview ? <div className="today-placeholder" aria-hidden="true" /> : content;
   const upcoming = overview?.commitments.filter((item) => item.date >= overview.today) ?? [];
   return <div className="today-panels" aria-busy={loading}>
     <div className="today-panel-row today-panel-row-priority">
@@ -54,33 +68,41 @@ function OverviewPanels({ overview, loading }: { overview?: Overview; loading: b
             <span className="today-rank" aria-hidden="true">{index + 1}</span>
             <span className="today-row-copy"><b>{item.summary}</b><small>{item.title}{item.urgency && " · " + item.urgency}</small></span>
             <ArrowRight size={15} aria-hidden="true" />
-          </a></li>)}</ol> : empty("Nenhuma prioridade registrada para hoje.")}
+          </a></li>)}</ol> : empty(<EmptyPanel icon={Target} title="Nenhuma prioridade para hoje." description="Os próximos retornos e revisões aparecem aqui quando estiverem no prazo.">
+        <PanelLink href="/crm">Ver fila de retornos</PanelLink>
+      </EmptyPanel>)}
       </Panel>
       <Panel id="trabalho-hoje" icon={CircleCheck} title="Seu trabalho hoje" description="Tarefas da sua fila com prazos e status."
-        action={<PanelLink href="/execucao">Ver tudo</PanelLink>}>
+        action={overview?.work.length ? <PanelLink href="/execucao">Ver tudo</PanelLink> : undefined}>
         {overview?.work.length ? <ul className="today-rows today-tasks">{overview.work.map((task) =>
           <li key={task.id}><a href={"/execucao?" + new URLSearchParams({ cliente: task.company })} data-done={task.status === "Concluída"}>
             {task.status === "Concluída" ? <Check className="today-task-status" size={17} aria-hidden="true" /> : <span className="today-task-status" aria-hidden="true" />}
             <b>{task.title}</b>
             <span className="today-chip" data-overdue={task.status !== "Concluída" && task.due < overview.today}>{task.status === "Concluída" ? "Concluída" : task.due < overview.today ? "Atrasada" : "Hoje"}</span>
-          </a></li>)}</ul> : empty("Nenhuma tarefa prevista para hoje na sua fila.")}
+          </a></li>)}</ul> : empty(<EmptyPanel icon={CircleCheck} title="Nenhuma tarefa prevista para hoje." description="Capture o que precisa fazer e acompanhe em Execução.">
+        <CaptureButton label="Adicionar tarefa" />
+      </EmptyPanel>)}
       </Panel>
     </div>
     <div className="today-panel-row">
       <Panel id="conteudos-recentes" icon={FileText} title="Conteúdos recentes" description="Últimas peças do seu workspace."
-        action={<PanelLink href="/conteudo?vista=editorial">Ver todos</PanelLink>}>
+        action={overview?.editorial.length ? <PanelLink href="/conteudo?vista=editorial">Ver todos</PanelLink> : undefined}>
         {overview?.editorial.length ? <ul className="today-rows">{overview.editorial.map((piece) =>
           <li key={piece.brand + piece.id}><a href={"/conteudo?" + new URLSearchParams({ marca: piece.brand, vista: "editorial", id: piece.id })}>
             <FileText size={17} aria-hidden="true" /><b>{piece.title}</b><small>{piece.status}</small>
-          </a></li>)}</ul> : empty("As peças recentes vão aparecer aqui.")}
+          </a></li>)}</ul> : empty(<EmptyPanel icon={FileText} title="Nenhuma peça recente." description="Abra o Hub de Conteúdo para planejar sua próxima peça.">
+        <PanelLink href="/conteudo?vista=editorial">Abrir conteúdo</PanelLink>
+      </EmptyPanel>)}
       </Panel>
       <Panel id="estudos" icon={GraduationCap} title="Continue estudando" description="Um material da sua Biblioteca Criativa."
-        action={<PanelLink href="/conteudo?vista=biblioteca">Ver biblioteca</PanelLink>}>
+        action={overview?.study && <PanelLink href="/conteudo?vista=biblioteca">Ver biblioteca</PanelLink>}>
         {overview?.study ? <a className="today-study" href={"/conteudo?" + new URLSearchParams({ marca: overview.study.brand, vista: "biblioteca", id: overview.study.id })}>
           <span className="today-study-cover"><BookOpen size={26} aria-hidden="true" /></span>
           <span className="today-row-copy"><b>{overview.study.title}</b><small>{overview.study.kind}</small></span>
           <span className="today-study-action">Abrir <ArrowRight size={14} aria-hidden="true" /></span>
-        </a> : empty("Abra a biblioteca para encontrar materiais de estudo.")}
+        </a> : empty(<EmptyPanel icon={BookOpen} title="Nenhum material sugerido." description="Explore referências e estudos na Biblioteca.">
+        <PanelLink href="/conteudo?vista=biblioteca">Explorar biblioteca</PanelLink>
+      </EmptyPanel>)}
       </Panel>
     </div>
     <div className="today-panel-row">
@@ -94,7 +116,7 @@ function OverviewPanels({ overview, loading }: { overview?: Overview; loading: b
               <progress max={client.total} value={client.completed} aria-label={client.completed + " de " + client.total + " tarefas concluídas"} />}</span>
             {percent !== null && <small>{percent}%</small>}
           </a></li>;
-        })}</ul> : empty("Nenhum cliente ativo na sua carteira.")}
+        })}</ul> : empty(<EmptyPanel icon={UsersRound} title="Nenhum cliente ativo na carteira." description="Os clientes ganhos no CRM aparecem aqui com o andamento das tarefas." />)}
       </Panel>
       <Panel id="agenda" icon={CalendarDays} title="Próximos compromissos" description="Agenda dos próximos dias."
         action={upcoming.length > 3 ? <button type="button" className="today-panel-link" aria-expanded={expanded} aria-controls="today-agenda-items" onClick={() => setExpanded(!expanded)}>
@@ -104,22 +126,23 @@ function OverviewPanels({ overview, loading }: { overview?: Overview; loading: b
           <li key={item.kind + item.id}><a href={item.href}><CalendarDays size={17} aria-hidden="true" />
             <span className="today-row-copy"><b>{item.summary}</b><small>{item.title}</small></span>
             <time className="today-chip" dateTime={item.date}>{item.date === overview?.today ? "Hoje" : dateLabel(item.date)}</time>
-          </a></li>)}</ul> : empty("Nenhum compromisso nos próximos dias desta semana.")}
+          </a></li>)}</ul> : empty(<EmptyPanel icon={CalendarDays} title="Nenhum compromisso nesta semana." description="Consulte a agenda para acompanhar os próximos retornos e entregas." />)}
       </Panel>
     </div>
   </div>;
 }
 
-function WeeklyPulse({ initial }: { initial?: Overview }) {
+function WeeklyPulse({ initial }: { initial: Overview }) {
   const [offset, setOffset] = useState(0);
-  const [open, setOpen] = useState(false);
+  const [openEvents, setOpenEvents] = useState(false);
   const [status, setStatus] = useState({ saving: false, error: "", notice: "" });
-  const week = offsetDay(monday(initial?.today ?? today()), offset * 7);
+  const week = offsetDay(monday(initial.today), offset * 7);
   const { data, loading, error, refresh } = useWorkspaceQuery<Overview>(
-    open ? "/api/visao-geral?" + new URLSearchParams({ semana: week }) : "", "Não foi possível carregar a semana.",
+    openEvents ? "/api/visao-geral?" + new URLSearchParams({ semana: week }) : "", "Não foi possível carregar a semana.",
   );
   const selected = data ?? (offset === 0 ? initial : undefined);
   const goal = selected?.goal ?? defaultReturnGoal;
+  const range = pulseDates.formatRange(new Date(week + "T12:00:00Z"), new Date(offsetDay(week, 6) + "T12:00:00Z"));
   const percent = selected ? Math.round(100 * selected.returns / goal) : 0;
   async function saveGoal(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -134,30 +157,42 @@ function WeeklyPulse({ initial }: { initial?: Overview }) {
       setStatus({ saving: false, error: workspaceError(problem, "Não foi possível salvar a meta.").message, notice: "" });
     }
   }
-  return <details className="today-week" onToggle={(event) => setOpen(event.currentTarget.open)}>
-    <summary><CalendarDays size={18} aria-hidden="true" />Pulso da semana</summary>
-    <div className="today-week-body" aria-busy={loading}>
-      <label>Semana de referência <select value={offset} onChange={(event) => { setOffset(Number(event.target.value)); setStatus({ saving: false, error: "", notice: "" }); }} disabled={status.saving}>
-        {periods.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </select></label>
-      {loading && <p role="status">Carregando indicadores…</p>}
-      {error && <p className="crm-error" role="alert">{error.message} <button type="button" onClick={refresh}>Tentar novamente</button></p>}
-      {!error && selected && <>
-        <dl>
-          <div><dt>Clientes ativos</dt><dd>{selected.clients}</dd></div>
-          <div><dt>Compromissos na semana</dt><dd>{selected.commitments.length}</dd></div>
-          <div><dt>Receita recorrente</dt><dd>{money(selected.monthly)}</dd></div>
-          <div><dt>Meta de retornos</dt><dd>{selected.returns} / {goal} ({percent}%)</dd></div>
-        </dl>
-        <form onSubmit={saveGoal}>
-          <label>Ajustar meta de retornos <input key={week + goal} name="target" type="number" min={1} max={999} defaultValue={goal} required /></label>
-          <button className="crm-secondary" disabled={status.saving || loading}>{status.saving ? "Salvando…" : "Salvar meta"}</button>
-        </form>
-      </>}
-      {status.error && <p role="alert">{status.error}</p>}
-      {status.notice && <p role="status">{status.notice}</p>}
+  return <section className="today-pulse" data-eba-surface="accent" aria-labelledby="today-pulse-title">
+    <div className="today-pulse-grid" aria-busy={loading}>
+      <div className="today-pulse-story">
+        <header>
+          <span className="today-pulse-icon"><Activity size={25} aria-hidden="true" /></span>
+          <div><h2 id="today-pulse-title">Pulso da semana</h2><p>Retornos do CRM por dia · {range}</p></div>
+        </header>
+        {selected ? <ReturnChart days={selected.returnsByDay} today={initial.today} /> : <div className="today-placeholder" aria-hidden="true" />}
+      </div>
+      {selected ? <dl className="today-pulse-metrics">
+        <div data-eba-surface="standard"><UsersRound size={20} aria-hidden="true" /><dt>Clientes ativos</dt><dd>{selected.clients}</dd></div>
+        <div data-eba-surface="standard"><CalendarDays size={20} aria-hidden="true" /><dt>Compromissos na semana</dt><dd>{selected.commitments.length}</dd></div>
+        <div data-eba-surface="standard"><Wallet size={20} aria-hidden="true" /><dt>Receita recorrente</dt><dd>{money(selected.monthly)}</dd></div>
+        <div data-eba-surface="standard"><Target size={20} aria-hidden="true" /><dt>Meta de retornos</dt><dd>{selected.returns} / {goal}<small> · {percent}%</small></dd></div>
+      </dl> : <div className="today-placeholder" aria-hidden="true" />}
     </div>
-  </details>;
+    <details className="today-week" onToggle={(event) => setOpenEvents(event.currentTarget.open || offset !== 0)}>
+      <summary>Detalhes do Pulso</summary>
+      <div className="today-week-body" aria-busy={loading}>
+        <label>Semana de referência <select value={offset} onChange={(event) => { setOffset(Number(event.target.value)); setStatus({ saving: false, error: "", notice: "" }); }} disabled={status.saving}>
+          {periods.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select></label>
+        {loading && <p role="status">Carregando indicadores…</p>}
+        {error && <p className="today-error" role="alert">{error.message} <button type="button" className="crm-secondary" onClick={refresh}>Tentar novamente</button></p>}
+        {!error && selected && <>
+          <ReturnData days={selected.returnsByDay} today={initial.today} />
+          <form onSubmit={saveGoal}>
+            <label>Ajustar meta de retornos <input key={selected.week + goal} name="target" type="number" min={1} max={999} defaultValue={goal} required /></label>
+            <button className="crm-secondary" disabled={status.saving || loading}>{status.saving ? "Salvando…" : "Salvar meta"}</button>
+          </form>
+        </>}
+        {status.error && <p className="today-error" role="alert">{status.error}</p>}
+        {status.notice && <p role="status">{status.notice}</p>}
+      </div>
+    </details>
+  </section>;
 }
 
 export default function Home() {
@@ -190,15 +225,13 @@ export default function Home() {
         {overview && <time dateTime={overview.today}><CalendarDays size={17} aria-hidden="true" />{calendarDate.format(new Date(overview.today + "T12:00:00Z"))}</time>}
       </div>
     </div>
-    <section className="today-hero" aria-labelledby="hub-today-hero">
-      <div><h2 id="hub-today-hero">Seu segundo cérebro</h2>
-        <p>Capture, organize, conecte e coloque em ação o que importa, com menos esforço e mais foco.</p>
-      </div>
-    </section>
+    {error && <div className="today-error" role="alert"><p>{error.message}</p>{error.status === 401
+      ? <a className="crm-secondary" href="/signin-with-chatgpt?return_to=%2F">Entrar</a>
+      : <button className="crm-secondary" type="button" onClick={refresh}>Tentar novamente</button>}</div>}
+    {overview ? <WeeklyPulse initial={overview} /> : loading && <section className="today-pulse" data-eba-surface="accent" aria-busy="true" aria-label="Pulso da semana">
+      <h2>Pulso da semana</h2><p role="status">Carregando dados do workspace…</p><div className="today-placeholder" aria-hidden="true" />
+    </section>}
     <TodayShortcuts />
-    {error && <p className="crm-error" role="alert">{error.message} {error.status === 401 ? <a href="/signin-with-chatgpt?return_to=%2F">Entrar</a> :
-      <button type="button" onClick={refresh}>Tentar novamente</button>}</p>}
-    <OverviewPanels overview={overview} loading={loading} />
-    {overview && <WeeklyPulse initial={overview} />}
+    {(overview || loading) && <OverviewPanels overview={overview} loading={loading} />}
   </WorkspaceShell>;
 }

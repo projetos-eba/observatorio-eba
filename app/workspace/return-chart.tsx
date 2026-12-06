@@ -1,0 +1,53 @@
+import { useId } from "react";
+import { dateLabel } from "../crm/model";
+import type { Overview } from "./overview-model";
+
+const days = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+const width = 560;
+const height = 112;
+const plotBottom = height - 10;
+const inset = 8;
+
+export function ReturnChart({ days: series, today }: { days: Overview["returnsByDay"]; today: string }) {
+  const gradient = useId();
+  const past = series.filter(({ date }) => date <= today);
+  const maximum = Math.max(1, ...past.map(({ count }) => count));
+  const xAt = (index: number) => inset + index * (width - 2 * inset) / 6;
+  const yAt = (count: number) => plotBottom - count * (plotBottom - inset) / maximum;
+  const points = past.map(({ count }, index) => ({ x: xAt(index), y: yAt(count) }));
+  const line = points.map(({ x, y }) => x + "," + y).join(" ");
+  const last = points.at(-1);
+  const area = last && inset + "," + plotBottom + " " + line + " " + last.x + "," + plotBottom;
+
+  return <figure className="today-chart">
+    <div className="today-chart-scale" aria-hidden="true"><span>{maximum}</span><span>0</span></div>
+    <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id={gradient} x2="0%" y2="100%">
+          <stop className="today-chart-fill" offset="0%" />
+          <stop className="today-chart-fade" offset="100%" />
+        </linearGradient>
+      </defs>
+      {days.map((day, index) => <line key={day} className="today-chart-grid" x1={xAt(index)} x2={xAt(index)} y1={inset} y2={plotBottom} />)}
+      <line className="today-chart-grid" x1={inset} x2={width - inset} y1={plotBottom} y2={plotBottom} />
+      {area && <polygon points={area} fill={`url(#${gradient})`} />}
+      {last && <>
+        <polyline className="today-chart-line" points={line} vectorEffect="non-scaling-stroke" />
+        {points.map(({ x, y }, index) => <circle className="today-chart-point" key={index} cx={x} cy={y} r={index === points.length - 1 ? 5 : 3} vectorEffect="non-scaling-stroke" />)}
+      </>}
+    </svg>
+    <div className="today-chart-days" aria-hidden="true">{series.map(({ date }, index) => <span key={date} data-current={date === today || undefined}>{days[index]}</span>)}</div>
+    <figcaption className="sr-only">Retornos do CRM por dia</figcaption>
+  </figure>;
+}
+
+export function ReturnData({ days: series, today }: { days: Overview["returnsByDay"]; today: string }) {
+  return <table className="today-chart-data">
+    <caption>Retornos do CRM por dia</caption>
+    <thead><tr><th scope="col">Data</th><th scope="col">Retornos</th></tr></thead>
+    <tbody>{series.map(({ date, count }) => <tr key={date}>
+      <th scope="row"><time dateTime={date}>{dateLabel(date)}</time></th>
+      <td>{date > today ? "Dia futuro" : count}</td>
+    </tr>)}</tbody>
+  </table>;
+}

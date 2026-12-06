@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./workspace/tokens.css";
 import { WorkspaceCapture } from "./workspace/capture";
 import { WorkspaceCommand } from "./workspace/command";
 

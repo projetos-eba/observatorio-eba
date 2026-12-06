@@ -1,0 +1,42 @@
+:root {
+  --eba-color-background: #12161a;
+  --eba-color-sidebar: #181c20;
+  --eba-color-surface: #23282d;
+  --eba-color-border: #383e45;
+  --eba-color-text: #f4f5f6;
+  --eba-color-muted: #aeb5bc;
+  --eba-color-accent: #d2ff48;
+  --eba-color-accent-ink: var(--eba-color-background);
+  --eba-color-accent-hover: #e3ff87;
+  --eba-color-elevated: #2b3138;
+  --eba-color-control-border: #76838f;
+  --eba-color-backdrop: rgb(8 11 14 / 78%);
+  --eba-color-warning-text: #ffda92;
+  --eba-color-warning-surface: #352a1d;
+  --eba-color-error-text: #ffbdb6;
+  --eba-color-error-surface: #3b2528;
+  --eba-focus-ring: 2px solid var(--eba-color-accent);
+  --eba-surface-radius: 14px;
+  --eba-shadow-soft: 0 8px 24px rgb(0 0 0 / 14%);
+  --eba-accent-glow: color-mix(in srgb, var(--eba-color-accent) 23%, transparent);
+  --eba-surface-soft-light: radial-gradient(ellipse at top left, var(--eba-color-elevated), transparent 76%), var(--eba-color-surface);
+  --eba-surface-accent: radial-gradient(ellipse at 28% 0%, var(--eba-accent-glow), transparent 66%), var(--eba-surface-soft-light);
+}
+
+[data-eba-surface] {
+  min-inline-size: 0;
+  border: 1px solid var(--eba-color-border);
+  border-radius: var(--eba-surface-radius);
+  color: var(--eba-color-text);
+  background: var(--eba-color-surface);
+}
+
+[data-eba-surface="soft-light"] {
+  background: var(--eba-surface-soft-light);
+  box-shadow: var(--eba-shadow-soft);
+}
+
+[data-eba-surface="accent"] {
+  background: var(--eba-surface-accent);
+  box-shadow: var(--eba-shadow-soft);
+}
