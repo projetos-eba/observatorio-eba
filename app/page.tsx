@@ -2,8 +2,8 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  ArrowRight, BookOpen, CalendarDays, Check, CircleCheck, ClipboardList, FileText,
-  FolderOpen, GraduationCap, Handshake, LayoutGrid, Target, UsersRound, Video, type LucideIcon,
+  ArrowRight, BookOpen, CalendarDays, Check, CircleCheck, FileText,
+  FolderOpen, GraduationCap, Target, type LucideIcon,
 } from "lucide-react";
 import { monday } from "./carteira/model";
 import { dateLabel, money, offsetDay, today } from "./crm/model";
@@ -11,6 +11,7 @@ import { workspaceError, writeWorkspace } from "./workspace/http";
 import { useWorkspaceQuery } from "./workspace/use-query";
 import { taskCapturedEvent } from "./workspace/capture";
 import { WorkspaceShell } from "./workspace/shell";
+import { TodayShortcuts } from "./workspace/today-shortcuts";
 import { defaultReturnGoal, type Overview } from "./workspace/overview-model";
 import "./crm/workspace.css";
 import "./workspace/operation.css";
@@ -18,13 +19,6 @@ import "./workspace/today.css";
 
 const periods = [[0, "Esta semana"], [1, "Próxima semana"], [-1, "Semana passada"], [-2, "Há 2 semanas"], [-3, "Há 3 semanas"]] as const;
 const calendarDate = new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-const shortcuts = [
-  { icon: Handshake, label: "Nova oportunidade", href: "/crm?acao=nova" },
-  { icon: ClipboardList, label: "Abrir execução", href: "/execucao" },
-  { icon: UsersRound, label: "Abrir carteira", href: "/carteira?vista=contas" },
-  { icon: Video, label: "Abrir conteúdo", href: "/conteudo" },
-  { icon: BookOpen, label: "Abrir biblioteca", href: "/conteudo?vista=biblioteca" },
-];
 
 function Panel({ id, title, description, icon: Icon, action, children }: {
   id: string;
@@ -201,10 +195,7 @@ export default function Home() {
         <p>Capture, organize, conecte e coloque em ação o que importa, com menos esforço e mais foco.</p>
       </div>
     </section>
-    <nav className="today-shortcuts" aria-label="Atalhos rápidos">
-      <div><LayoutGrid size={21} aria-hidden="true" /><b>Atalhos rápidos</b></div>
-      {shortcuts.map(({ icon: Icon, label, href }) => <a key={href} href={href}><Icon size={21} aria-hidden="true" />{label}</a>)}
-    </nav>
+    <TodayShortcuts />
     {error && <p className="crm-error" role="alert">{error.message} {error.status === 401 ? <a href="/signin-with-chatgpt?return_to=%2F">Entrar</a> :
       <button type="button" onClick={refresh}>Tentar novamente</button>}</p>}
     <OverviewPanels overview={overview} loading={loading} />
