@@ -27,7 +27,7 @@
   border: 1px solid var(--line, #2b372e);
   border-radius: 12px;
 }
-.delivery-panel h2 { margin: 0 0 var(--space-flow); font-size: 1.19rem; }
+.delivery-panel h2 { margin: 0 0 var(--space-inline); font-size: 1.19rem; }
 .delivery-panel p { margin-block: .4rem var(--space-inline); line-height: 1.55; }
 .delivery-panel summary { cursor: pointer; padding-block: .35rem; }
 .delivery-panel :is(ul, ol) { margin-block: var(--space-inline); padding-inline-start: 1.25rem; }

@@ -5,16 +5,17 @@ html{color-scheme:dark;background:#0c0d11}body{margin:0;color:#f4f2fa;background
   --space-8: .5rem;
   --space-12: .75rem;
   --space-16: 1rem;
+  --space-20: 1.25rem;
   --space-24: 1.5rem;
   --space-32: 2rem;
   --space-48: 3rem;
   --space-inline: var(--space-12);
   --space-flow: var(--space-16);
-  --space-panel: var(--space-24);
-  --space-section: var(--space-32);
-  --eba-row-min: var(--space-48);
-  --eba-progress-row-min: 4rem;
-  --eba-priority-row-min: 4.5rem;
+  --space-panel: var(--space-20);
+  --space-section: var(--space-24);
+  --eba-row-min: var(--eba-button-height);
+  --eba-progress-row-min: 3.5rem;
+  --eba-priority-row-min: 4rem;
   --eba-button-height: 2.75rem;
   --eba-button-radius: 6px;
   --eba-button-border: 1px solid #39473b;
@@ -23,7 +24,7 @@ html{color-scheme:dark;background:#0c0d11}body{margin:0;color:#f4f2fa;background
 @media (max-width: 780px) {
   :root {
     --space-panel: var(--space-16);
-    --space-section: var(--space-24);
+    --space-section: var(--space-16);
   }
 }
 
@@ -33,7 +34,7 @@ html{color-scheme:dark;background:#0c0d11}body{margin:0;color:#f4f2fa;background
   justify-content: flex-end;
   align-items: center;
   gap: var(--space-inline);
-  margin-block-start: var(--space-24);
+  margin-block-start: var(--space-flow);
 }
 
 :root {
