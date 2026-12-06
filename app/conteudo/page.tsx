@@ -2,19 +2,19 @@
 "use client";
 
 import { CommandButton } from "../workspace/command";
+import { CaptureButton } from "../workspace/capture";
+import { WorkspaceBrand, WorkspaceMobileNavigation, WorkspaceNavigation } from "../workspace/shell";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
   BookOpen,
   CalendarDays,
   CircleHelp,
-  BriefcaseBusiness,
   ChartNoAxesCombined,
   FolderOpen,
   LayoutGrid,
   Plus,
   RefreshCw,
-  UsersRound,
 } from "lucide-react";
 import { Editorial, Today, Blank } from "./editorial";
 import { Evidence } from "./evidence";
@@ -228,51 +228,15 @@ export default function HubPage() {
       <a href="#hub-content" className="skip">
         Ir ao conteúdo
       </a>
-      <aside className="crm-side" aria-label="Navegação do Hub">
-        <a
-          className="brand-link"
-          href="/"
-          aria-label="EBA Growth, Observatório"
-        >
-          <span className="brand">
-            <span className="brand-eba">
-              eba<span>.</span>
-            </span>
-            <i />
-            <span className="brand-growth">GROWTH</span>
-          </span>
-        </a>
-        <nav aria-label="Hub de Conteúdo">
-          <span className="eyebrow">Hub de Conteúdo</span>
-          {links}
-          <div className="crm-back">
-            {hub?.canTrash && <a href="/lixeira">Lixeira</a>}
-            <a href="/integracoes"><ChartNoAxesCombined size={17}/>Integrações</a>
-            <a href="/carteira?vista=contas">
-              <UsersRound size={17} />
-              Clientes
-            </a>
-            <a href="/crm">
-              <BriefcaseBusiness size={17} />
-              CRM comercial
-            </a>
-            <a href="/">
-              <LayoutGrid size={17} />
-              Observatório
-            </a>
-          </div>
-        </nav>
-        <div className="crm-ws">
-          <BookOpen size={18} />
-          <div>
-            <b>EBA Aceleradora</b>
-            <small>Workspace privado</small>
-          </div>
-        </div>
+      <aside className="crm-side hub-sidebar">
+        <WorkspaceBrand />
+        <WorkspaceNavigation current="/conteudo" canTrash={hub?.canTrash}><div className="hub-nav-sub">{links}</div></WorkspaceNavigation>
       </aside>
       <main className="crm-main" id="hub-content">
         <header className="crm-bar hub-bar">
+          <WorkspaceMobileNavigation current="/conteudo" canTrash={hub?.canTrash} />
           <CommandButton compact />
+          <CaptureButton />
           <a href="/" aria-label="Observatório">
             <LayoutGrid size={15} />
             <span>Observatório</span>

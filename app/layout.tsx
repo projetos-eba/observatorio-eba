@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { WorkspaceCapture } from "./workspace/capture";
 import { WorkspaceCommand } from "./workspace/command";
 
 export const metadata: Metadata = {
@@ -14,5 +15,5 @@ export default function RootLayout({children}: Readonly<{children: React.ReactNo
     <link rel="stylesheet" href="/radar.css" />
     <link rel="stylesheet" href="/dialogs.css" />
     <link rel="stylesheet" href="/eba-theme.css" />
-  </head><body>{children}<WorkspaceCommand /></body></html>;
+  </head><body>{children}<WorkspaceCommand /><WorkspaceCapture /></body></html>;
 }

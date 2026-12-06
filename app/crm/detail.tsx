@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { X, ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Building2, CalendarDays, ChevronDown, Pencil, Phone } from "lucide-react";
 import { type Activity, type Deal, type State, kinds, money, dateLabel } from "./model";
 import { dealName, memberName } from "./views";
 import { Contact } from "./contact";
 import type { FormKind } from "./forms";
+import { FormHeading, useWorkspaceDialog } from "../workspace/form-patterns";
 
 function ActivityHistory({ deal, state, event }: { deal: Deal; state: State; event?: string }) {
   const anchor = useRef<HTMLElement>(null);
@@ -76,12 +77,7 @@ export function Detail({
   action: (v: FormKind) => void;
   event?: string;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const node = ref.current;
-    node?.showModal();
-    return () => node?.close();
-  }, []);
+  const ref = useWorkspaceDialog("#detail-name");
   const facts = (rows: [string, string][]) => (
     <dl className="crm-facts">
       {rows.map(([k, v]) => (
@@ -110,31 +106,19 @@ export function Detail({
         close();
       }}
     >
-      <header>
-        <span className="eyebrow">
-          {d.status} · {d.stage}{d.archivedAt ? " · Cliente na Lixeira" : ""}
-        </span>
-        <button
-          className="icon-action"
-          aria-label="Fechar ficha"
-          onClick={close}
-        >
-          <X size={20} />
-        </button>
-        <h2 id="detail-name">{dealName(s, d)}</h2>
-        <p>{memberName(s, d.owner)}</p>
-      </header>
+      <FormHeading id="detail-name" icon={Building2} title={dealName(s, d)}
+        description={`CRM · ${d.stage} · ${d.status}${d.archivedAt ? " · Cliente na Lixeira" : ""}`} close={close} />
       <div className="detail-body">
-        {canEdit && (
-          <section className="next-box">
-            <small>Próximo passo · {dateLabel(d.due)}</small>
-            <h3>{d.next || "Definir próximo passo"}</h3>
-            <button className="crm-primary" onClick={() => action("return")}>
-              Registrar retorno <ArrowUpRight size={15} />
-            </button>
-            {(!d.next || !d.due) && <button className="crm-secondary" onClick={() => action("schedule")}>Definir retorno</button>}
-          </section>
-        )}
+        {canEdit && <div className="hub-drawer-actions" aria-label="Ações da oportunidade">
+          <button className="crm-primary" onClick={() => action("return")}><Phone size={18} aria-hidden="true" />Registrar retorno</button>
+          <button className="crm-secondary" onClick={() => action("schedule")}><CalendarDays size={18} aria-hidden="true" />Definir retorno</button>
+          <button className="crm-secondary" onClick={() => action("edit")}><Pencil size={18} aria-hidden="true" />Editar</button>
+        </div>}
+        <section className="hub-drawer-context">
+          <h3>Próximo passo</h3>
+          <p>{d.next || "Nenhum próximo passo definido."}</p>
+          {facts([["Data do retorno", dateLabel(d.due)], ["Responsável", memberName(s, d.owner)]])}
+        </section>
         {hand && (
           <section>
             <div className="detail-heading"><h3>Passagem para atendimento</h3>
@@ -156,14 +140,7 @@ export function Detail({
           </section>
         )}
         <section>
-          <div className="detail-heading">
-            <h3>Dados comerciais</h3>
-            {canEdit && (
-              <button onClick={() => action("edit")}>
-                Editar oportunidade
-              </button>
-            )}
-          </div>
+          <h3>Dados comerciais</h3>
           {d.proposalUrl && <a className="operation-action" href={d.proposalUrl} target="_blank" rel="noreferrer">Ver proposta{d.status === "Ganho" ? " aceita" : ""} <ArrowUpRight size={15} /></a>}
           {facts([
             ["Serviço", d.service],
@@ -198,14 +175,13 @@ export function Detail({
         </section>
         <ActivityHistory key={d.id + (event || "")} deal={d} state={s} event={event} />
         {canEdit && (
-          <div className="close-deal">
-            <button className="crm-secondary" onClick={() => action("won")}>
-              Marcar como ganho
-            </button>
-            <button className="crm-secondary" onClick={() => action("lost")}>
-              Registrar perda
-            </button>
-          </div>
+          <details className="hub-drawer-more">
+            <summary>Encerrar oportunidade <ChevronDown size={16} aria-hidden="true" /></summary>
+            <div className="close-deal">
+              <button className="crm-secondary" onClick={() => action("won")}>Marcar como ganho</button>
+              <button className="crm-secondary" onClick={() => action("lost")}>Registrar perda</button>
+            </div>
+          </details>
         )}
       </div>
     </dialog>

@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowRight, CalendarDays, Layers, Target, UserRound } from "lucide-react";
+import { ArrowRight, BookOpen, CalendarDays, ClipboardList, Handshake, Layers, LayoutGrid, Target, UserRound } from "lucide-react";
 import { monday } from "./carteira/model";
 import { dateLabel, money, offsetDay, today } from "./crm/model";
 import { workspaceError, writeWorkspace } from "./workspace/http";
 import { useWorkspaceQuery } from "./workspace/use-query";
+import { CaptureButton } from "./workspace/capture";
 import { WorkspaceShell } from "./workspace/shell";
 import { commitmentAction, defaultReturnGoal, type Commitment, type Overview } from "./workspace/overview-model";
 import "./crm/workspace.css";
@@ -48,7 +49,7 @@ export default function Home() {
     }
     if (redirectRadar()) return;
     window.addEventListener("hashchange", redirectRadar);
-    document.title = "Visão geral · EBA Growth";
+    document.title = "Hoje · HUB EBA";
     return () => window.removeEventListener("hashchange", redirectRadar);
   }, []);
   const selected = data;
@@ -78,15 +79,25 @@ export default function Home() {
     } finally { setGoalSaving(false); }
   }
   return <WorkspaceShell current="/" canTrash={previous?.canTrash} name={previous?.name}>
-    <section className="operation-hero">
-      <div className="operation-orbits" aria-hidden="true"><i/><i/><i/><i/><b/><b/><b/></div>
+    <div className="hub-today-heading">
+      <h1>Hoje</h1>
+      {selected && <time dateTime={selected.today}><CalendarDays size={17} aria-hidden="true" />{dateLabel(selected.today)}</time>}
+    </div>
+    <section className="operation-hero" aria-labelledby="hub-today-hero">
       <div className="operation-hero-content">
-        <span className="eyebrow"><span className="crm-light" /> EBA Growth</span>
-        <h1>Visão geral<em>.</em></h1>
-        <p>Clientes, comercial e operação em um só lugar.</p>
-        <a className="operation-action" href="#agenda" onClick={() => setExpanded(true)}>Abrir agenda <ArrowRight size={18} /></a>
+        <h2 id="hub-today-hero">Seu segundo cérebro</h2>
+        <p>Organize o que importa e acompanhe o trabalho do dia.</p>
+        <CaptureButton label="Capturar algo" />
       </div>
+      <Layers className="hub-hero-icon" aria-hidden="true" strokeWidth={0.75} />
     </section>
+    <nav className="hub-shortcuts" aria-label="Atalhos rápidos">
+      <div><LayoutGrid size={20} aria-hidden="true" /><b>Atalhos rápidos</b></div>
+      <a href="/crm?acao=nova"><Handshake size={21} aria-hidden="true" />Nova oportunidade</a>
+      <a href="/carteira?vista=contas"><UserRound size={21} aria-hidden="true" />Abrir carteira</a>
+      <a href="/execucao"><ClipboardList size={21} aria-hidden="true" />Abrir execução</a>
+      <a href="/conteudo?vista=biblioteca"><BookOpen size={21} aria-hidden="true" />Abrir biblioteca</a>
+    </nav>
     <section className="operation-pulse" aria-labelledby="pulse-title" aria-busy={loading}>
       <header>
         <div><h2 id="pulse-title">Pulso da semana</h2><span>{weekLabel(week)}</span></div>
