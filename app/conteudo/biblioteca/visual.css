@@ -11,13 +11,6 @@
   align-content: start;
   gap: 18px;
 }
-.bc,
-.bc-home,
-.bc-guide,
-.bc-planner,
-.bc-form-extras {
-  --eba-button-height: 44px;
-}
 .bc-home :is(a, button),
 .bc-guide :is(a, button, summary),
 .bc-planner :is(a, button, input, select),

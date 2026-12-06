@@ -11,6 +11,8 @@ Entrega preparada em 6 de dezembro de 2026 sobre o commit `ecf2041` de `main`. A
 - **Rascunhos e falhas.** Rascunhos vivem no armazenamento de sessão da aba, vinculados à pessoa e, para edições, à revisão e à ficha. Fechar ou atualizar a página na mesma aba preserva os campos. Uma aba nova ou a sessão em outro dispositivo pode começar sem rascunho. A confirmação usa os identificadores e controles de idempotência das APIs atuais. Estados de autenticação, indisponibilidade e ausência de clientes oferecem uma ação de recuperação.
 - **Controles.** Empresa com sugestões em lista nativa, cartões de rádio, datas rápidas, filtros marcáveis e alternância de fila preservam operação por teclado. A captura combina faixa e valor exato para estimativa, e o [Funil](../app/workspace/range.tsx) combina faixa de mensalidade com dois campos numéricos. O Kanban mantém seleção de etapa e botão Mover para operar sem arraste.
 
+O [padrão Confortável](identidade-visual.md#espaçamento-confortável) define os tokens de espaçamento, os tamanhos mínimos e os critérios de encaixe em todas as telas do Hub.
+
 ## Verificação
 
 | Critério | Evidência |

@@ -12,8 +12,8 @@
 .customer-tabs a { display: inline-flex; align-items: center; padding: 7px 19px; min-height: 40px; color: #e8e7ed; border-radius: 8px; white-space: nowrap; }
 .customer-tabs a[aria-current] { color: #131c0c; background: var(--lime); font-weight: 730; }
 .customer-tabs a:hover:not([aria-current]) { background: #1b251b; }
-.customer-columns { display: grid; grid-template-columns: minmax(0, 1.62fr) minmax(0, 1fr); gap: clamp(15px, 1.9vw, 36px); margin-top: 25px; }
-.customer-columns > div { display: grid; align-content: start; gap: var(--space-panel); min-width: 0; }
+.customer-columns { display: grid; grid-template-columns: minmax(0, 1.62fr) minmax(0, 1fr); gap: var(--space-section); margin-top: var(--space-section); }
+.customer-columns > div { display: grid; align-content: start; gap: var(--space-section); min-width: 0; }
 .customer-panel { border: 1px solid #414e3d; border-radius: 15px; background: linear-gradient(125deg, #141e15, #141c15); padding: var(--space-panel); min-width: 0; }
 .customer-panel h2 { font-size: clamp(21px, 1.8vw, 32px); letter-spacing: -.038em; line-height: 1.13; font-weight: 730; margin: 0; }
 .customer-panel-head, .customer-panel-head div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }

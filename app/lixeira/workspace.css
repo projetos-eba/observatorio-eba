@@ -12,7 +12,6 @@
 .trash-dialog::backdrop { background: rgb(0 0 0 / 70%); }
 .trash-dialog p { margin-block: .7rem; }
 .trash-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-inline); }
-.trash-dialog .trash-actions { justify-content: end; margin-top: var(--space-flow); }
 .trash-entries { list-style: none; padding: 0; }
 .trash-entry {
   display: flex;
@@ -20,6 +19,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-inline);
+  min-height: var(--eba-row-min);
   border-bottom: 1px solid var(--stroke, #405148);
   padding-block: var(--space-inline);
 }

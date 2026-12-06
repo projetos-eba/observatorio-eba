@@ -655,7 +655,7 @@ export default function Integrations() {
                     <p>
                       Remover a credencial e interromper as consultas deste app?
                     </p>
-                    <div className="connection-confirm-actions">
+                    <div className="eba-confirm-actions">
                       <button type="button" className="crm-secondary" onClick={() => setRemove(false)}>
                         Cancelar
                       </button>

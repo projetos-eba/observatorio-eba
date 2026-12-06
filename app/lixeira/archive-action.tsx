@@ -70,7 +70,7 @@ export function ArchiveAction({ item, title, onArchived }: {
         {query.data.impact.filter(({ count }) => count > 0).map(({ label, count }) => <li key={label}>{count} · {label}</li>)}
       </ul>}
       {error && <p role="alert">{error}</p>}
-      <div className="trash-actions">
+      <div className="eba-confirm-actions">
         <button type="button" className="crm-secondary" autoFocus disabled={busy} onClick={() => dialog.current?.close()}>Cancelar</button>
         <DeleteButton label={"Confirmar exclusão de " + (query.data?.title ?? title)}
           disabled={busy || query.loading || !!query.error || !query.data || query.data.archived}
