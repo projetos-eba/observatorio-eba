@@ -6,6 +6,7 @@ import { Miniflare, Response } from "miniflare";
 import { checkMuse } from "./check-muse.mjs";
 
 const origin = "https://hub.ebaagencia.com";
+const clientScriptPath = /^\/_next\/static\/chunks\/[\w.-]+\.js$/;
 const issuer = "https://eba-test.cloudflareaccess.com";
 const audience = "eba-pages-test";
 const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -40,6 +41,15 @@ const runtime = new Miniflare({
   serviceBindings: {
     async ASSETS(request) {
       const path = new URL(request.url).pathname;
+      if (clientScriptPath.test(path)) {
+        try {
+          const body = await readFile(resolve(dist, path.slice(1)), "utf8");
+          return new Response(body, { headers: { "content-type": "text/javascript" } });
+        } catch (error) {
+          if (error.code === "ENOENT") return new Response(null, { status: 404 });
+          throw error;
+        }
+      }
       assert(["/eba-theme.css", "/platforms/instagram.svg", "/platforms/meta.svg", "/platforms/whatsapp.svg"].includes(path));
       return new Response(await readFile(resolve(dist, path.slice(1)), "utf8"));
     },
@@ -80,13 +90,30 @@ try {
     assert.equal(response.status, 200);
     assert.match(await response.text(), /<svg /);
   }
+  const modulePreloads = new Map();
   for (const path of ["/", "/radar", "/radar/fontes", "/execucao", "/performance", "/experimentos", "/api/busca",
     "/lixeira", "/api/lixeira", "/api/execucao", "/api/integracoes/google/configuracao", "/api/performance", "/api/experimentos", "/api/sources", "/api/visao-geral", "/crm", "/carteira", "/conteudo", "/integracoes", "/api/store", "/api/crm", "/api/carteira", "/api/conteudo", "/api/integracoes"]) {
     const response = await call(path, { headers });
     assert.equal(response.status, 200, path);
     assert.equal(response.headers.get("cache-control"), "private, no-store", path);
-    await response.text();
+    const body = await response.text();
+    if (response.headers.get("content-type")?.includes("text/html")) {
+      for (const [tag] of body.matchAll(/<link\b[^>]*>/gi)) {
+        if (!/\srel=["']modulepreload["']/i.test(tag)) continue;
+        const href = tag.match(/\shref=["']([^"']+)["']/i)?.[1];
+        if (href && clientScriptPath.test(href) && !modulePreloads.has(href)) modulePreloads.set(href, path);
+      }
+    }
   }
+  assert(modulePreloads.size > 0, "Nenhum preload JavaScript encontrado nas páginas do HUB");
+  for (const [href, path] of modulePreloads) {
+    const message = `${path} anuncia ${href} no HTML`;
+    const response = await call(href, { headers });
+    assert.equal(response.status, 200, message);
+    assert.match(response.headers.get("content-type") ?? "", /javascript/, message);
+    assert((await response.text()).length > 0, message);
+  }
+  console.log(`Pages: ${modulePreloads.size} preloads JavaScript conferidos no artefato.`);
   const trash = await call("/api/lixeira", { headers });
   assert.equal(trash.status, 200);
   assert.equal((await trash.json()).enabled, false);
