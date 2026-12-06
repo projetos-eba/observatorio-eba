@@ -3,6 +3,7 @@ import { defineConfig } from "vite";
 import hostingConfig from "./.openai/hosting.json";
 import { readExecutionProfile } from "./scripts/execution-profile.mjs";
 import { configureToolEnvironment } from "./scripts/tool-environment.mjs";
+import { rscCssPreloads } from "./scripts/vite/rsc-css-preloads";
 import { sites } from "./scripts/vite/sites-vite-plugin";
 import { integrationRuntime } from "./scripts/vite/integration-schedule";
 import { connectorPreview } from "./scripts/vite/connector-preview-plugin.mjs";
@@ -57,6 +58,7 @@ export default defineConfig(async ({ command }) => {
     },
     plugins: [
       vinext(),
+      rscCssPreloads(),
       sites({ mockAuth: !managedLinux }),
       connectorPreview(),
       ...(integrations ? [integrations.plugin] : []),
