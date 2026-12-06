@@ -14,6 +14,7 @@ Workspace privado da EBA Aceleradora Digital. A equipe acompanha mídia paga e p
 | Conector Muse AI e Biblioteca Criativa | [Muse AI](docs/muse-ai.md) |
 | Rotas, APIs, dados e ambientes | [Arquitetura](docs/arquitetura.md) |
 | Contrato e fundação do segundo cérebro | [P01 · mapa de arquitetura e baseline](docs/p01-fundacao.md) |
+| Design system e formulários | [P02 · decisões e verificação](docs/p02-design-system.md) |
 | Tipografia, cores e componentes | [Identidade visual](docs/identidade-visual.md) |
 | Revisão de mudanças e merge | [Fluxo no GitHub](docs/publicar-no-github.md) |
 | Migrações, build e deploy de produção | [Cloudflare Pages](docs/cloudflare-pages.md) |

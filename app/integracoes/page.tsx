@@ -8,15 +8,11 @@ import {
   type FormEvent,
 } from "react";
 import {
-  ArrowLeft,
   ArrowRight,
   ArrowUpRight,
-  BookOpen,
-  ChartNoAxesCombined,
   Check,
   ChevronRight,
   Copy,
-  Link2,
   Plug,
   RefreshCw,
   X,
@@ -29,6 +25,8 @@ import { GoogleSources } from "./google-sources";
 import { googleConnectionsHref } from "../performance/model";
 import { guides } from "./guides";
 import { CommandButton } from "../workspace/command";
+import { CaptureButton } from "../workspace/capture";
+import { WorkspaceBrand, WorkspaceMobileNavigation, WorkspaceNavigation } from "../workspace/shell";
 import {
   cost,
   fmtDate,
@@ -512,59 +510,18 @@ export default function Integrations() {
       <a className="skip" href="#integration-main">
         Ir ao conteúdo
       </a>
-      <aside className="crm-side">
-        <a
-          className="brand-link"
-          href="/"
-          aria-label="EBA Growth, Observatório"
-        >
-          <span className="brand">
-            <span className="brand-eba">
-              eba<span>.</span>
-            </span>
-            <i />
-            <span className="brand-growth">GROWTH</span>
-          </span>
-        </a>
-        <nav aria-label="Workspace">
-          <span className="eyebrow">Workspace</span>
-          <a href="/integracoes" aria-current="page">
-            <Plug size={17} />
-            Integrações
-          </a>
-          <div className="crm-back">
-            <a href="/conteudo">
-              <BookOpen size={17} />
-              Hub de Conteúdo
-            </a>
-            <a href="/carteira?vista=contas">
-              <ChartNoAxesCombined size={17} />
-              Clientes
-            </a>
-            <a href="/crm">
-              <Link2 size={17} />
-              CRM comercial
-            </a>
-            <a href="/">
-              <ArrowLeft size={17} />
-              Observatório
-            </a>
-          </div>
-        </nav>
-        <div className="crm-ws">
-          <Plug size={18} />
-          <div>
-            <b>EBA Aceleradora</b>
-            <small>Workspace privado</small>
-          </div>
-        </div>
+      <aside className="crm-side hub-sidebar">
+        <WorkspaceBrand />
+        <WorkspaceNavigation current="/integracoes" canTrash={false} />
       </aside>
       <main className="crm-main" id="integration-main">
         <header className="crm-bar">
           <a href="/">Observatório</a>
           <ChevronRight size={14} />
           <b>Integrações</b>
+          <WorkspaceMobileNavigation current="/integracoes" canTrash={false} />
           <CommandButton compact />
+          <CaptureButton />
         </header>
         <div className="crm-inner integration-inner">
           <div className="crm-intro integration-intro">

@@ -11,7 +11,7 @@ type Result = { id: string; title: string; detail: string | null; kind: string; 
 const links = [
   ["Criar oportunidade", "/crm?acao=nova"],
   ["Registrar decisão", ""],
-  ["Visão geral", "/"],
+  ["Hoje", "/"],
   ["CRM comercial", "/crm"],
   ["Clientes", "/carteira?vista=contas"],
   ["Hub de Conteúdo", "/conteudo"],
@@ -26,7 +26,7 @@ const links = [
 export function CommandButton({ compact = false }: { compact?: boolean }) {
   return <button type="button" className={compact ? "crm-secondary workspace-command" : "crm-search workspace-search workspace-command"}
     aria-haspopup="dialog" aria-controls="workspace-command" aria-keyshortcuts="Meta+K Control+K" onClick={() => window.dispatchEvent(new Event("eba:command"))}>
-    <Search size={17} aria-hidden="true" /><span>{compact ? "Buscar" : "Buscar no workspace"}</span><kbd>⌘K</kbd>
+    <Search size={17} aria-hidden="true" /><span>{compact ? "Buscar" : "Buscar no HUB EBA"}</span><kbd>⌘K</kbd>
   </button>;
 }
 
