@@ -125,12 +125,6 @@
 .guide-box li + li {
   margin-top: 5px;
 }
-.connection-confirm-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-inline);
-}
 .integration-steps {
   display: flex;
   align-items: center;
@@ -254,8 +248,9 @@
 .google-connect-flow details { margin-block: .65rem; }
 .google-connect-flow summary { cursor: pointer; }
 .google-setup { border-left: 3px solid #a4bd62; padding: var(--space-inline) var(--space-flow); background: #1c2b1a; }
+.google-source-confirmation { flex: 0 0 100%; }
 .google-source-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem var(--space-inline); }
-.google-sources .integration-data-row { align-items: start; flex-wrap: wrap; gap: .65rem; }
+.google-sources .integration-data-row { align-items: start; flex-wrap: wrap; gap: var(--space-inline); }
 .google-sources .integration-data-row small { overflow-wrap: anywhere; }
 
 .google-guide-steps { display: grid; gap: var(--space-panel); margin: var(--space-section) 0; padding-left: 1.45rem; }

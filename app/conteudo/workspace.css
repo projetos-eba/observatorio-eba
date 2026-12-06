@@ -98,8 +98,8 @@
 .hub-home-grid {
   display: grid;
   grid-template-columns: 1.5fr 1fr;
-  gap: var(--space-panel);
-  margin-top: var(--space-panel);
+  gap: var(--space-section);
+  margin-top: var(--space-section);
 }
 .hub-section {
   display: flex;
@@ -119,7 +119,7 @@
   background: #131d15;
   border: 1px solid var(--stroke);
   border-radius: 8px;
-  padding: 16px;
+  padding: var(--space-panel);
   min-width: 0;
 }
 .hub-empty {
@@ -203,8 +203,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 11px;
-  padding: 10px 0;
+  gap: var(--space-inline);
+  min-height: var(--eba-row-min);
+  padding: var(--space-12) 0;
   border-bottom: 1px solid var(--stroke);
   font-size: 13px;
 }

@@ -88,13 +88,15 @@ export function GoogleSources({ company, provider, result, showSetup }: { compan
             onClick={() => void manage("sync", row.id)}>Sincronizar</button>}
           {data.admin && !!(row.connected || row.googleShared) && disconnect !== row.id && <button type="button" className="crm-secondary" disabled={!!busy}
             onClick={() => setDisconnect(row.id)}>Desconectar</button>}
-          {disconnect === row.id && <>
-            <span>Encerrar a coleta desta conta?</span>
+        </div>
+        {disconnect === row.id && <div className="google-source-confirmation">
+          <p>Encerrar a coleta desta conta?</p>
+          <div className="eba-confirm-actions">
             <button type="button" className="crm-secondary" disabled={!!busy} onClick={() => setDisconnect("")}>Cancelar</button>
             <DeleteButton label={"Confirmar desconexão de " + row.name} disabled={!!busy}
               onClick={() => void manage("disconnect", row.id)} />
-          </>}
-        </div>
+          </div>
+        </div>}
       </article>)}
     </div>}
   </section>;

@@ -97,10 +97,12 @@ export function MuseIntegration() {
             <div className="bc-form">
               <p>Chave ativa desde {fmtDate(key.created)}</p>
               {confirm ? (
-                <div className="bc-actions">
-                  <span>Revogar a chave de acesso ativa?</span>
-                  <button type="button" className="crm-secondary" disabled={busy} onClick={() => setConfirm(false)}>Cancelar</button>
-                  <DeleteButton label="Confirmar revogação" disabled={busy} onClick={() => void change("revoke")} />
+                <div>
+                  <p>Revogar a chave de acesso ativa?</p>
+                  <div className="eba-confirm-actions">
+                    <button type="button" className="crm-secondary" disabled={busy} onClick={() => setConfirm(false)}>Cancelar</button>
+                    <DeleteButton label="Confirmar revogação" disabled={busy} onClick={() => void change("revoke")} />
+                  </div>
                 </div>
               ) : (
                 <button type="button" className="crm-secondary" disabled={busy} onClick={() => setConfirm(true)}>Revogar chave</button>
