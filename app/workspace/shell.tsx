@@ -3,7 +3,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
-  BookOpen, ChartNoAxesCombined, ChevronDown, ClipboardList, FlaskConical, Handshake,
+  BookOpen, BriefcaseBusiness, ChartNoAxesCombined, ChevronDown, ClipboardList, FlaskConical, Handshake,
   House, Layers3, Menu, PanelLeft, Plug, Radar, Target, Trash2, UsersRound, Video,
 } from "lucide-react";
 
@@ -52,6 +52,7 @@ export function WorkspaceNavigation({ current, canTrash, children }: { current: 
         const subsections = children || (current === "/crm" && crmViews.map(([label, href]) => <a key={href} href={href}>{label}</a>));
         return <div key={href}>
           <a href={href} aria-current={active ? "page" : undefined}><Icon size={19} aria-hidden="true" />{title}</a>
+          {active && current === "/" && <CaptureButton className="today-side-capture" label="Captura rápida" />}
           {active && subsections && <details className="hub-module-nav">
             <summary>Vistas <ChevronDown size={14} aria-hidden="true" /></summary>
             {subsections}
@@ -100,7 +101,7 @@ export function WorkspaceShell({ current, name, title: pageTitle, canTrash, chil
   }, [menu]);
   const title = pageTitle || (current === "/" ? "Hoje" : current === "/crm" ? "CRM comercial" : "Clientes");
   const initials = name?.split("@")[0].split(/[ ._-]+/).map((word) => word[0]).slice(0, 2).join("").toUpperCase();
-  return <div className="crm-space eba-operation" onKeyDown={(event) => {
+  return <div className="crm-space eba-operation" data-today={current === "/" || undefined} onKeyDown={(event) => {
     if (menu && event.key === "Escape" && !event.defaultPrevented) {
       setMenu(false);
       menuToggle.current?.focus();
@@ -119,6 +120,7 @@ export function WorkspaceShell({ current, name, title: pageTitle, canTrash, chil
           {current === "/carteira" ? <a className="workspace-crumb-parent" href="/carteira?vista=contas">Clientes</a> : <span className="workspace-crumb-parent">HUB EBA</span>}<span aria-hidden="true">/</span><b>{title}</b>
         </div>
         <CommandButton />
+        {current === "/" && <span className="today-workspace"><BriefcaseBusiness size={20} aria-hidden="true" /><span><small>Workspace</small><b>EBA Growth</b></span></span>}
         <CaptureButton />
         {initials && <span className="workspace-avatar" title={name} aria-label={name}>{initials}</span>}
       </header>

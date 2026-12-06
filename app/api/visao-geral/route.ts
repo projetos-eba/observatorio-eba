@@ -28,7 +28,9 @@ export async function GET(request: Request) {
     const accounts = accountScope(session, "a.company");
     const decisions = accountScope(session, "p.company");
     const brands = (await brandsFor(session)).filter((brand) => brand.active && !brand.archivedAt);
-    const [member, goal, book, returns, crm, handoffs, pico, pieces] = await db.batch<Record<string, unknown>>([
+    const visibleBrands = JSON.stringify(brands.map((brand) => brand.id));
+    const tasks = accountScope(session, "t.company");
+    const [member, goal, book, returns, crm, handoffs, pico, pieces, work, editorial, study, activeClients] = await db.batch<Record<string, unknown>>([
       db.prepare("SELECT name FROM crm_members WHERE id=?").bind(session.id),
       db.prepare("SELECT week,target FROM workspace_return_goals WHERE member=? AND week IN (?,?)").bind(session.id, week, currentWeek),
       db.prepare(`SELECT COUNT(DISTINCT a.company) clients, SUM(d.monthly) monthly
@@ -65,7 +67,27 @@ export async function GET(request: Request) {
         AND json_extract(p.data,'$.status') NOT IN ('Publicada','Avaliada')
         AND (json_extract(e.data,'$.due') BETWEEN '0001-01-01' AND ? OR json_extract(p.data,'$.status')='Revisão')
         AND NOT EXISTS (SELECT 1 FROM hub_entries newer WHERE newer.brand=p.brand AND newer.kind=p.kind
-          AND newer.id=p.id AND newer.version>p.version)`).bind(JSON.stringify(brands.map((brand) => brand.id)), until),
+          AND newer.id=p.id AND newer.version>p.version)`).bind(visibleBrands, until),
+      db.prepare(`SELECT t.id,t.title,t.due,t.status,t.company,c.name client
+        FROM delivery_tasks t JOIN crm_companies c ON c.id=t.company
+        WHERE ${tasks.sql} AND ${activeClient("t.company")} AND t.owner=?
+          AND ((t.status<>'Concluída' AND t.due<=?) OR (t.status='Concluída' AND t.completed=?))
+        ORDER BY (t.status='Concluída'),t.due,t.id LIMIT 5`).bind(...tasks.args, session.id, day, day),
+      db.prepare(`SELECT p.id,p.brand,json_extract(e.data,'$.title') title,json_extract(p.data,'$.status') status
+        FROM hub_entries p JOIN hub_entries e ON e.brand=p.brand AND e.id=p.id AND e.kind='edition'
+          AND e.version=json_extract(p.data,'$.edition')
+        WHERE p.kind='piece' AND p.brand IN (SELECT value FROM json_each(?)) AND ${activeItem("piece", "p.id", "p.brand")}
+          AND NOT EXISTS (SELECT 1 FROM hub_entries newer WHERE newer.brand=p.brand AND newer.kind=p.kind AND newer.id=p.id AND newer.version>p.version)
+        ORDER BY p.version DESC,p.id LIMIT 4`).bind(visibleBrands),
+      db.prepare(`SELECT m.id,m.brand,m.title,m.kind FROM creative_materials m
+        WHERE m.brand IN (SELECT value FROM json_each(?)) AND ${activeItem("material", "m.id", "m.brand")}
+          AND coalesce(json_extract(m.data,'$.knowledge.status'),'')<>'pending_review'
+          AND NOT EXISTS (SELECT 1 FROM creative_materials newer WHERE newer.brand=m.brand AND newer.id=m.id AND newer.version>m.version)
+        ORDER BY (m.kind='Estudo') DESC,m.created DESC,m.id LIMIT 1`).bind(visibleBrands),
+      db.prepare(`WITH recent AS (SELECT a.company,c.name,a.since FROM crm_accounts a JOIN crm_companies c ON c.id=a.company
+        WHERE ${accounts.sql} AND ${activeClient("a.company")} ORDER BY a.since DESC,a.company LIMIT 3)
+        SELECT r.company id,r.name,count(t.id) total,count(t.id) FILTER (WHERE t.status='Concluída') completed
+        FROM recent r LEFT JOIN delivery_tasks t ON t.company=r.company GROUP BY r.company,r.name,r.since ORDER BY r.since DESC,r.company`).bind(...accounts.args),
     ]);
     const names = new Map(brands.map((brand) => [brand.id, brand.name]));
     const items: Commitment[] = [];
@@ -118,6 +140,10 @@ export async function GET(request: Request) {
       returns: count, goal: target, recommendation, week, end, today: day,
       commitments: items.filter((item) => item.date >= week && item.date <= end),
       priorities: priorities.map(({ item }) => item),
+      work: work.results as Overview["work"],
+      editorial: editorial.results as Overview["editorial"],
+      study: (study.results[0] as Overview["study"]) ?? null,
+      activeClients: activeClients.results as Overview["activeClients"],
     };
     return reply({ ...overview, canTrash: session.admin && trashEnabled() });
   } catch {

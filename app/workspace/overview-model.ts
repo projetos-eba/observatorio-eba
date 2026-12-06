@@ -1,3 +1,5 @@
+import type { Task } from "../execucao/model";
+
 export const defaultReturnGoal = 8;
 
 export type Commitment = {
@@ -26,11 +28,8 @@ export type Overview = {
   today: string;
   commitments: Commitment[];
   priorities: Commitment[];
-};
-
-export const commitmentAction: Record<Commitment["kind"], string> = {
-  return: "Registrar retorno",
-  handoff: "Abrir oportunidade",
-  decision: "Abrir decisão",
-  piece: "Ver peça",
+  work: (Pick<Task, "id" | "title" | "due" | "status" | "company"> & { client: string })[];
+  editorial: { id: string; brand: string; title: string; status: string }[];
+  study: { id: string; brand: string; title: string; kind: string } | null;
+  activeClients: { id: string; name: string; total: number; completed: number }[];
 };
