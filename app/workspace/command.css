@@ -33,6 +33,7 @@
 .workspace-search-shortcuts { margin-top: .55rem; }
 .workspace-search-shortcuts summary { cursor: pointer; min-height: 44px; padding: .55rem .3rem; }
 .workspace-search-preview h3 { overflow-wrap: anywhere; margin: .3rem 0; }
+.workspace-search-preview h3:focus { outline: none; }
 .workspace-search-preview p { color: var(--eba-color-muted); overflow-wrap: anywhere; }
 .workspace-record-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .workspace-search-preview > a.crm-primary { display: inline-flex; margin-top: .8rem; background: var(--hub-accent); color: var(--eba-color-background); }
