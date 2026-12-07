@@ -25,6 +25,7 @@ import { Planning } from "./biblioteca/planning";
 import { ReadyAnalyses } from "./biblioteca/ai-panel";
 import { HubForm, type Dialog } from "./forms";
 import { nameUrl, type HubData } from "./model";
+import { AccentSurface } from "../workspace/accent-surface";
 import "../crm/workspace.css";
 import "./workspace.css";
 
@@ -223,6 +224,7 @@ export default function HubPage() {
   ));
   const hub = data?.brand.id === loc.brand ? data : null;
   const intro = !loc.selected;
+  const Intro = view.id === "biblioteca" || view.id === "guia" ? AccentSurface : "div";
   return (
     <div className="crm-space hub">
       <a href="#hub-content" className="skip">
@@ -267,7 +269,7 @@ export default function HubPage() {
             {links}
           </nav>
           {intro && !(loc.view === "hoje" && hub?.brand.active) && (
-            <div className="crm-intro hub-intro" data-eba-surface={view.id === "biblioteca" || view.id === "guia" ? "soft-light" : undefined}>
+            <Intro className="crm-intro hub-intro">
               <div>
                 <span className="eyebrow">
                   <span className="crm-light" />{" "}
@@ -288,7 +290,7 @@ export default function HubPage() {
                   Novo briefing
                 </button>
               )}
-            </div>
+            </Intro>
           )}
           {login && (
             <section className="crm-access">

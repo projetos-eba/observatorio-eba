@@ -1,5 +1,7 @@
 "use client";
 
+import { AccentSurface } from "../workspace/accent-surface";
+
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { ArrowRight, ChevronDown, GripVertical, Inbox } from "lucide-react";
 import { businessDay, dateLabel, money, stageDays, stages, today, type Deal, type DealStage, type State } from "./model";
@@ -98,7 +100,7 @@ export function JourneyBoard({ state, list, open, schedule, move, moving }: Acti
 
   return <>
     {!list.length && <p className="journey-empty" role="status">Nenhuma oportunidade em aberto corresponde à seleção.</p>}
-    <div className="journey-board" role="region" aria-label="Quadro de oportunidades" tabIndex={0}>
+    <AccentSurface tone="quiet" className="journey-board" aria-label="Quadro de oportunidades" tabIndex={0}>
       {columns.map(({ stage, cards }) => {
         const shown = expanded[stage] ?? stage === firstFilled;
         return <section className="journey-lane" key={stage} aria-label={stage} data-open={shown}
@@ -137,7 +139,7 @@ export function JourneyBoard({ state, list, open, schedule, move, moving }: Acti
           </div>
         </section>;
       })}
-    </div>
+    </AccentSurface>
   </>;
 }
 

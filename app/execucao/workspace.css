@@ -34,8 +34,8 @@
 .delivery-panel li + li { margin-top: .5rem; }
 .delivery-linked-decision { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-inline); }
 .delivery-panel > :last-child { margin-bottom: 0; }
-.delivery-kanban { display: grid; grid-template-columns: repeat(4, minmax(220px, 1fr)); gap: var(--space-section); overflow-x: auto; }
-.delivery-kanban > .delivery-panel { margin-block: .25rem var(--space-flow); }
+.delivery-kanban { display: grid; grid-template-columns: repeat(4, minmax(220px, 1fr)); gap: var(--space-section); overflow-x: auto; padding: var(--space-inline); scroll-padding-inline: var(--space-inline); }
+.delivery-kanban > .delivery-panel { margin-block: 0; }
 .delivery-card { padding: var(--space-inline); margin-block: var(--space-inline); border: 1px solid var(--line, var(--eba-color-border)); border-radius: 8px; }
 .delivery-card h3 { font-size: .98rem; margin: 0 0 var(--space-4); }
 .delivery-card .delivery-form { display: grid; }

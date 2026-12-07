@@ -1,6 +1,8 @@
 /* eslint-disable @next/next/no-html-link-for-pages -- Use native navigation for the Cloudflare Pages build. */
 "use client";
 
+import { AccentSurface } from "../workspace/accent-surface";
+
 import { CommandButton } from "../workspace/command";
 import { CaptureButton } from "../workspace/capture";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -335,7 +337,7 @@ export default function PortfolioPage() {
             <>
               {view === "pauta" && (
                 <>
-                  <section className="portfolio-pulse">
+                  <AccentSurface tone="quiet" className="portfolio-pulse" aria-label="Resumo da pauta">
                     <div>
                       <span className="eyebrow">Contas na pauta</span>
                       <b>
@@ -364,7 +366,7 @@ export default function PortfolioPage() {
                         </a>
                       )}
                     </div>
-                  </section>
+                  </AccentSurface>
                   {!closed && (
                     <div className="portfolio-actions">
                       <button

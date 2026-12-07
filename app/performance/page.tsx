@@ -1,5 +1,7 @@
 "use client";
 
+import { AccentSurface } from "../workspace/accent-surface";
+
 import { useEffect, useState, type FormEvent } from "react";
 import { dateLabel, offsetDay, today } from "../crm/model";
 import { accessDenied, workspaceError, writeWorkspace, type WorkspaceRequestError } from "../workspace/http";
@@ -186,7 +188,7 @@ export default function PerformancePage() {
         <div><dt>Fontes conectadas</dt><dd>{format(sourceCount)}</dd></div>
         <div><dt>Oportunidades no CRM</dt><dd>{format(visibleAccounts.reduce((total, account) => total + (opportunities.get(account.id) || 0), 0))}</dd></div>
       </dl>}
-      <section className="delivery-panel performance-results" id="resumo-performance"><h2>Comparativo por cliente</h2><p>{dateLabel(data.from)} a {dateLabel(data.through)}</p>
+      <AccentSurface tone="quiet" className="delivery-panel performance-results" id="resumo-performance"><h2>Comparativo por cliente</h2><p>{dateLabel(data.from)} a {dateLabel(data.through)}</p>
         {prior.data && <p>Período anterior · {dateLabel(prior.data.from)} a {dateLabel(prior.data.through)}</p>}
         {prior.error && <p role="alert">{prior.error.message} <button onClick={prior.refresh}>Tentar novamente</button></p>}
         {!data.accounts.length && <p>Nenhuma conta disponível. <a href="/crm?vista=funil">Abrir funil</a></p>}
@@ -226,7 +228,7 @@ export default function PerformancePage() {
           </div>
           </>}
         </details>}
-      </section>
+      </AccentSurface>
       {selectedSource && dailyMetric && <section className="delivery-panel"><h2>Evolução diária</h2>
         <label>Indicador <select value={dailyMetric} onChange={event => setRequestedMetric(event.target.value as Metric)}>
           {dailyMetrics.map(metric => <option key={metric} value={metric}>{catalog[metric].name}</option>)}

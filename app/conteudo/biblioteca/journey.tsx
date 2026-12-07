@@ -17,6 +17,7 @@ import {
   Zap,
 } from "lucide-react";
 import { nameUrl, type HubData } from "../model";
+import { AccentSurface, accentWaves } from "../../workspace/accent-surface";
 import type { Dialog } from "../forms";
 import { MaterialPreview } from "./catalog";
 import { path, useData, type List } from "./client";
@@ -110,12 +111,12 @@ export function CreativeStart({ hub }: { hub: HubData }) {
     videos.data?.items.find((item) => item.preview);
   return (
     <div className="bc-home">
-      <section className="bc-home-hero" data-eba-surface="accent">
+      <AccentSurface className="bc-home-hero" artwork={accentWaves} aria-labelledby="creative-start-title">
         <div>
           <p className="bc-tag">
             <BookOpen size={17} /> Hub de Conteúdo
           </p>
-          <h1>
+          <h1 id="creative-start-title">
             Da ideia à <em>pauta.</em>
           </h1>
           <p>
@@ -147,7 +148,7 @@ export function CreativeStart({ hub }: { hub: HubData }) {
             <Clapperboard size={40} />
           </div>
         )}
-      </section>
+      </AccentSurface>
       <nav className="bc-start-links" aria-label="Por onde começar">
         {[
           [

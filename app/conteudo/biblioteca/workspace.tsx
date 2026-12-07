@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { ArchiveAction } from "../../lixeira/archive-action";
+import { AccentSurface } from "../../workspace/accent-surface";
 import { DeleteButton } from "@/components/ui/delete-button";
 import {
   Catalog,
@@ -553,12 +554,12 @@ export function CreativeLibrary({
           {focus.id && !item && !detail.error && <p>Carregando material…</p>}
           {item && (
             <>
-              <header className="bc-detail-hero">
+              <AccentSurface tone="quiet" className="bc-detail-hero" aria-labelledby="bc-detail-title">
                 <p className="bc-tag">
                   <BookOpen size={18} /> {item.topic || item.kind}
                   {item.profile && " · " + item.profile}
                 </p>
-                <h1>{item.title}</h1>
+                <h1 id="bc-detail-title">{item.title}</h1>
                 <p className="bc-detail-meta">
                   Versão {item.version}
                   {item.byline && " · " + item.byline}
@@ -591,7 +592,7 @@ export function CreativeLibrary({
                       onArchived={() => { setMode("view"); refresh((value) => value + 1); }} />}
                   {materialReadOnly && <span role="status">Material arquivado · somente leitura.</span>}
                 </div>
-              </header>
+              </AccentSurface>
               {!materialReadOnly && mode === "edit" && (
                 <div ref={form}>
                   <MaterialForm

@@ -2,13 +2,39 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronLeft, ChevronRight, LayoutGrid } from "lucide-react";
+import Image from "next/image";
 
 const shortcuts = [
-  { label: "Nova oportunidade", href: "/crm?acao=nova", art: "/atalhos/nova-oportunidade.webp" },
-  { label: "Abrir execução", href: "/execucao", art: "/atalhos/execucao.webp" },
-  { label: "Abrir carteira", href: "/carteira?vista=contas", art: "/atalhos/carteira.webp" },
-  { label: "Abrir conteúdo", href: "/conteudo", art: "/atalhos/conteudo.webp" },
-  { label: "Abrir biblioteca", href: "/conteudo?vista=biblioteca", art: "/atalhos/biblioteca.webp" },
+  {
+    label: "Nova oportunidade",
+    description: "Registre e comece a acompanhar uma nova oportunidade de negócio.",
+    href: "/crm?acao=nova",
+    art: "/atalhos/nova-oportunidade.webp",
+  },
+  {
+    label: "Abrir execução",
+    description: "Acesse suas tarefas em execução e acompanhe o progresso.",
+    href: "/execucao",
+    art: "/atalhos/execucao.webp",
+  },
+  {
+    label: "Abrir carteira",
+    description: "Acesse e gerencie suas carteiras de clientes.",
+    href: "/carteira?vista=contas",
+    art: "/atalhos/carteira.webp",
+  },
+  {
+    label: "Abrir conteúdo",
+    description: "Acesse e edite materiais, aulas e outros conteúdos da sua biblioteca.",
+    href: "/conteudo",
+    art: "/atalhos/conteudo.webp",
+  },
+  {
+    label: "Abrir biblioteca",
+    description: "Acesse seus materiais, estudos e conteúdos organizados.",
+    href: "/conteudo?vista=biblioteca",
+    art: "/atalhos/biblioteca.webp",
+  },
 ];
 const initialIndex = 2;
 const mobileLayout = "(max-width: 780px)";
@@ -77,14 +103,15 @@ export function TodayShortcuts() {
       </div>
     </div>
     <ul className="today-shortcut-deck" ref={list} onScroll={(event) => updateActive(event.currentTarget)}>
-      {shortcuts.map(({ label, href, art }, index) =>
+      {shortcuts.map(({ label, description, href, art }, index) =>
         <li key={href} data-position={index === active ? "center" : index < active ? "left" : "right"}>
-          <a href={href} onKeyDown={(event) => handleArrow(event, index)} onFocus={(event) => {
+          <a href={href} aria-describedby={`today-shortcut-description-${index}`} onKeyDown={(event) => handleArrow(event, index)} onFocus={(event) => {
             if (list.current && matchMedia(mobileLayout).matches && event.currentTarget.matches(":focus-visible")) centerCard(list.current, index);
           }}>
-            <span className="sr-only">{label}</span>
-            <span className="today-shortcut-art" aria-hidden="true" style={{ backgroundImage: `url(${art})` }} />
+            <span className="sr-only today-shortcut-label">{label}</span>
+            <Image className="today-shortcut-art" src={art} alt="" fill unoptimized style={{ objectFit: "contain" }} />
           </a>
+          <span className="sr-only" id={`today-shortcut-description-${index}`}>{description}</span>
         </li>)}
     </ul>
   </nav>;

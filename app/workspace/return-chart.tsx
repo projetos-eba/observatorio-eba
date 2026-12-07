@@ -12,7 +12,7 @@ export function ReturnChart({ days: series, today }: { days: Overview["returnsBy
   const gradient = useId();
   const past = series.filter(({ date }) => date <= today);
   const maximum = Math.max(1, ...past.map(({ count }) => count));
-  const xAt = (index: number) => inset + index * (width - 2 * inset) / 6;
+  const xAt = (index: number) => (index + .5) * width / days.length;
   const yAt = (count: number) => plotBottom - count * (plotBottom - inset) / maximum;
   const points = past.map(({ count }, index) => ({ x: xAt(index), y: yAt(count) }));
   const first = points[0];
@@ -33,16 +33,17 @@ export function ReturnChart({ days: series, today }: { days: Overview["returnsBy
         <defs>
           <linearGradient id={gradient} x2="0%" y2="100%">
             <stop className="today-chart-fill" offset="0%" />
+            <stop className="today-chart-fill-mid" offset="53%" />
             <stop className="today-chart-fade" offset="100%" />
           </linearGradient>
         </defs>
         {days.map((day, index) => <line key={day} className="today-chart-grid" x1={xAt(index)} x2={xAt(index)} y1={inset} y2={plotBottom} />)}
-        <line className="today-chart-grid" x1={inset} x2={width - inset} y1={plotBottom} y2={plotBottom} />
-        {area && <path d={area} fill={`url(#${gradient})`} />}
+        <line className="today-chart-grid" x1={0} x2={width} y1={plotBottom} y2={plotBottom} />
+        {area && <path className="today-chart-area" d={area} fill={`url(#${gradient})`} />}
         {line && <path className="today-chart-line" d={line} vectorEffect="non-scaling-stroke" />}
       </svg>
       {points.map(({ x, y }, index) => <span className="today-chart-point" key={past[index].date}
-        data-latest={index === points.length - 1 || undefined}
+        data-current={past[index].date === today || undefined}
         style={{ left: `${x / width * 100}%`, top: `${y / height * 100}%` }} />)}
     </div>
     <div className="today-chart-days" aria-hidden="true">{series.map(({ date }, index) => <span key={date} data-current={date === today || undefined}>{days[index]}</span>)}</div>
