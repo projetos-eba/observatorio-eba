@@ -10,6 +10,7 @@ import { monday } from "./carteira/model";
 import { dateLabel, money, offsetDay } from "./crm/model";
 import { workspaceError, writeWorkspace } from "./workspace/http";
 import { useWorkspaceQuery } from "./workspace/use-query";
+import { AccentSurface } from "./workspace/accent-surface";
 import { CaptureButton, taskCapturedEvent } from "./workspace/capture";
 import { WorkspaceShell } from "./workspace/shell";
 import { TodayShortcuts } from "./workspace/today-shortcuts";
@@ -22,6 +23,7 @@ import "./workspace/today.css";
 const periods = [[0, "Esta semana"], [1, "Próxima semana"], [-1, "Semana passada"], [-2, "Há 2 semanas"], [-3, "Há 3 semanas"]] as const;
 const pulseDates = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", timeZone: "UTC" });
 const calendarDate = new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const pulseArtwork = "/hoje/pulso-ondas.webp";
 
 function Panel({ id, title, description, icon: Icon, action, children }: {
   id: string;
@@ -158,7 +160,7 @@ function WeeklyPulse({ initial }: { initial: Overview }) {
       setStatus({ saving: false, error: workspaceError(problem, "Não foi possível salvar a meta.").message, notice: "" });
     }
   }
-  return <section className="today-pulse" data-eba-surface="accent" aria-labelledby="today-pulse-title">
+  return <AccentSurface className="today-pulse" artwork={pulseArtwork} aria-labelledby="today-pulse-title">
     <div className="today-pulse-grid" aria-busy={loading}>
       <div className="today-pulse-story">
         <header>
@@ -168,10 +170,10 @@ function WeeklyPulse({ initial }: { initial: Overview }) {
         {selected ? <ReturnChart days={selected.returnsByDay} today={initial.today} /> : <div className="today-placeholder" aria-hidden="true" />}
       </div>
       {selected ? <dl className="today-pulse-metrics">
-        <div data-eba-surface="standard"><UsersRound size={20} aria-hidden="true" /><dt>Clientes ativos</dt><dd>{selected.clients}</dd></div>
-        <div data-eba-surface="standard"><CalendarDays size={20} aria-hidden="true" /><dt>Compromissos na semana</dt><dd>{selected.commitments.length}</dd></div>
-        <div data-eba-surface="standard"><Wallet size={20} aria-hidden="true" /><dt>Receita recorrente</dt><dd>{money(selected.monthly)}</dd></div>
-        <div data-eba-surface="standard"><Target size={20} aria-hidden="true" /><dt>Meta de retornos</dt><dd>{selected.returns} / {goal}<small> · {percent}%</small></dd></div>
+        <div data-eba-surface="soft-light"><UsersRound size={20} aria-hidden="true" /><dt>Clientes ativos</dt><dd>{selected.clients}</dd></div>
+        <div data-eba-surface="soft-light"><CalendarDays size={20} aria-hidden="true" /><dt>Compromissos na semana</dt><dd>{selected.commitments.length}</dd></div>
+        <div data-eba-surface="soft-light"><Wallet size={20} aria-hidden="true" /><dt>Receita recorrente</dt><dd>{money(selected.monthly)}</dd></div>
+        <div data-eba-surface="soft-light"><Target size={20} aria-hidden="true" /><dt>Meta de retornos</dt><dd>{selected.returns} / {goal}<small> · {percent}%</small></dd></div>
       </dl> : <div className="today-placeholder" aria-hidden="true" />}
     </div>
     <details className="today-week" onToggle={(event) => setOpenEvents(event.currentTarget.open || offset !== 0)}>
@@ -193,7 +195,7 @@ function WeeklyPulse({ initial }: { initial: Overview }) {
         {status.notice && <p role="status">{status.notice}</p>}
       </div>
     </details>
-  </section>;
+  </AccentSurface>;
 }
 
 export default function Home() {
@@ -229,9 +231,9 @@ export default function Home() {
     {error && <div className="today-error" role="alert"><p>{error.message}</p>{error.status === 401
       ? <a className="crm-secondary" href="/signin-with-chatgpt?return_to=%2F">Entrar</a>
       : <button className="crm-secondary" type="button" onClick={refresh}>Tentar novamente</button>}</div>}
-    {overview ? <WeeklyPulse initial={overview} /> : loading && <section className="today-pulse" data-eba-surface="accent" aria-busy="true" aria-label="Pulso da semana">
+    {overview ? <WeeklyPulse initial={overview} /> : loading && <AccentSurface className="today-pulse" artwork={pulseArtwork} aria-busy="true" aria-label="Pulso da semana">
       <h2>Pulso da semana</h2><p role="status">Carregando dados do workspace…</p><div className="today-placeholder" aria-hidden="true" />
-    </section>}
+    </AccentSurface>}
     <TodayShortcuts />
     {(overview || loading) && <OverviewPanels overview={overview} loading={loading} />}
   </WorkspaceShell>;

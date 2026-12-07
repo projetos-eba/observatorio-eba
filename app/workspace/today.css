@@ -231,16 +231,17 @@
   width: var(--eba-button-height);
   height: var(--eba-button-height);
   border-radius: 10px;
-  border: 1px solid var(--hub-control-line);
+  border: 1px solid color-mix(in srgb, var(--hub-accent) 54%, var(--hub-line));
   color: var(--hub-accent);
-  background: var(--hub-selected);
+  background: linear-gradient(150deg, var(--hub-selected), var(--hub-bg));
 }
 .today-chart { display: grid; grid-template-columns: auto minmax(0, 1fr); min-width: 0; margin: 0; }
 .today-chart-scale { display: flex; flex-direction: column; justify-content: space-between; padding: var(--space-4) var(--space-4) var(--space-8) 0; color: var(--hub-ink); font-size: 11px; }
 .today-chart-plot { position: relative; min-width: 0; height: clamp(76px, 10vw, 120px); }
 .today-chart-plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.today-chart-grid { stroke: var(--hub-control-line); opacity: .45; vector-effect: non-scaling-stroke; }
-.today-chart-fill { stop-color: var(--hub-accent); stop-opacity: .34; }
+.today-chart-grid { stroke: var(--hub-control-line); opacity: .42; vector-effect: non-scaling-stroke; }
+.today-chart-fill { stop-color: var(--hub-accent); stop-opacity: .5; }
+.today-chart-fill-mid { stop-color: var(--hub-accent); stop-opacity: .22; }
 .today-chart-fade { stop-color: var(--hub-accent); stop-opacity: 0; }
 .today-chart-line {
   fill: none;
@@ -255,16 +256,19 @@
   width: 7px;
   height: 7px;
   transform: translate(-50%, -50%);
-  border: 1px solid var(--hub-bg);
+  border: 1px solid var(--hub-accent);
   border-radius: 50%;
-  background: var(--hub-accent);
+  background: var(--hub-ink);
+  box-shadow: 0 0 5px var(--eba-accent-halo);
 }
-.today-chart-point[data-latest] {
-  width: 10px;
-  height: 10px;
-  box-shadow: 0 0 0 2px var(--hub-accent), 0 0 12px 3px var(--eba-accent-halo);
+.today-chart-point[data-current] {
+  width: 11px;
+  height: 11px;
+  outline: 1px solid var(--hub-accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 10px 3px var(--eba-accent-halo);
 }
-.today-chart-days { grid-column: 2; display: flex; justify-content: space-between; color: var(--hub-ink); font-size: 11px; padding-block-start: var(--space-4); }
+.today-chart-days { grid-column: 2; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; color: var(--hub-ink); font-size: 11px; padding-block-start: var(--space-4); }
 .today-chart-days [data-current] { font-weight: 750; color: var(--hub-accent); }
 .today-pulse-metrics {
   display: grid;
@@ -274,7 +278,7 @@
   padding-inline-start: var(--space-panel);
   border-inline-start: 1px solid var(--hub-line);
 }
-.today-pulse-metrics > div { display: grid; align-content: start; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-4) var(--space-8); padding: var(--space-12); border-radius: 10px; }
+.today-pulse-metrics > div { --eba-glass-shadow: inset 0 1px rgb(255 255 255 / 4%); display: grid; align-content: start; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-4) var(--space-8); padding: var(--space-12); border-radius: 10px; }
 .today-pulse-metrics svg { grid-row: 1; color: var(--hub-accent); }
 .today-pulse-metrics dd { min-width: 0; grid-row: 1; grid-column: 2; margin: 0; color: var(--hub-accent); font-size: clamp(16px, 1.7vw, 24px); font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
 .today-pulse-metrics dt { grid-column: 2; color: var(--hub-muted); font-size: 12px; line-height: 1.3; }
@@ -324,9 +328,13 @@
   .today-pulse-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (max-width: 780px) {
-  .today-pulse { --eba-accent-beam-anchor: 62%; }
+  .today-pulse {
+    --eba-accent-art-width: max(134%, 510px);
+    --eba-accent-art-inset: -4%;
+    --eba-accent-art-opacity: .7;
+  }
   .today-pulse-story header { gap: var(--space-8); margin-block-end: var(--space-8); }
-  .today-pulse-icon { width: 36px; height: 36px; border-color: var(--eba-color-muted); }
+  .today-pulse-icon { width: 36px; height: 36px; }
   .today-pulse-icon svg { width: 20px; height: 20px; }
   .today-chart-plot { height: clamp(78px, 21vw, 110px); }
   .today-pulse-metrics { border-block-start: 1px solid var(--hub-line); padding-block-start: var(--space-8); }
@@ -353,6 +361,7 @@
     white-space: normal;
   }
   .today-chart-line, .today-chart-grid { stroke: CanvasText; filter: none; }
-  .today-chart-point { border: 0; background: CanvasText; forced-color-adjust: none; }
-  .today-chart-point[data-latest] { outline: 1px solid Highlight; box-shadow: none; }
+  .today-chart-area { display: none; }
+  .today-chart-point { border: 0; background: CanvasText; box-shadow: none; forced-color-adjust: none; }
+  .today-chart-point[data-current] { outline-color: Highlight; }
 }
