@@ -28,11 +28,6 @@ const groups = [
     { title: "Performance", href: "/performance", icon: ChartNoAxesCombined },
   ] },
 ];
-const crmViews = [
-  ["Fila de retornos", "/crm"],
-  ["Funil", "/crm?vista=funil"],
-  ["Jornada", "/crm?vista=jornada"],
-];
 const resourceLinks = [
   { title: "Radar de novidades", href: "/radar/fontes", icon: Radar },
   { title: "Comparativo", href: "/radar#compare", icon: ChartNoAxesCombined },
@@ -53,13 +48,9 @@ export function WorkspaceNavigation({ current, canTrash, children }: { current: 
       <p>{label}</p>
       {links.map(({ title, href, icon: Icon }) => {
         const active = current === href.split("?")[0];
-        const subsections = children || (current === "/crm" && crmViews.map(([label, href]) => <a key={href} href={href}>{label}</a>));
         return <div key={href}>
-          <a href={href} aria-current={active ? "page" : undefined}><Icon size={19} aria-hidden="true" />{title}</a>
-          {active && subsections && <details className="hub-module-nav">
-            <summary>Vistas <ChevronDown size={14} aria-hidden="true" /></summary>
-            {subsections}
-          </details>}
+          <a href={href} aria-current={active ? (children ? "location" : "page") : undefined}><Icon size={19} aria-hidden="true" />{title}</a>
+          {active && children && <div className="hub-nav-sub">{children}</div>}
         </div>;
       })}
     </div>)}
@@ -81,16 +72,17 @@ export function WorkspaceNavigation({ current, canTrash, children }: { current: 
   </nav>;
 }
 
-export function WorkspaceMobileNavigation({ current, canTrash }: { current: string; canTrash?: boolean }) {
+export function WorkspaceMobileNavigation({ current, canTrash, children }: { current: string; canTrash?: boolean; children?: ReactNode }) {
   return <details className="hub-mobile-navigation">
     <summary aria-label="Menu do HUB"><Menu size={20} aria-hidden="true" /></summary>
-    <WorkspaceNavigation current={current} canTrash={canTrash} />
+    <WorkspaceNavigation current={current} canTrash={canTrash}>{children}</WorkspaceNavigation>
   </details>;
 }
 
-export function WorkspaceShell({ current, name, title: pageTitle, canTrash, children }: {
+export function WorkspaceShell({ current, name, title: pageTitle, canTrash, subsections, children }: {
   current: string;
   title?: string;
+  subsections?: ReactNode;
   name?: string;
   canTrash?: boolean;
   children: ReactNode;
@@ -113,7 +105,7 @@ export function WorkspaceShell({ current, name, title: pageTitle, canTrash, chil
     <a className="skip" href="#workspace-main" onClick={() => setMenu(false)}>Ir ao conteúdo</a>
     <aside id={navigationId} ref={navigation} className={menu ? "crm-side hub-sidebar menu-visible" : "crm-side hub-sidebar"}>
       <WorkspaceBrand />
-      <WorkspaceNavigation current={current} canTrash={canTrash} />
+      <WorkspaceNavigation current={current} canTrash={canTrash}>{subsections}</WorkspaceNavigation>
     </aside>
     <div className="crm-main">
       <header className="crm-bar workspace-bar">

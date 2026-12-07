@@ -260,8 +260,13 @@ export default function CrmPage() {
     }
     setForm(null);
   }
+  const subsections = Object.entries(views).map(([id,label]) =>
+    <a key={id} href={id === "hoje" ? "/crm" : "/crm?vista=" + id} aria-current={view === id ? "page" : undefined}>
+      {id === "hoje" ? "Fila de retornos" : label}
+    </a>
+  );
   return (
-    <WorkspaceShell current="/crm" name={s?.members.find((member) => member.id === s.me)?.name}>
+    <WorkspaceShell current="/crm" subsections={subsections} name={s?.members.find((member) => member.id === s.me)?.name}>
           <div className={"crm-intro operation-crm-intro" + (view === "funil" ? " funnel-intro" : "")}>
             <h1>CRM comercial<em>.</em></h1>
             {s && <button className="crm-primary" onClick={() => setForm("create")}><Plus size={18} /> Nova oportunidade</button>}

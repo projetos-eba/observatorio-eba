@@ -284,9 +284,6 @@ dialog.crm-detail { width: min(575px, 100vw); background: var(--hub-bg); }
   text-transform: uppercase;
 }
 .hub-navigation .hub-nav-group:first-child p { margin-top: 0; }
-.hub-navigation .hub-module-nav { margin-left: 17px; padding-left: 5px; border-left: 1px solid var(--hub-line); }
-.hub-navigation .hub-module-nav :is(summary, a) { font-size: 12px; min-height: 40px; }
-.hub-navigation .hub-module-nav .hub-nav-sub { margin-left: 0; border: 0; padding: 0; }
 .crm-modal .crm-fields .operation-phone > input[type="tel"] { border: 0; background: transparent; }
 @media (max-width: 480px) {
   dialog.operation-create-modal :is(.crm-fields, footer) { padding-inline: 15px; }

@@ -233,11 +233,11 @@ export default function HubPage() {
       </a>
       <aside className="crm-side hub-sidebar">
         <WorkspaceBrand />
-        <WorkspaceNavigation current="/conteudo" canTrash={hub?.canTrash}><div className="hub-nav-sub">{links}</div></WorkspaceNavigation>
+        <WorkspaceNavigation current="/conteudo" canTrash={hub?.canTrash}>{links}</WorkspaceNavigation>
       </aside>
       <main className="crm-main" id="hub-content">
         <header className="crm-bar hub-bar">
-          <WorkspaceMobileNavigation current="/conteudo" canTrash={hub?.canTrash} />
+          <WorkspaceMobileNavigation current="/conteudo" canTrash={hub?.canTrash}>{links}</WorkspaceMobileNavigation>
           <CommandButton compact />
           <CaptureButton />
           <a href="/" aria-label="Observatório">
