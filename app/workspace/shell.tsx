@@ -4,7 +4,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   BookOpen, BriefcaseBusiness, ChartNoAxesCombined, ChevronDown, ClipboardList, FlaskConical, Handshake,
-  House, Layers3, Menu, PanelLeft, Plug, Radar, Target, Trash2, UsersRound, Video,
+  FileText, House, Inbox, Layers3, Menu, PanelLeft, Plug, Radar, Target, Trash2, UsersRound, Video,
 } from "lucide-react";
 
 import { CaptureButton } from "./capture";
@@ -13,7 +13,11 @@ import "./design-system.css";
 
 // Use document navigation because Vinext client transitions fail in the Pages build.
 const groups = [
-  { label: "Meu espaço", links: [{ title: "Hoje", href: "/", icon: House }] },
+  { label: "Meu espaço", links: [
+    { title: "Hoje", href: "/", icon: House },
+    { title: "Caixa de entrada", href: "/caixa-de-entrada", icon: Inbox },
+    { title: "Anotações", href: "/anotacoes", icon: FileText },
+  ] },
   { label: "Negócios", links: [
     { title: "CRM comercial", href: "/crm", icon: Handshake },
     { title: "Clientes", href: "/carteira?vista=contas", icon: UsersRound },
@@ -52,7 +56,7 @@ export function WorkspaceNavigation({ current, canTrash, children }: { current: 
         const subsections = children || (current === "/crm" && crmViews.map(([label, href]) => <a key={href} href={href}>{label}</a>));
         return <div key={href}>
           <a href={href} aria-current={active ? "page" : undefined}><Icon size={19} aria-hidden="true" />{title}</a>
-          {active && current === "/" && <CaptureButton className="today-side-capture" label="Captura rápida" />}
+          {active && current === "/" && <CaptureButton className="today-side-capture" label="Capturar" />}
           {active && subsections && <details className="hub-module-nav">
             <summary>Vistas <ChevronDown size={14} aria-hidden="true" /></summary>
             {subsections}

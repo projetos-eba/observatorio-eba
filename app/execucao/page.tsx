@@ -123,7 +123,7 @@ export default function DeliveryPage() {
       </details> : <p className="operation-empty">Registre uma venda ganha para iniciar a produção. <a href="/crm?vista=funil">Abrir funil</a></p>}
       <AccentSurface tone="quiet" aria-label="Kanban de produção" className="delivery-kanban" tabIndex={0}>
         {taskStatuses.map((status) => <section className="delivery-panel" key={status}><h2>{status}</h2>
-          {data.tasks.filter((task) => task.status === status).map((task) => <article key={task.id} className="delivery-card">
+          {data.tasks.filter((task) => task.status === status).map((task) => <article key={task.id} id={`tarefa-${task.id}`} className="delivery-card">
             <h3>{task.title}</h3><p>{account.get(task.company)} · {task.kind}</p>
             <p>{member.get(task.owner)} · {dateLabel(task.due)}{task.estimate !== null && " · " + hours(task.estimate)}</p>
             {task.deal && <a href={"/crm?" + new URLSearchParams({ ficha: task.deal, vista: "contas" })}>Ver passagem</a>}

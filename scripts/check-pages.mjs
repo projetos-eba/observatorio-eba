@@ -4,6 +4,7 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { Miniflare, Response } from "miniflare";
 import { checkMuse } from "./check-muse.mjs";
+import { checkPersonalSpace } from "./check-meu-espaco.mjs";
 
 const origin = "https://hub.ebaagencia.com";
 const clientScriptPath = /^\/_next\/static\/chunks\/[\w.-]+\.js$/;
@@ -91,7 +92,7 @@ try {
     assert.match(await response.text(), /<svg /);
   }
   const modulePreloads = new Map();
-  for (const path of ["/", "/radar", "/radar/fontes", "/execucao", "/performance", "/experimentos", "/api/busca",
+  for (const path of ["/", "/caixa-de-entrada", "/anotacoes", "/radar", "/radar/fontes", "/execucao", "/performance", "/experimentos", "/api/busca",
     "/lixeira", "/api/lixeira", "/api/execucao", "/api/integracoes/google/configuracao", "/api/performance", "/api/experimentos", "/api/sources", "/api/visao-geral", "/crm", "/carteira", "/conteudo", "/integracoes", "/api/store", "/api/crm", "/api/carteira", "/api/conteudo", "/api/integracoes"]) {
     const response = await call(path, { headers });
     assert.equal(response.status, 200, path);
@@ -192,6 +193,13 @@ try {
   assert.equal(secondVersion.status, 200, await secondVersion.clone().text());
   assert.equal((await (await library({ id: example.id })).json()).item.topic, example.topic);
   assert.equal((await (await library({ id: example.id, versao: 1 })).json()).item.note, example.note);
+  const peer = {"Cf-Access-Jwt-Assertion":signToken({...validClaims,sub:"peer",email:"peer@example.com"})};
+  const admin = {"Cf-Access-Jwt-Assertion":signToken({...validClaims,sub:"other-admin",email:"other-admin@example.com"})};
+  await db.batch([
+    db.prepare("INSERT INTO crm_members(id,name) VALUES ('cf-access:peer','peer@example.com'),('cf-access:other-admin','other-admin@example.com')"),
+    db.prepare("INSERT INTO workspace_permissions(member,scope,target,grantedBy,grantedAt) VALUES ('cf-access:other-admin','admin','','cf-access:editor',CURRENT_TIMESTAMP)"),
+  ]);
+  await checkPersonalSpace({call,db,headers,origin,peer,admin});
   console.log("Pages: rotas, assets, migrações, permissões, validação por coleção, autoria e busca paginada verificadas.");
 } finally {
   await runtime.dispose();
