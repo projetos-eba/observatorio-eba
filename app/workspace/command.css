@@ -5,7 +5,9 @@
 .workspace-command-dialog header, .workspace-command-dialog label, .workspace-command-results li :is(a, button) { display: flex; align-items: center; gap: .75rem; justify-content: space-between; }
 .workspace-command-dialog h2 { margin: 0; font-size: 1.15rem; }
 .workspace-command-dialog label { padding: .75rem; margin-block: .85rem .45rem; border: 1px solid var(--eba-color-control-border); border-radius: 9px; }
-.workspace-command-dialog input { width: 100%; min-width: 0; background: transparent; border: 0; color: inherit; font: inherit; }
+.workspace-command-dialog label:focus-within { background: var(--eba-color-surface); }
+.workspace-command-dialog input { width: 100%; min-width: 0; background: transparent; border: 0; color: inherit; font: inherit; font-size: max(1em, 16px); }
+.workspace-command-dialog input:focus { outline: none; }
 .workspace-command-results ul { list-style: none; padding: 0; margin: 0; }
 .workspace-command-results li :is(a, button) { width: 100%; text-align: left; padding: .62rem .75rem; border-radius: 8px; }
 .workspace-command-results li :is(a, button):is(:hover,:focus-visible) { background: var(--eba-color-elevated); }
