@@ -68,7 +68,7 @@ export async function visibleNote(session: WorkspaceSession, id: string) {
 }
 export function noteSearchText(document: NoteDocument) {
   return fold([document.title, document.summary, ...document.tags, ...document.sections.flatMap(s =>
-    [s.title, ...s.blocks.flatMap(b => "text" in b ? [b.text] : "items" in b ? b.items.map(i => i.text) : b.type==="link" ? [] : "label" in b ? [b.label] : [b.alt])])].join(" "));
+    [s.title, ...s.blocks.flatMap(b => "text" in b ? [b.text] : "items" in b ? b.items.map(i => i.text) : b.type==="link" || b.type==="placeholder" ? [] : "label" in b ? [b.label] : [b.alt])])].join(" "));
 }
 
 export async function filesFor(db: D1Database, ids: string[]) {

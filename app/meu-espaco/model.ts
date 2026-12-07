@@ -28,6 +28,7 @@ const text = z.string().max(12000);
 const blockId = uuid;
 const listItem = z.object({ id: uuid, text: z.string().max(1500) }).strict();
 const block = z.discriminatedUnion("type", [
+  z.object({id:blockId,type:z.literal("placeholder"),blockType:z.enum(["link","external","image"])}).strict(),
   z.object({ id: blockId, type: z.enum(["text", "heading", "quote"]), text }).strict(),
   z.object({ id: blockId, type: z.enum(["bullets", "numbered"]), items: z.array(listItem).max(40) }).strict(),
   z.object({ id: blockId, type: z.literal("checklist"), items: z.array(listItem.extend({ checked: z.boolean() })).max(40) }).strict(),

@@ -2,8 +2,12 @@
 "use client";
 
 import { useEffect,useRef,useState,type FormEvent } from "react";
-import { ArrowDown,ArrowUp,Check,FileText,Focus,Layers3,Link2,List,ListOrdered,LockKeyhole,MoreHorizontal,Plus,Quote,Share2,SquareCheck,Trash2,Undo2,UsersRound,X } from "lucide-react";
+import { ArrowDown,ArrowUp,Check,FileText,Layers3,Link2,List,ListOrdered,LockKeyhole,MoreHorizontal,Plus,Quote,Share2,SquareCheck,Trash2,Undo2,UsersRound,X } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { RecordActions, useRecordOpened } from "../workspace/record-actions";
+import { RecordFocusButton } from "../workspace/record-focus";
+import { fromPersonalTemplate, type NoteTemplate } from "../meu-espaco/note-templates";
+import { SaveTemplate } from "./template-dialogs";
 import { ArchiveAction } from "../lixeira/archive-action";
 import { AccentSurface } from "../workspace/accent-surface";
 import { FormHeading,FormMessage,useWorkspaceDialog } from "../workspace/form-patterns";
@@ -14,7 +18,7 @@ import { Attachments,attachmentAccept,notesApi,RequestState,TagChips,TagsInput,u
 
 const fail="Não foi possível salvar a anotação.";
 const blockNames = {text:"Texto", heading:"Título", bullets:"Lista", numbered:"Lista numerada", checklist:"Checklist",
-  quote:"Citação",link:"Link para anotação",external:"Link externo", image:"Imagem"} as const;
+  quote:"Citação",placeholder:"Bloco de modelo",link:"Link para anotação",external:"Link externo", image:"Imagem"} as const;
 type Draft = {document:NoteDocument; revision:number};
 type RemovedBlock = {sectionId:string; index:number; block:Block};
 function localDraft(key:string):Draft | undefined {
@@ -24,14 +28,14 @@ function saveDraft(key:string,draft:Draft|null) {
   try {if(draft)localStorage.setItem(key,JSON.stringify(draft));else localStorage.removeItem(key); return true;} catch {return false;}
 }
 
-export function NoteEditor({id,existing,me,companies,tags,template,readOnly,canTrash}:{
-  id:string; existing?:Note; me:string; companies:Option[]; tags:string[]; template:keyof typeof templates; readOnly?:boolean; canTrash?:boolean;
+export function NoteEditor({id,existing,me,companies,tags,template,personalTemplate,readOnly,canTrash,focusMode,onFocusMode}:{
+  id:string; existing?:Note; personalTemplate?:NoteTemplate; me:string; companies:Option[]; tags:string[]; template:keyof typeof templates; readOnly?:boolean; canTrash?:boolean; focusMode:boolean; onFocusMode:(active:boolean)=>void;
 }) {
   const wide = useWideSpace();
   const lock=readOnly||!!existing&&!existing.canEdit;
   const key="hub:nota:"+me+":"+id;
   const [initial]=useState(()=>!lock ? localDraft(key) : undefined);
-  const [doc,setDoc]=useState(()=>initial?.document ?? existing?.document ?? newDocument(template));
+  const [doc,setDoc]=useState(()=>initial?.document ?? existing?.document ?? (personalTemplate?fromPersonalTemplate(personalTemplate):newDocument(template)));
   const [record,setRecord]=useState(existing);
   const [files,setFiles]=useState<Attachment[]>(existing?.attachments ?? []);
   const [revision,setRevision]=useState(initial?.revision ?? existing?.revision ?? 0);
@@ -42,8 +46,10 @@ export function NoteEditor({id,existing,me,companies,tags,template,readOnly,canT
   const [conflict,setConflict]=useState(!!initial&&!!existing&&initial.revision!==existing.revision);
   const [recoverable,setRecoverable]=useState(true);
   const [share,setShare]=useState(false);
-  const [focusMode,setFocusMode]=useState(false);
+  useRecordOpened(record ? {kind:"note",id,scope:""} : undefined);
   const [add,setAdd]=useState<string|null>(null);
+  const [fill,setFill]=useState<{section:number;block:Block & {type:"placeholder"}}>();
+  const [saveTemplate,setSaveTemplate]=useState(false);
   const [removed,setRemoved]=useState<RemovedBlock|null>(null);
   const [fileBusy,setFileBusy]=useState(false);
   const [fileError,setFileError]=useState("");
@@ -148,15 +154,15 @@ export function NoteEditor({id,existing,me,companies,tags,template,readOnly,canT
   const status=conflict?"Conflito de edição":!online?"Sem conexão":saving?"Salvando…":failed?"Salvamento interrompido":dirty?"Alterações pendentes":record?"Salvo automaticamente":"Rascunho novo";
   const linked=companies.find(c=>c.id===doc.company);
   const attached=files.filter(f=>doc.attachmentIds.includes(f.id));
-  return <div className="space-editor-grid" data-focus={focusMode} ref={panelRef}>
+  return <div className="space-editor-grid" data-focus={focusMode} data-focus-record ref={panelRef}>
     <div className="space-editor-main">
       <AccentSurface tone="quiet" className="space-editor-header">
         <div className="space-editor-meta"><span className="space-pill"><FileText size={17} aria-hidden="true"/> Nota</span>
           {!lock&&<span role="status" className="space-save">{!dirty&&record&&<Check size={17} aria-hidden="true"/>}{status}</span>}
-          <button type="button" className="space-pill" aria-pressed={focusMode} onClick={()=>setFocusMode(on=>!on)}>
-            <Focus size={16} aria-hidden="true"/> Modo foco
-          </button>
-          {!lock&&record&&canTrash&&<ArchiveAction item={{kind:"note",scope:"",target:id}} title={noteTitle(doc.title)}
+          <RecordFocusButton active={focusMode} onChange={onFocusMode}/>
+          {!lock && !focusMode && <button type="button" className="crm-secondary" onClick={()=>setSaveTemplate(true)}>Salvar como modelo</button>}
+          {record && !focusMode && <RecordActions key={id} item={{kind:"note",id,scope:""}} href={noteHref(id)}/>}
+          {!focusMode&&!lock&&record&&canTrash&&<ArchiveAction item={{kind:"note",scope:"",target:id}} title={noteTitle(doc.title)}
             disabled={dirty||saving} onArchived={()=>{saveDraft(key,null);location.assign("/anotacoes");}}/>}
           <span className="space-pill">{record?.shared ? <UsersRound size={16} aria-hidden="true"/> : <LockKeyhole size={16} aria-hidden="true"/>}{record?.shared?"Compartilhada":"Privada"}</span>
         </div>
@@ -184,8 +190,8 @@ export function NoteEditor({id,existing,me,companies,tags,template,readOnly,canT
             placeholder={index===0?"Conteúdo":"Nome da seção"} onChange={e=>patchSection(index,{title:e.target.value})}/>}
         </div>
         {section.blocks.map((block,i)=><div id={"block-"+block.id} className="space-block" data-editable={!lock} key={block.id}>
-          <BlockView block={block} lock={!!lock} links={record?.links ?? {}}
-            change={next=>patchSection(index,{blocks:section.blocks.map((b,k)=>k===i?next:b)})}/>
+          {block.type==="placeholder" ? <div className="space-inline"><span>{blockNames[block.blockType]}</span>{!lock&&<button type="button" className="crm-secondary" onClick={()=>setFill({section:index,block})}>Preencher bloco</button>}</div> : <BlockView block={block} lock={!!lock} links={record?.links ?? {}}
+            change={next=>patchSection(index,{blocks:section.blocks.map((b,k)=>k===i?next:b)})}/>}
           {!lock&&<DropdownMenu modal={false}>
             <DropdownMenuTrigger className="space-icon-action space-block-trigger"
               aria-label={`Ações do bloco ${i+1} · ${blockNames[block.type]}`}>
@@ -235,6 +241,12 @@ export function NoteEditor({id,existing,me,companies,tags,template,readOnly,canT
       </>}
       {lock&&<TagChips tags={doc.tags}/>}
     </details>
+    {saveTemplate&&<SaveTemplate document={doc} close={()=>setSaveTemplate(false)}/>}
+    {fill&&<BlockPicker initialType={fill.block.blockType} close={()=>setFill(undefined)} saved={block=>{
+      const section=doc.sections[fill.section];
+      patchSection(fill.section,{blocks:section.blocks.map(entry=>entry.id===fill.block.id?{...block,id:entry.id}:entry)});
+      setFill(undefined);
+    }}/>}
     {add&&<BlockPicker close={()=>setAdd(null)} saved={block=>addBlock(add,block)}/>}
     {share&&record&&<Share note={record} close={()=>setShare(false)} saved={value=>{setRecord(value);setShare(false);}}/>}
   </div>;
@@ -283,6 +295,7 @@ function BlockView({block,lock,links,change}:{block:Block;lock:boolean;links:Rec
         }}><Plus size={16} aria-hidden="true"/> Adicionar item</button>}
     </div>;
   }
+  if(block.type==="placeholder")return null;
   if(block.type==="image")return <figure className="space-note-image">
     {/* Private images are served by the authenticated Worker. */}
     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -294,9 +307,9 @@ function BlockView({block,lock,links,change}:{block:Block;lock:boolean;links:Rec
     : <span className="space-caption">Anotação vinculada{lock?" indisponível":""}</span>;
 }
 
-function BlockPicker({close,saved}:{close:()=>void;saved:(value:Block)=>void}){
+function BlockPicker({close,saved,initialType}:{close:()=>void;saved:(value:Block)=>void;initialType?:"link"|"external"|"image"}){
   const modal=useWorkspaceDialog("#space-block-title");
-  const [type,setType]=useState<keyof typeof blockNames>("text");
+  const [type,setType]=useState<Exclude<keyof typeof blockNames,"placeholder">>(initialType??"text");
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [term,setTerm]=useState("");
@@ -326,8 +339,8 @@ function BlockPicker({close,saved}:{close:()=>void;saved:(value:Block)=>void}){
   return <dialog ref={modal} className="hub-dialog space-convert" aria-labelledby="space-block-title" onCancel={e=>{e.preventDefault();if(!busy)close();}}>
     <FormHeading id="space-block-title" icon={Plus} title="Adicionar bloco" close={close} busy={busy}/>
     <form className="space-capture-body" onSubmit={submit}>
-      <label>Tipo de bloco<select value={type} disabled={busy} onChange={e=>{setType(e.target.value as keyof typeof blockNames);setError("");}}>
-        {Object.entries(blockNames).map(([key,name])=><option key={key} value={key}>{name}</option>)}</select></label>
+      <label>Tipo de bloco<select value={type} disabled={busy} onChange={e=>{setType(e.target.value as Exclude<keyof typeof blockNames,"placeholder">);setError("");}}>
+        {Object.entries(blockNames).filter(([value])=>value!=="placeholder").map(([key,name])=><option key={key} value={key}>{name}</option>)}</select></label>
       {type==="link"&&<><label>Buscar anotação<input value={term} maxLength={120} onChange={e=>setTerm(e.target.value)} /></label>
         <label>Anotação<select required name="target"><option value="">Selecione</option>{notes.data?.items.map(note=><option key={note.id} value={note.id}>{note.title}</option>)}</select></label>
         {notes.error&&<FormMessage>{notes.error.message}</FormMessage>}</>}

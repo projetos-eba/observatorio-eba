@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, ArrowUpRight, BriefcaseBusiness, Plus, Search, UsersRound } from "lucide-react";
 import { RangeFilter, type RangeValue } from "../workspace/range";
+import { useRecordOpened } from "../workspace/record-actions";
 import { AccentSurface } from "../workspace/accent-surface";
 import { WorkspaceShell } from "../workspace/shell";
 import { CrmForm, type FormKind } from "./forms";
@@ -226,6 +227,7 @@ export default function CrmPage() {
   const open = (d: Deal) => change(view, d.id);
   const schedule = (d: Deal) => { open(d); setForm("schedule"); };
   const active = s?.deals.find((d) => d.id === selected);
+  useRecordOpened(active && !active.archivedAt ? {kind:"deal",id:active.id,scope:""} : undefined);
   const day = today();
   const operationalDeals = (s?.deals || []).filter((deal) => !deal.archivedAt);
   const openDeals = operationalDeals.filter((d) => d.status === "Aberto");

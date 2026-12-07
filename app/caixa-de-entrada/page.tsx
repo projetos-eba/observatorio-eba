@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-location-assign-relative-destination -- Pages uses full document navigation. */
 "use client";
 
+import { useRecordOpened } from "../workspace/record-actions";
 import { ArchiveAction } from "../lixeira/archive-action";
 
 import { useEffect, useState, type FormEvent } from "react";
@@ -34,6 +35,7 @@ export default function InboxPage() {
   const wide = useWideSpace();
   const list=useWorkspaceQuery<Listing>(id?"":inboxApi+"?"+new URLSearchParams(filters),"Não foi possível abrir a caixa de entrada.");
   const item=useWorkspaceQuery<Entry>(id?inboxApi+"?"+new URLSearchParams({id}):"","Não foi possível abrir a captura.");
+  useRecordOpened(item.data && !item.data.archivedAt ? {kind:"capture",id:item.data.id,scope:""} : undefined);
   const options=useWorkspaceQuery<SpaceOptions>(optionsApi,"Não foi possível obter os destinos.");
   const [convert,setConvert]=useState<{item:Entry;kind:DestinationKind} | null>(null);
   const [error,setError]=useState("");

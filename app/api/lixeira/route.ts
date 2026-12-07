@@ -1,3 +1,5 @@
+import { folded } from "../../../lib/sql-search";
+import { normalize } from "../../crm/model";
 import { z } from "zod";
 import { getCrmMember } from "../../crm/session";
 import { fail, fingerprint, reply, sameOrigin } from "../../conteudo/server";
@@ -91,8 +93,10 @@ export async function GET(request: Request) {
     if (kind && !z.enum(trashKinds).safeParse(kind).success || scope.length > 246 ||
       !Number.isSafeInteger(page) || page < 1 || page > 100_000) return fail("Confira os filtros da Lixeira.");
 
+    const archiveOnly = query.get("vista") === "arquivados";
+    const term = normalize((query.get("q") || "").trim().slice(0,100));
     const [list, brands] = await db.batch<Record<string, unknown>>([
-      db.prepare(`SELECT a.kind,a.scope,a.target,a.revision,a.command,a.at,a.action='purge' purgePending,
+      db.prepare(`WITH entries AS (SELECT a.kind,a.scope,a.target,a.revision,a.command,a.at,a.action='purge' purgePending,
         COALESCE(member.name,a.author) author,
         CASE WHEN a.action='purge' THEN purge.title ELSE CASE a.kind WHEN 'client' THEN client.name
           WHEN 'piece' THEN (SELECT json_extract(e.data,'$.title') FROM hub_entries e
@@ -114,10 +118,11 @@ export async function GET(request: Request) {
         LEFT JOIN crm_members member ON member.id=a.author
         LEFT JOIN crm_companies client ON a.kind='client' AND client.id=a.target
         LEFT JOIN crm_companies brand ON a.scope='conta:'||brand.id
-        WHERE (a.action='archive' OR purge.finished=0)
+        WHERE (a.action='archive' OR (?=0 AND purge.finished=0))
         AND ((a.kind IN ('note','capture') AND a.scope=?) OR (a.kind NOT IN ('note','capture') AND ?=1))
         AND (?='' OR a.kind=?) AND (?='' OR a.scope=? OR a.kind='client' AND 'conta:'||a.target=?)
-        ORDER BY a.at DESC,a.command DESC LIMIT 21 OFFSET ?`).bind(session.id,Number(session.admin),kind,kind,scope,scope,scope,(page - 1) * 20),
+         ) SELECT * FROM entries WHERE instr(${folded("coalesce(title,'')")},?)>0
+        ORDER BY at DESC,command DESC LIMIT 21 OFFSET ?`).bind(Number(archiveOnly),session.id,Number(session.admin),kind,kind,scope,scope,scope,term,(page - 1) * 20),
       db.prepare(`SELECT DISTINCT filters.id,CASE filters.id WHEN 'eba' THEN 'EBA Growth' ELSE c.name END name
         FROM (SELECT CASE WHEN kind='client' THEN 'conta:'||target ELSE scope END id FROM workspace_archived WHERE kind NOT IN ('note','capture') AND action='archive' AND ?=1) filters
         LEFT JOIN crm_companies c ON filters.id='conta:'||c.id ORDER BY name,filters.id`).bind(Number(session.admin)),

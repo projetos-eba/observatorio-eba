@@ -10,6 +10,7 @@ import { monday } from "./carteira/model";
 import { dateLabel, money, offsetDay } from "./crm/model";
 import { workspaceError, writeWorkspace } from "./workspace/http";
 import { useWorkspaceQuery } from "./workspace/use-query";
+import { WeeklyReview } from "./workspace/review";
 import { AccentSurface } from "./workspace/accent-surface";
 import { CaptureButton, taskCapturedEvent } from "./workspace/capture";
 import { WorkspaceShell } from "./workspace/shell";
@@ -159,7 +160,7 @@ function WeeklyPulse({ initial }: { initial: Overview }) {
       setStatus({ saving: false, error: workspaceError(problem, "Não foi possível salvar a meta.").message, notice: "" });
     }
   }
-  return <AccentSurface className="today-pulse" variant="wave" aria-labelledby="today-pulse-title">
+  return <><AccentSurface className="today-pulse" variant="wave" aria-labelledby="today-pulse-title">
     <div className="today-pulse-grid" aria-busy={loading}>
       <div className="today-pulse-story">
         <header>
@@ -194,7 +195,9 @@ function WeeklyPulse({ initial }: { initial: Overview }) {
         {status.notice && <p role="status">{status.notice}</p>}
       </div>
     </details>
-  </AccentSurface>;
+  </AccentSurface>
+  <WeeklyReview week={week} priorities={selected?.priorities}/>
+  </>;
 }
 
 export default function Home() {

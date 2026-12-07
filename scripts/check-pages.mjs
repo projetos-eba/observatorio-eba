@@ -3,6 +3,7 @@ import { generateKeyPairSync, sign } from "node:crypto";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { Miniflare, Response } from "miniflare";
+import { checkRecovery } from "./check-recovery.mjs";
 import { checkMuse } from "./check-muse.mjs";
 import { checkPersonalSpace } from "./check-meu-espaco.mjs";
 
@@ -200,6 +201,7 @@ try {
     db.prepare("INSERT INTO workspace_permissions(member,scope,target,grantedBy,grantedAt) VALUES ('cf-access:other-admin','admin','','cf-access:editor',CURRENT_TIMESTAMP)"),
   ]);
   await checkPersonalSpace({call,db,headers,origin,peer,admin,bucket:await runtime.getR2Bucket("BUCKET")});
+  await checkRecovery({call,db,headers,origin,peer,admin,material:example});
   console.log("Pages: rotas, assets, migrações, permissões, validação por coleção, autoria e busca paginada verificadas.");
 } finally {
   await runtime.dispose();

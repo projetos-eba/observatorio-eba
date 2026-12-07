@@ -1,0 +1,15 @@
+.crm-space[data-record-focus="true"], .crm-space:has([data-record-focus="true"]) { display: block; }
+.crm-space[data-record-focus="true"] > .crm-side,
+.crm-space[data-record-focus="true"] .workspace-bar,
+.crm-space:has([data-record-focus="true"]) > .crm-side,
+.crm-space:has([data-record-focus="true"]) .hub-bar,
+.crm-space[data-record-focus="true"] .space-back,
+[data-record-focus="true"] .bc-detail-nav,
+[data-record-focus="true"] .bc-selection,
+[data-record-focus="true"] .bc-detail-rail,
+[data-record-focus="true"] .workspace-secondary-actions { display: none; }
+.crm-space[data-record-focus="true"] > .crm-main,
+.crm-space:has([data-record-focus="true"]) > .crm-main { width: auto; margin-inline: 0; }
+[data-record-focus="true"] .bc-detail-grid { grid-template-columns: minmax(0,1fr); }
+.bc[data-record-focus="true"] { max-width: 68rem; margin-inline: auto; }
+.workspace-focus-toggle { min-height: 44px; }

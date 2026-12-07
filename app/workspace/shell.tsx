@@ -79,12 +79,13 @@ export function WorkspaceMobileNavigation({ current, canTrash, children }: { cur
   </details>;
 }
 
-export function WorkspaceShell({ current, name, title: pageTitle, canTrash, subsections, children }: {
+export function WorkspaceShell({ current, name, title: pageTitle, canTrash, subsections, recordFocus, children }: {
   current: string;
   title?: string;
   subsections?: ReactNode;
   name?: string;
   canTrash?: boolean;
+  recordFocus?: boolean;
   children: ReactNode;
 }) {
   const [menu, setMenu] = useState(false);
@@ -96,7 +97,7 @@ export function WorkspaceShell({ current, name, title: pageTitle, canTrash, subs
   }, [menu]);
   const title = pageTitle || (current === "/" ? "Hoje" : current === "/crm" ? "CRM comercial" : "Clientes");
   const initials = name?.split("@")[0].split(/[ ._-]+/).map((word) => word[0]).slice(0, 2).join("").toUpperCase();
-  return <div className="crm-space eba-operation" data-today={current === "/" || undefined} onKeyDown={(event) => {
+  return <div className="crm-space eba-operation" data-record-focus={recordFocus || undefined} data-today={current === "/" || undefined} onKeyDown={(event) => {
     if (menu && event.key === "Escape" && !event.defaultPrevented) {
       setMenu(false);
       menuToggle.current?.focus();

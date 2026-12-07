@@ -39,18 +39,24 @@ export async function GET(request: Request) {
     const { db } = session;
     const allowed = accountScope(session, "a.company");
     const filters = query.get("cliente");
+    const taskId = query.get("tarefa");
+    const overdue = query.get("vista")==="vencidas";
+    if (taskId !== null && !id.safeParse(taskId).success) return fail("Tarefa inválida.");
     const archived = filters && await db.prepare(`SELECT 1 FROM crm_accounts a
       WHERE a.company=? AND (${allowed.sql}) AND NOT (${activeClient("a.company")})`)
       .bind(filters, ...allowed.args).first();
     const account = archived ? { sql: `(${allowed.sql}) AND a.company=?`, args: [...allowed.args, filters] }
       : { sql: `(${allowed.sql}) AND ${activeClient("a.company")}`, args: allowed.args };
     const task = accountScope(session, "t.company");
-    const taskFilter = archived ? { sql: `(${task.sql}) AND t.company=?`, args: [...task.args, filters] }
+    const taskFilter = archived && taskId === null && !overdue ? { sql: `(${task.sql}) AND t.company=?`, args: [...task.args, filters] }
       : { sql: `(${task.sql}) AND ${activeClient("t.company")}`, args: task.args };
-    const page = Math.max(1, Math.min(1000, Number.parseInt(query.get("pagina") || "", 10) || 1));
+    const taskList = `${taskFilter.sql} AND (? IS NULL OR t.company=?) AND (? IS NULL OR t.id=?)
+      ${overdue ? "AND t.owner=? AND t.status<>'Concluída' AND t.due<>'' AND t.due<?" : ""}`;
+    const taskListArgs = [...taskFilter.args,filters,filters,taskId,taskId,...(overdue ? [session.id,day] : [])];
+    const page = taskId ? 1 : Math.max(1, Math.min(1000, Number.parseInt(query.get("pagina") || "", 10) || 1));
     const tasks = await db.batch<Record<string, unknown>>([
-      db.prepare(`SELECT t.* FROM delivery_tasks t WHERE ${taskFilter.sql} AND (? IS NULL OR t.company=?)
-        ORDER BY t.status='Concluída',t.due,t.id LIMIT 48 OFFSET ?`).bind(...taskFilter.args, filters, filters, (page - 1) * 48),
+      db.prepare(`SELECT t.* FROM delivery_tasks t WHERE ${taskList}
+        ORDER BY t.status='Concluída',t.due,t.id LIMIT 48 OFFSET ?`).bind(...taskListArgs, (page - 1) * 48),
       db.prepare(`SELECT a.company id,c.name FROM crm_accounts a JOIN crm_companies c ON c.id=a.company
         WHERE ${account.sql} ORDER BY c.name`).bind(...account.args),
       db.prepare("SELECT id,name FROM crm_members ORDER BY name"),
@@ -78,8 +84,9 @@ export async function GET(request: Request) {
         FROM crm_accounts a LEFT JOIN contracted k ON k.company=a.company
         LEFT JOIN delivered d ON d.company=a.company LEFT JOIN delivery_finance f ON f.company=a.company AND f.month=?
         WHERE ${account.sql} ORDER BY a.company`).bind(...account.args, limit, limit + "T03:00:00", ...taskFilter.args, base, limit, month, ...account.args),
-      db.prepare(`SELECT count(*) total FROM delivery_tasks t WHERE ${taskFilter.sql} AND (? IS NULL OR t.company=?)`).bind(...taskFilter.args, filters, filters),
+      db.prepare(`SELECT count(*) total FROM delivery_tasks t WHERE ${taskList}`).bind(...taskListArgs),
     ]);
+    if (taskId && !tasks[0].results.length) return fail("Tarefa indisponível.",404);
     return reply({
       tasks: tasks[0].results, total: Number(tasks[5].results[0]?.total || 0), accounts: tasks[1].results,
       members: tasks[2].results, capacity: tasks[3].results, finance: tasks[4].results, month, week, today: day, admin: session.admin && !archived, me: session.id, readOnly: !!archived,
