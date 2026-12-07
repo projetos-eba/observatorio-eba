@@ -1,4 +1,25 @@
-html{color-scheme:dark;background:#0c0d11}body{margin:0;color:#f4f2fa;background:#0c0d11;font-family:Arial,sans-serif}.boot{min-height:100vh;display:grid;place-content:center;text-align:center;gap:.5rem}.boot strong{letter-spacing:.16em}.boot p{color:#aaa5b6}
+html {
+  color-scheme: dark;
+  background: var(--eba-color-background);
+}
+
+body {
+  margin: 0;
+  color: var(--eba-color-text);
+  background: var(--eba-color-background);
+  font-family: Manrope, Arial, sans-serif;
+}
+
+.boot {
+  min-height: 100vh;
+  display: grid;
+  place-content: center;
+  gap: var(--space-8);
+  text-align: center;
+}
+
+.boot strong { letter-spacing: .16em; }
+.boot p { color: var(--eba-color-muted); }
 
 :root {
   --space-4: .25rem;
@@ -18,7 +39,7 @@ html{color-scheme:dark;background:#0c0d11}body{margin:0;color:#f4f2fa;background
   --eba-priority-row-min: 4rem;
   --eba-button-height: 2.75rem;
   --eba-button-radius: 6px;
-  --eba-button-border: 1px solid #39473b;
+  --eba-button-border: 1px solid var(--eba-color-control-border);
 }
 
 @media (max-width: 780px) {
@@ -44,10 +65,12 @@ html{color-scheme:dark;background:#0c0d11}body{margin:0;color:#f4f2fa;background
 }
 
 /* Keep the native picker and share its visual arrow across all EBA surfaces. */
+:where(input[type=checkbox], input[type=radio], input[type=range], progress) { accent-color: var(--eba-color-accent); }
+
 body select:not([multiple]):not([size]:not([size="1"])) {
   appearance: none;
   padding-inline-end: var(--eba-select-end-padding);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23e5ece1' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 4.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23F4F5F6' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 4.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E");
   background-position: right var(--eba-select-arrow-inset) center;
   background-size: var(--eba-select-arrow-size);
   background-repeat: no-repeat;

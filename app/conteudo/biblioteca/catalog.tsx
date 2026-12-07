@@ -280,7 +280,7 @@ export function Catalog({
       )}
       {!data && !error && <p role="status">Buscando materiais…</p>}
       {data && !data.items.length && (
-        <div className="hub-panel bc-empty">
+        <div className="bc-empty" data-eba-surface="soft-light">
           <BookOpen size={28} />
           <h3>Nenhum material encontrado</h3>
           <p>Tente outro assunto ou limpe os filtros.</p>
@@ -296,7 +296,7 @@ export function Catalog({
         {data?.items.map((item) => {
           const saved = refs.some((r) => r.id === item.id);
           return (
-            <article className="bc-card" key={item.id}>
+            <article className="bc-card" data-eba-surface="soft-light" key={item.id}>
               <button
                 className="bc-cover-button"
                 type="button"

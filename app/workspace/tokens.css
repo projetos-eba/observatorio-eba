@@ -1,0 +1,89 @@
+:root {
+  --eba-color-background: #12161a;
+  --eba-color-sidebar: #181c20;
+  --eba-color-surface: #23282d;
+  --eba-color-border: #383e45;
+  --eba-color-text: #f4f5f6;
+  --eba-color-muted: #aeb5bc;
+  --eba-color-accent: #d2ff48;
+  --eba-color-accent-ink: var(--eba-color-background);
+  --eba-color-accent-hover: #e3ff87;
+  --eba-color-elevated: #2b3138;
+  --eba-color-control-border: #76838f;
+  --eba-color-selection: color-mix(in srgb, var(--eba-color-accent) 13%, var(--eba-color-surface));
+  --eba-color-neutral-highlight: color-mix(in srgb, var(--eba-color-muted) 25%, var(--eba-color-surface));
+  --eba-color-info-text: #c6e4fa;
+  --eba-color-info-surface: #243747;
+  --eba-color-danger: #ff4545;
+  --eba-color-backdrop: rgb(8 11 14 / 78%);
+  --eba-color-warning-text: #ffda92;
+  --eba-color-warning-surface: #352a1d;
+  --eba-color-error-text: #ffbdb6;
+  --eba-color-error-surface: #3b2528;
+  --eba-focus-ring: 2px solid var(--eba-color-accent);
+  --eba-surface-radius: 14px;
+  --eba-shadow-soft: 0 8px 24px rgb(0 0 0 / 14%);
+  --eba-accent-glow: color-mix(in srgb, var(--eba-color-accent) 23%, transparent);
+  --eba-glass-surface: color-mix(in srgb, var(--eba-color-surface) 72%, var(--eba-color-background));
+  --eba-glass-reflection: color-mix(in srgb, var(--eba-color-muted) 12%, transparent);
+  --eba-glass-edge: linear-gradient(150deg, color-mix(in srgb, var(--eba-color-muted) 38%, var(--eba-color-surface)), var(--eba-color-border) 53%, color-mix(in srgb, var(--eba-color-muted) 23%, var(--eba-color-surface)));
+  --eba-glass-reflections:
+    radial-gradient(ellipse 64% 86% at 100% 100%, var(--eba-glass-reflection), transparent 81%),
+    radial-gradient(ellipse 73% 83% at 50% 0%, var(--eba-glass-reflection), transparent 77%),
+    radial-gradient(ellipse 62% 84% at 0% 100%, var(--eba-glass-reflection), transparent 79%);
+  --eba-glass-shadow: inset 0 1px rgb(255 255 255 / 5%), var(--eba-shadow-soft);
+  --eba-accent-surface: color-mix(in srgb, var(--eba-color-surface) 26%, var(--eba-color-background));
+  --eba-accent-halo: color-mix(in srgb, var(--eba-color-accent) 42%, transparent);
+  --eba-accent-beam: color-mix(in srgb, var(--eba-color-accent) 87%, transparent);
+  --eba-accent-beam-anchor: 40%;
+  --eba-accent-reflections:
+    radial-gradient(ellipse 43% 11% at var(--eba-accent-beam-anchor) 0%, var(--eba-accent-beam), var(--eba-accent-halo) 28%, transparent 84%),
+    radial-gradient(ellipse 59% 67% at 24% -18%, var(--eba-accent-halo), var(--eba-accent-glow) 37%, transparent 83%),
+    radial-gradient(ellipse 35% 38% at 5% 105%, var(--eba-accent-glow), transparent 88%);
+  --hub-bg: var(--eba-color-background);
+  --hub-surface: var(--eba-color-surface);
+  --hub-raised: var(--eba-color-elevated);
+  --hub-accent: var(--eba-color-accent);
+  --hub-accent-ink: var(--eba-color-accent-ink);
+  --hub-ink: var(--eba-color-text);
+  --hub-muted: var(--eba-color-muted);
+  --hub-line: var(--eba-color-border);
+  --hub-control-line: var(--eba-color-control-border);
+  --hub-selected: var(--eba-color-selection);
+  --hub-alert: var(--eba-color-error-text);
+  --hub-radius: var(--eba-surface-radius);
+  --eba-accent-edge: linear-gradient(122deg, var(--eba-color-border), color-mix(in srgb, var(--eba-color-accent) 53%, var(--eba-color-border)) 35%, var(--eba-color-border) 62%);
+}
+
+[data-eba-surface] {
+  min-inline-size: 0;
+  border: 1px solid var(--eba-color-border);
+  border-radius: var(--eba-surface-radius);
+  color: var(--eba-color-text);
+  background: var(--eba-color-surface);
+}
+
+[data-eba-surface="soft-light"],
+[data-eba-surface="accent"] {
+  border-color: transparent;
+  background-origin: border-box;
+  box-shadow: var(--eba-glass-shadow);
+}
+
+[data-eba-surface="soft-light"] {
+  background-image: var(--eba-glass-reflections), linear-gradient(var(--eba-glass-surface), var(--eba-glass-surface)), var(--eba-glass-edge);
+  background-clip: padding-box, padding-box, padding-box, padding-box, border-box;
+}
+
+[data-eba-surface="accent"] {
+  background-image: var(--eba-accent-reflections), linear-gradient(var(--eba-accent-surface), var(--eba-accent-surface)), var(--eba-accent-edge);
+  background-clip: padding-box, padding-box, padding-box, padding-box, border-box;
+}
+
+@media (forced-colors: active) {
+  [data-eba-surface] {
+    border-color: CanvasText;
+    background: Canvas;
+    box-shadow: none;
+  }
+}

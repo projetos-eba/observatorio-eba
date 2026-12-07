@@ -56,7 +56,7 @@ export function Blank({
   children?: React.ReactNode;
 }) {
   return (
-    <section className="portfolio-blank">
+    <section className="portfolio-blank" data-eba-surface="soft-light">
       <ClipboardList size={25} />
       <h2>{title}</h2>
       <p>{text}</p>

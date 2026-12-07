@@ -10,6 +10,7 @@ O HUB EBA é o segundo cérebro pessoal e empresarial da equipe. A experiência 
 
 ## Produto e experiência
 
+- Siga o [Adaptive Lime](docs/identidade-visual.md#adaptive-lime). Use tokens semânticos, superfícies compartilhadas e componentes existentes. Reserve a iluminação lima para destaques, use grafite nas áreas de trabalho e verifique contraste WCAG 2.2 AA, foco, responsividade e estados de interação.
 - Use linguagem simples, uma ação principal por contexto e divulgação progressiva. Antes do aceite, verifique se a pessoa entende para que serve a tela, encontra a ação principal e sabe qual é o próximo passo.
 - Preserve contexto, dados digitados, rascunhos e retomada. Use captura rápida, drawer contextual ou wizard conforme a complexidade do trabalho. Dê orientação nos estados vazios, feedback de carregamento e salvamento e uma forma de recuperar erros.
 - Valide teclado, foco visível e retorno de foco, rótulos, contraste, mobile e alternativas ao arraste quando aplicáveis. Inclua cards, indicadores e etapas quando houver utilidade comprovável.

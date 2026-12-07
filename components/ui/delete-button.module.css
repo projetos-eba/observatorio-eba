@@ -16,8 +16,7 @@
   overflow: hidden;
   border: var(--eba-button-border);
   border-radius: var(--eba-button-radius);
-  background-color: rgb(20, 20, 20);
-  box-shadow: 0 0 20px rgba(0, 0, 0, 0.164);
+  background-color: var(--eba-color-surface);
   cursor: pointer;
   transition: background-color 300ms ease, gap 300ms ease;
 }
@@ -27,7 +26,7 @@
 }
 
 .icon path {
-  fill: white;
+  fill: var(--eba-color-text);
 }
 
 .lid {
@@ -37,7 +36,11 @@
 
 .root:enabled:hover {
   gap: 0;
-  background-color: rgb(255, 69, 69);
+  background-color: var(--eba-color-danger);
+}
+
+.root:enabled:hover .icon path {
+  fill: var(--eba-color-accent-ink);
 }
 
 .root:enabled:hover .lid {

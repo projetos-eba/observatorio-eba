@@ -24,6 +24,7 @@ export async function GET(request: Request) {
     const until = end > soon ? end : soon;
     const { db } = session;
     const deals = dealScope(session, "d");
+    // Retornos usam a meia-noite UTC−03, tanto nos limites quanto nos grupos diários.
     const returnWindows = [week, offsetDay(week, 7), currentWeek, offsetDay(currentWeek, 7)].map((date) => date + "T03:00:00");
     const accounts = accountScope(session, "a.company");
     const decisions = accountScope(session, "p.company");
@@ -36,14 +37,11 @@ export async function GET(request: Request) {
       db.prepare(`SELECT COUNT(DISTINCT a.company) clients, SUM(d.monthly) monthly
         FROM crm_accounts a LEFT JOIN crm_deals d ON d.company=a.company AND d.status='Ganho'
         WHERE ${accounts.sql} AND ${activeClient("a.company")}`).bind(...accounts.args),
-      db.prepare(`SELECT
-        count(*) FILTER (WHERE r.at>=? AND r.at<?) amount,
-        count(*) FILTER (WHERE r.at>=? AND r.at<?) currentAmount
+      db.prepare(`SELECT date(r.at, '-3 hours') day, count(*) amount
         FROM crm_activities r JOIN crm_deals d ON d.id=r.deal
         WHERE ${deals.sql} AND r.kind IN ('WhatsApp','Ligação','Reunião','E-mail','Nota') AND r.author=?
-        AND ((r.at>=? AND r.at<?) OR (r.at>=? AND r.at<?))`)
-        .bind(...returnWindows,
-          ...deals.args, session.id, ...returnWindows),
+        AND ((r.at>=? AND r.at<?) OR (r.at>=? AND r.at<?))
+        GROUP BY day`).bind(...deals.args, session.id, ...returnWindows),
       db.prepare(`SELECT d.id,d.due date,d.next summary,d.stage,d.monthly,d.once,
         (SELECT max(r.at) FROM crm_activities r WHERE r.deal=d.id AND r.kind IN ('WhatsApp','Ligação','Reunião','E-mail','Nota')) lastContact,COALESCE(c.name,x.name,'Oportunidade') title
         FROM crm_deals d LEFT JOIN crm_companies c ON c.id=d.company LEFT JOIN crm_contacts x ON x.id=d.contact
@@ -112,8 +110,15 @@ export async function GET(request: Request) {
     items.sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999") || a.title.localeCompare(b.title, "pt-BR"));
     const personalGoal = (period: string) => Number(goal.results.find((row) => row.week === period)?.target ?? defaultReturnGoal);
     const target = personalGoal(week);
-    const count = Number(returns.results[0].amount);
-    const remaining = personalGoal(currentWeek) - Number(returns.results[0].currentAmount);
+    const dailyCounts = new Map(returns.results.map((row) => [String(row.day), Number(row.amount)]));
+    const series = (start: string) => Array.from({ length: 7 }, (_, index) => {
+      const date = offsetDay(start, index);
+      return { date, count: dailyCounts.get(date) ?? 0 };
+    });
+    const total = (entries: Overview["returnsByDay"]) => entries.reduce((sum, { count }) => sum + count, 0);
+    const returnsByDay = series(week);
+    const count = total(returnsByDay);
+    const remaining = personalGoal(currentWeek) - total(series(currentWeek));
     const behindGoal = remaining > 0;
     const daysLate = (date: string) => date ? Math.max(0, (Date.parse(day) - Date.parse(date)) / 86_400_000) : 0;
     const priorities = items.filter((item) => item.review || (item.date && item.date <= soon))
@@ -137,7 +142,7 @@ export async function GET(request: Request) {
     const overview: Overview = {
       name: String(member.results[0]?.name || ""), clients,
       monthly: clients && book.results[0].monthly === null ? null : Number(book.results[0].monthly || 0),
-      returns: count, goal: target, recommendation, week, end, today: day,
+      returns: count, returnsByDay, goal: target, recommendation, week, end, today: day,
       commitments: items.filter((item) => item.date >= week && item.date <= end),
       priorities: priorities.map(({ item }) => item),
       work: work.results as Overview["work"],

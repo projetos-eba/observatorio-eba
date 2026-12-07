@@ -152,7 +152,7 @@ export default function PerformancePage() {
       <div><h1>Performance</h1><p>Veja o investimento, os resultados e as oportunidades de cada cliente.</p></div>
       {data?.admin && <a className="crm-secondary" href={googleConnectionsHref(company)}>Gerenciar conexões</a>}
     </header>
-    {data?.admin && data.accounts.length > 0 && !scoped(data.sources).length && <section className="delivery-panel performance-start">
+    {data?.admin && data.accounts.length > 0 && !scoped(data.sources).length && <section className="delivery-panel performance-start" data-eba-surface="soft-light">
       <div><h2>Conecte os dados do cliente</h2><p>Adicione Google Ads, GA4 ou Search Console para acompanhar os resultados neste painel.</p></div>
       <a className="crm-primary" href={googleConnectionsHref(company)}>Conectar conta Google</a>
     </section>}
@@ -190,7 +190,7 @@ export default function PerformancePage() {
         {prior.data && <p>Período anterior · {dateLabel(prior.data.from)} a {dateLabel(prior.data.through)}</p>}
         {prior.error && <p role="alert">{prior.error.message} <button onClick={prior.refresh}>Tentar novamente</button></p>}
         {!data.accounts.length && <p>Nenhuma conta disponível. <a href="/crm?vista=funil">Abrir funil</a></p>}
-        <div className="delivery-table performance-table"><table className="operation-queue"><thead><tr>
+        <div className="delivery-table performance-table" role="region" aria-label="Comparativo por cliente" tabIndex={0}><table className="operation-queue"><thead><tr>
           {["Cliente", "Investimento", "Investimento anterior", "Variação do investimento", "Campanhas", "Oportunidades no CRM"].map((label) => <th key={label} scope="col">{label}</th>)}
         </tr></thead><tbody>{visibleAccounts.map((item) => {
           const summary = summaries.get(item.id);
@@ -213,7 +213,7 @@ export default function PerformancePage() {
           {campaigns.loading && <p role="status">Carregando campanhas…</p>}
           {campaigns.error && <p className="crm-error" role="alert">{campaigns.error.message} <button type="button" onClick={campaigns.refresh}>Tentar novamente</button></p>}
           {campaigns.data && <>
-          <div className="delivery-table performance-table"><table className="operation-queue"><thead><tr>
+          <div className="delivery-table performance-table" role="region" aria-label="Resultados por campanha" tabIndex={0}><table className="operation-queue"><thead><tr>
             {["Campanha", "Cliente", "Fonte", "Investimento", "Cliques", "Dias com leitura"].map((label) => <th key={label} scope="col">{label}</th>)}
           </tr></thead><tbody>{campaigns.data.rows.map((row) => <tr key={row.source + ":" + row.campaign}>
             <th scope="row">{row.name}</th><td>{names.get(row.company)}</td><td><a href={sourceLink(row)}>{providerNames[row.provider]}</a></td>
@@ -240,7 +240,7 @@ export default function PerformancePage() {
           })}
         </div>}
         {series.data && <details><summary>{series.data.points.filter(point => point.value !== null).length} de {series.data.points.length} dias com leitura · Ver valores</summary>
-          <div className="delivery-table"><table className="operation-queue"><thead><tr><th scope="col">Data</th><th scope="col">{catalog[dailyMetric].name}</th></tr></thead>
+          <div className="delivery-table" role="region" aria-label="Valores diários do indicador" tabIndex={0}><table className="operation-queue"><thead><tr><th scope="col">Data</th><th scope="col">{catalog[dailyMetric].name}</th></tr></thead>
             <tbody>{series.data.points.map(point => <tr key={point.day}><th scope="row">{dateLabel(point.day)}</th>
               <td>{point.value === null ? "Sem leitura" : measure(dailyMetric, point.value, series.data?.currency)}</td></tr>)}</tbody>
           </table></div>

@@ -21,6 +21,7 @@ export type Overview = {
   clients: number;
   monthly: number | null;
   returns: number;
+  returnsByDay: { date: string; count: number }[];
   goal: number;
   recommendation: { item: Commitment; reason: string } | null;
   week: string;

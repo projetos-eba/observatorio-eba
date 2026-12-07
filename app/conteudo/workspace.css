@@ -22,6 +22,7 @@
 .hub-intro {
   margin-bottom: 24px;
 }
+.hub-intro[data-eba-surface] { padding: var(--space-panel); }
 .hub-intro p {
   max-width: 55ch;
 }
@@ -47,9 +48,9 @@
   display: grid;
   grid-template-columns: 1.3fr 1fr 1.4fr;
   padding: 19px 22px;
-  border: 1px solid #384837;
+  border: 1px solid var(--eba-color-border);
   border-radius: 10px;
-  background: radial-gradient(ellipse at 10% 160%, #2d4322, #111b13 72%);
+  background: var(--eba-color-surface);
 }
 .hub-pulse > div,
 .hub-numbers > div {
@@ -58,7 +59,7 @@
   display: grid;
   align-content: center;
   gap: 5px;
-  border-left: 1px solid #344333;
+  border-left: 1px solid var(--eba-color-border);
 }
 .hub-pulse > div:first-child,
 .hub-numbers > div:first-child {
@@ -67,7 +68,7 @@
 }
 .hub-pulse span,
 .hub-numbers span {
-  color: #aebca6;
+  color: var(--eba-color-muted);
   font:
     600 10px/1.4 ui-monospace,
     monospace;
@@ -90,7 +91,7 @@
 }
 .hub-numbers {
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  background: #132016;
+  background: var(--eba-color-surface);
 }
 .hub-numbers > div:last-child strong {
   color: var(--lime);
@@ -113,10 +114,9 @@
   line-height: 1.2;
   letter-spacing: -0.042em;
 }
-.hub-empty,
 .hub-panel,
 .reuse-card {
-  background: #131d15;
+  background: var(--eba-color-surface);
   border: 1px solid var(--stroke);
   border-radius: 8px;
   padding: var(--space-panel);
@@ -125,7 +125,6 @@
 .hub-empty {
   text-align: center;
   padding: var(--space-section) var(--space-panel);
-  background: radial-gradient(ellipse at 50% 135%, #253719, #121b14 75%);
 }
 .hub-empty svg {
   color: var(--lime);
@@ -161,20 +160,20 @@
   margin-top: 7px;
 }
 .reuse-card {
-  background: linear-gradient(130deg, #1e2c1a, #141d15 68%);
+  background: linear-gradient(130deg, var(--eba-color-elevated), var(--eba-color-surface) 68%);
 }
 .hub-tag {
   display: inline-flex;
-  color: #c9e5b1;
+  color: var(--eba-color-muted);
   font-size: 10px;
-  background: #2b3923;
-  border: 1px solid #3e5432;
+  background: var(--eba-color-selection);
+  border: 1px solid var(--eba-color-border);
   border-radius: 4px;
   padding: 2px 6px;
   align-self: start;
 }
 .hub-warn {
-  color: #f4ca58 !important;
+  color: var(--eba-color-warning-text) !important;
 }
 .hub-muted {
   font-size: 12px;
@@ -257,7 +256,7 @@
 .hub-board > section {
   border: 1px solid var(--stroke);
   border-radius: 7px;
-  background: #111a13;
+  background: var(--eba-color-surface);
   min-height: 126px;
   padding: var(--space-inline);
   min-width: 0;
@@ -282,7 +281,7 @@
 .hub-calendar .hub-piece,
 .hub-board .hub-piece {
   padding: 7px;
-  background: #1e2b1e;
+  background: var(--eba-color-elevated);
   border-radius: 5px;
   margin-top: 6px;
 }
@@ -291,9 +290,9 @@
   font-size: 12px;
 }
 .hub-search {
-  border: 1px solid #39473b;
+  border: 1px solid var(--eba-color-border);
   border-radius: 6px;
-  background: #111a13;
+  background: var(--eba-color-surface);
   padding: 8px 10px;
   min-width: 100px;
   max-width: 100%;
@@ -324,11 +323,11 @@
 }
 .hub-alert,
 .hub-form-note {
-  background: #2a2719;
-  color: #f2dcac;
+  background: var(--eba-color-warning-surface);
+  color: var(--eba-color-warning-text);
   font-size: 12px;
   padding: 9px 11px;
-  border: 1px solid #555039;
+  border: 1px solid var(--eba-color-border);
   border-radius: 6px;
 }
 .hub-detail-grid,
@@ -380,7 +379,7 @@
   cursor: pointer;
 }
 .hub-history:target {
-  border: 1px solid #71904b;
+  border: 1px solid var(--eba-color-border);
   border-radius: 5px;
 }
 .hub-history[open] > summary {
@@ -404,9 +403,9 @@
   object-fit: cover;
   display: grid;
   place-items: center;
-  background: #1d2a1d;
+  background: var(--eba-color-elevated);
   border-radius: 6px;
-  color: #a4c398;
+  color: var(--eba-color-muted);
   margin-bottom: 8px;
 }
 .hub-detail-header + .hub-asset-preview,
@@ -415,7 +414,7 @@
   object-fit: contain;
 }
 .hub-library a.hub-panel:hover {
-  border-color: #5c7149;
+  border-color: var(--eba-color-border);
 }
 .hub-choice {
   border: 1px solid var(--stroke);
@@ -590,7 +589,7 @@
     border-left: 0;
   }
   .hub-numbers > div:nth-child(n + 3) {
-    border-top: 1px solid #344333;
+    border-top: 1px solid var(--eba-color-border);
     padding-top: 6px;
   }
   .hub-numbers span {

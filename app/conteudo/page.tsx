@@ -267,7 +267,7 @@ export default function HubPage() {
             {links}
           </nav>
           {intro && !(loc.view === "hoje" && hub?.brand.active) && (
-            <div className="crm-intro hub-intro">
+            <div className="crm-intro hub-intro" data-eba-surface={view.id === "biblioteca" || view.id === "guia" ? "soft-light" : undefined}>
               <div>
                 <span className="eyebrow">
                   <span className="crm-light" />{" "}
