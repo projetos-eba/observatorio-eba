@@ -1,6 +1,7 @@
 "use client";
 
 import { ArchiveAction } from "../lixeira/archive-action";
+import { AccentSurface } from "../workspace/accent-surface";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { ArrowRight, ArrowUpRight, Plus } from "lucide-react";
 import { activePieces, editionFor, latest, type HubData } from "../conteudo/model";
@@ -241,9 +242,9 @@ export function CustomerProfile({ account, data, show, link, afterArchive }: {
     </nav>
     {location.tab === "geral" && <div className="customer-columns">
       <div>
-        <section className="customer-panel customer-target">
+        <AccentSurface tone="quiet" className="customer-panel customer-target" aria-labelledby="customer-target-title">
           <header className="customer-panel-head">
-            <h2>Meta de 90 dias</h2>
+            <h2 id="customer-target-title">Meta de 90 dias</h2>
             {latest && <div><span>{weekLabel(latest.week)}</span>
               <a className="operation-action" href={measureUrl(latest.week)} onClick={followTab}>Ver medição <ArrowRight size={16} /></a>
             </div>}
@@ -257,7 +258,7 @@ export function CustomerProfile({ account, data, show, link, afterArchive }: {
             {progress !== null && <progress aria-label="Progresso da medição semanal até a meta de 90 dias" max={100} value={Math.min(progress, 100)} />}
             <footer><span>{progress === null ? "Aguardando medição com base válida" : displayRate(progress) + " da meta"}</span><span>Meta {displayRate(profile.target)}</span></footer>
           </> : <p className="operation-empty">Defina o indicador e a meta no Plano PICO para começar a acompanhar a conta.</p>}
-        </section>
+        </AccentSurface>
         <section className="customer-panel customer-pico">
           <h2>Método PICO</h2>
           <ol>{pico.map((stage) => <li key={stage} aria-current={profile?.stage === stage ? "step" : undefined}>{stage}</li>)}</ol>

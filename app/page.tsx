@@ -10,7 +10,7 @@ import { monday } from "./carteira/model";
 import { dateLabel, money, offsetDay } from "./crm/model";
 import { workspaceError, writeWorkspace } from "./workspace/http";
 import { useWorkspaceQuery } from "./workspace/use-query";
-import { AccentSurface } from "./workspace/accent-surface";
+import { AccentSurface, accentWaves } from "./workspace/accent-surface";
 import { CaptureButton, taskCapturedEvent } from "./workspace/capture";
 import { WorkspaceShell } from "./workspace/shell";
 import { TodayShortcuts } from "./workspace/today-shortcuts";
@@ -23,7 +23,6 @@ import "./workspace/today.css";
 const periods = [[0, "Esta semana"], [1, "Próxima semana"], [-1, "Semana passada"], [-2, "Há 2 semanas"], [-3, "Há 3 semanas"]] as const;
 const pulseDates = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", timeZone: "UTC" });
 const calendarDate = new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-const pulseArtwork = "/hoje/pulso-ondas.webp";
 
 function Panel({ id, title, description, icon: Icon, action, children }: {
   id: string;
@@ -160,7 +159,7 @@ function WeeklyPulse({ initial }: { initial: Overview }) {
       setStatus({ saving: false, error: workspaceError(problem, "Não foi possível salvar a meta.").message, notice: "" });
     }
   }
-  return <AccentSurface className="today-pulse" artwork={pulseArtwork} aria-labelledby="today-pulse-title">
+  return <AccentSurface className="today-pulse" artwork={accentWaves} aria-labelledby="today-pulse-title">
     <div className="today-pulse-grid" aria-busy={loading}>
       <div className="today-pulse-story">
         <header>
@@ -231,7 +230,7 @@ export default function Home() {
     {error && <div className="today-error" role="alert"><p>{error.message}</p>{error.status === 401
       ? <a className="crm-secondary" href="/signin-with-chatgpt?return_to=%2F">Entrar</a>
       : <button className="crm-secondary" type="button" onClick={refresh}>Tentar novamente</button>}</div>}
-    {overview ? <WeeklyPulse initial={overview} /> : loading && <AccentSurface className="today-pulse" artwork={pulseArtwork} aria-busy="true" aria-label="Pulso da semana">
+    {overview ? <WeeklyPulse initial={overview} /> : loading && <AccentSurface className="today-pulse" artwork={accentWaves} aria-busy="true" aria-label="Pulso da semana">
       <h2>Pulso da semana</h2><p role="status">Carregando dados do workspace…</p><div className="today-placeholder" aria-hidden="true" />
     </AccentSurface>}
     <TodayShortcuts />

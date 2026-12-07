@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, ArrowUpRight, BriefcaseBusiness, Plus, Search, UsersRound } from "lucide-react";
 import { RangeFilter, type RangeValue } from "../workspace/range";
+import { AccentSurface } from "../workspace/accent-surface";
 import { WorkspaceShell } from "../workspace/shell";
 import { CrmForm, type FormKind } from "./forms";
 import { Detail } from "./detail";
@@ -316,7 +317,7 @@ export default function CrmPage() {
                 </select></label>
               </div>}
               {view === "funil" && <a className="operation-action funnel-jump" href="#crm-results">Ver próximos passos <ArrowRight size={15} /></a>}
-              {view !== "jornada" && <section className={"operation-commercial" + (view === "funil" ? " funnel-summary" : "")} aria-label="Oportunidades abertas">
+              {view !== "jornada" && <AccentSurface tone="quiet" className={"operation-commercial" + (view === "funil" ? " funnel-summary" : "")} aria-label="Oportunidades abertas">
                 <div className="operation-revenue">
                   <h2 className="eyebrow">{view === "funil" ? "Recorrente em negociação" : "Receita recorrente em aberto"}</h2>
                   <strong>{amount(commercial, "monthly").replace(/,00$/, "")}{commercial.some((d) => d.monthly !== null) || !commercial.length ? <small>/mês</small> : null}</strong>
@@ -332,7 +333,7 @@ export default function CrmPage() {
                     <span>{name}</span><span className="operation-stage-track"><i style={{ width: count * 100 / scale + "%", opacity: view === "funil" ? undefined : 1 - 0.16 * index }} /></span><b>{count}</b>{view === "funil" && <ArrowRight className="funnel-stage-arrow" size={17} aria-hidden="true" />}
                   </button>)}
                 </div>
-              </section>}
+              </AccentSurface>}
               <section id="crm-results" tabIndex={-1}>
               {view === "hoje" && <h2 className="operation-queue-title">Fila de retornos</h2>}
               {view === "funil" && <div className="funnel-list-head">

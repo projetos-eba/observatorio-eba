@@ -36,9 +36,6 @@
   display: grid;
   grid-template-columns: 0.7fr 1.5fr 1fr;
   align-items: stretch;
-  background: var(--eba-color-surface);
-  border: 1px solid var(--eba-color-border);
-  border-radius: 11px;
   padding: 20px 24px;
 }
 .portfolio-pulse > div {

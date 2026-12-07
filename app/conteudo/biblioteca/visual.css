@@ -42,12 +42,8 @@
   display: grid;
   gap: 20px 32px;
 }
-.bc-detail-hero {
-  background: var(--eba-color-surface);
-  border: 1px solid var(--eba-color-border);
-  border-radius: var(--eba-surface-radius);
-}
 .bc-home-hero {
+  --eba-accent-art-opacity: .58;
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   align-items: center;
 }
@@ -770,6 +766,8 @@
 }
 @media (max-width: 610px) {
   .bc-home-hero {
+    --eba-accent-art-width: max(130%, 450px);
+    --eba-accent-art-opacity: .46;
     grid-template-columns: minmax(0, 1fr);
   }
   .bc-hero-signpost {

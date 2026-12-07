@@ -1,5 +1,7 @@
 "use client";
 
+import { AccentSurface } from "../workspace/accent-surface";
+
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { dateLabel, money, today } from "../crm/model";
 import { accessDenied, workspaceError, writeWorkspace, type WorkspaceRequestError } from "../workspace/http";
@@ -108,7 +110,7 @@ export default function DeliveryPage() {
           <button className="crm-primary" disabled={saving || loading}>Criar tarefa</button>
         </form>
       </details> : <p className="operation-empty">Registre uma venda ganha para iniciar a produção. <a href="/crm?vista=funil">Abrir funil</a></p>}
-      <section aria-label="Kanban de produção" className="delivery-kanban" tabIndex={0}>
+      <AccentSurface tone="quiet" aria-label="Kanban de produção" className="delivery-kanban" tabIndex={0}>
         {taskStatuses.map((status) => <section className="delivery-panel" key={status}><h2>{status}</h2>
           {data.tasks.filter((task) => task.status === status).map((task) => <article key={task.id} className="delivery-card">
             <h3>{task.title}</h3><p>{account.get(task.company)} · {task.kind}</p>
@@ -120,7 +122,7 @@ export default function DeliveryPage() {
           </article>)}
           {!data.tasks.some((task) => task.status === status) && <p className="operation-empty">Sem tarefas nesta etapa.</p>}
         </section>)}
-      </section>
+      </AccentSurface>
       {data.total > 48 && <div className="delivery-form">
         <button className="crm-secondary" disabled={loading || page <= 1} onClick={() => { setPage(page - 1); select(""); setWriteError(undefined); }}>Anterior</button>
         <span>Página {page} de {Math.ceil(data.total / 48)}</span>
