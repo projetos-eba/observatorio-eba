@@ -224,7 +224,8 @@ export default function HubPage() {
   ));
   const hub = data?.brand.id === loc.brand ? data : null;
   const intro = !loc.selected;
-  const Intro = view.id === "biblioteca" || view.id === "guia" ? AccentSurface : "div";
+  const discovery = view.id === "biblioteca" || view.id === "guia";
+  const Intro = discovery ? AccentSurface : "div";
   return (
     <div className="crm-space hub">
       <a href="#hub-content" className="skip">
@@ -269,7 +270,7 @@ export default function HubPage() {
             {links}
           </nav>
           {intro && !(loc.view === "hoje" && hub?.brand.active) && (
-            <Intro className="crm-intro hub-intro">
+            <Intro className="crm-intro hub-intro" {...(discovery ? {variant: "wave" as const} : {})}>
               <div>
                 <span className="eyebrow">
                   <span className="crm-light" />{" "}

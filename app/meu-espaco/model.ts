@@ -70,7 +70,6 @@ export type Note = NoteCard & {
 export type SpaceOptions = {
   me: string; companies: Option[]; brands: Option[]; tags: string[];
   recent: Pick<Capture, "id" | "title" | "kind" | "created">[];
-  pending: number;
 };
 
 export const spaceChange = "eba:space-change";

@@ -42,18 +42,6 @@
 .today-workspace small, .today-workspace b { display: block; }
 .today-workspace small { font-size: 10px; }
 .today-workspace b { font-size: 12px; color: var(--hub-ink); }
-.hub-navigation button.today-side-capture {
-  justify-content: start;
-  width: 100%;
-  gap: 11px;
-  padding: 8px 10px;
-  border: 0;
-  background: transparent;
-  color: var(--hub-ink);
-  font-size: 13px;
-  font-weight: 630;
-}
-.hub-navigation button.today-side-capture:hover:enabled { background: var(--hub-raised); }
 .today-heading { margin: 0 0 var(--space-flow) 3px; }
 .today-heading > p { font-size: 14px; color: var(--hub-accent); }
 .today-heading > div { display: flex; gap: 8px 24px; align-items: baseline; flex-wrap: wrap; }

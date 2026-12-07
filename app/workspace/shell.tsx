@@ -56,7 +56,6 @@ export function WorkspaceNavigation({ current, canTrash, children }: { current: 
         const subsections = children || (current === "/crm" && crmViews.map(([label, href]) => <a key={href} href={href}>{label}</a>));
         return <div key={href}>
           <a href={href} aria-current={active ? "page" : undefined}><Icon size={19} aria-hidden="true" />{title}</a>
-          {active && current === "/" && <CaptureButton className="today-side-capture" label="Capturar" />}
           {active && subsections && <details className="hub-module-nav">
             <summary>Vistas <ChevronDown size={14} aria-hidden="true" /></summary>
             {subsections}

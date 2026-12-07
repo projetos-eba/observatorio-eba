@@ -30,7 +30,7 @@ export async function GET(request: Request) {
       AND (?=0 OR p.favorite=1)`;
     const values = [id, id, id, term, tag, tag, Number(query.get("favoritas")==="1")];
     const [rows, tags, companies] = await Promise.all([
-      db.prepare(base + (query.has("recentes") ? " ORDER BY n.updated DESC,n.id DESC LIMIT 25 OFFSET ?" : " ORDER BY coalesce(p.pinned,0) DESC,n.updated DESC,n.id DESC LIMIT 25 OFFSET ?"))
+      db.prepare(base + " ORDER BY coalesce(p.pinned,0) DESC,n.updated DESC,n.id DESC LIMIT 25 OFFSET ?")
         .bind(...values, (page-1)*24).all<Parameters<typeof noteCard>[0]>(),
       db.prepare(`SELECT DISTINCT tags.value tag FROM space_notes n JOIN space_note_versions v ON v.note=n.id AND v.revision=n.revision
         JOIN json_each(v.document,'$.tags') tags WHERE ${noteAccess("n")} ORDER BY tag LIMIT 60`)

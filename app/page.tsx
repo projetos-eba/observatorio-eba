@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Image from "next/image";
 import {
   Activity, ArrowRight, BookOpen, CalendarDays, Check, CircleCheck, FileText,
-  FolderOpen, GraduationCap, Inbox, Target, UsersRound, Wallet, type LucideIcon,
+  FolderOpen, GraduationCap, Target, UsersRound, Wallet, type LucideIcon,
 } from "lucide-react";
 import { monday } from "./carteira/model";
 import { dateLabel, money, offsetDay } from "./crm/model";
@@ -14,8 +14,6 @@ import { AccentSurface } from "./workspace/accent-surface";
 import { CaptureButton, taskCapturedEvent } from "./workspace/capture";
 import { WorkspaceShell } from "./workspace/shell";
 import { TodayShortcuts } from "./workspace/today-shortcuts";
-import { notesApi, optionsApi } from "./meu-espaco/client";
-import { noteHref, spaceChange, type NoteCard, type SpaceOptions } from "./meu-espaco/model";
 import { ReturnChart, ReturnData } from "./workspace/return-chart";
 import { defaultReturnGoal, type Overview } from "./workspace/overview-model";
 import "./crm/workspace.css";
@@ -199,33 +197,6 @@ function WeeklyPulse({ initial }: { initial: Overview }) {
   </AccentSurface>;
 }
 
-function PersonalSpace() {
-  const options = useWorkspaceQuery<SpaceOptions>(optionsApi, "Caixa de entrada indisponível.");
-  const notes = useWorkspaceQuery<{items:NoteCard[]}>(notesApi+"?recentes=1", "Anotações indisponíveis.");
-  const {refresh:refreshOptions}=options;
-  const {refresh:refreshNotes}=notes;
-  useEffect(()=>{
-    const refresh=()=>{refreshOptions();refreshNotes();};
-    window.addEventListener(spaceChange,refresh);
-    return ()=>window.removeEventListener(spaceChange,refresh);
-  },[refreshOptions,refreshNotes]);
-  return <div className="today-panels">
-    <div className="today-panel-row">
-      <Panel id="caixa-pessoal" icon={Inbox} title="Caixa de entrada" description="Capturas aguardando organização."
-        action={<a className="operation-action" href="/caixa-de-entrada">Abrir caixa <ArrowRight size={16} aria-hidden="true"/></a>}>
-        {options.data ? <p>{options.data.pending ? `${options.data.pending} ${options.data.pending===1?"captura pendente":"capturas pendentes"}` : "Tudo em dia."}</p>
-          : <p role="status">{options.error?.message||"Carregando capturas…"}</p>}
-      </Panel>
-      <Panel id="notas-pessoais" icon={FileText} title="Anotações recentes" description="Retome seus últimos registros."
-        action={<a className="operation-action" href="/anotacoes">Ver anotações <ArrowRight size={16} aria-hidden="true"/></a>}>
-        {notes.data?.items.length ? <ul className="space-recent">{notes.data.items.slice(0,3).map(note=>
-          <li key={note.id}><a href={noteHref(note.id)}>{note.title}</a></li>)}</ul>
-          : <p role="status">{notes.error?.message || (notes.data?"Nenhuma anotação recente.":"Carregando anotações…")}</p>}
-      </Panel>
-    </div>
-  </div>;
-}
-
 export default function Home() {
   const { data, previous, error, loading, refresh } = useWorkspaceQuery<Overview>(
     "/api/visao-geral", "Não foi possível carregar a operação.",
@@ -264,6 +235,5 @@ export default function Home() {
     </AccentSurface>}
     <TodayShortcuts />
     {(overview || loading) && <OverviewPanels overview={overview} loading={loading} />}
-    <PersonalSpace/>
   </WorkspaceShell>;
 }

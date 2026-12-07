@@ -2,7 +2,8 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowLeft, CalendarDays, FileText, Grid2X2, List, LockKeyhole, Pin, Plus, Search, Star, UsersRound } from "lucide-react";
+import { ArrowLeft, CalendarDays, ChevronDown, FileText, Grid2X2, List, LockKeyhole, Pin, Plus, Search, Star, UsersRound } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AccentSurface } from "../workspace/accent-surface";
 import { WorkspaceShell } from "../workspace/shell";
 import { useWorkspaceQuery } from "../workspace/use-query";
@@ -69,13 +70,19 @@ export default function NotesPage() {
             me={list.data.me} companies={list.data.companies} tags={list.data.tags} template={Object.hasOwn(templates,template)?template as keyof typeof templates:"Em branco"}/>}
         </RequestState>
       </> : <>
-        <AccentSurface className="space-hero space-notes-hero">
+        <AccentSurface className="space-hero space-notes-hero" variant="wave" aria-labelledby="space-notes-title">
           <span className="space-icon space-hero-icon"><FileText size={28} aria-hidden="true"/></span>
           <div><div className="space-crumb">Meu espaço <span> / </span> Anotações</div>
-            <h1>Anotações</h1><p>Organize ideias, decisões e aprendizados.</p></div>
-          <details className="space-new-note"><summary className="space-primary"><Plus size={20} aria-hidden="true"/>Nova anotação</summary>
-            <div>{(Object.keys(templates) as (keyof typeof templates)[]).map(model=><button type="button" key={model}
-              className="crm-secondary" onClick={()=>start(model)}>{model}</button>)}</div></details>
+            <h1 id="space-notes-title">Anotações</h1><p>Organize ideias, decisões e aprendizados.</p></div>
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger className="space-primary space-new-note">
+              <Plus size={20} aria-hidden="true"/> Nova anotação <ChevronDown size={15} aria-hidden="true"/>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="space-menu" align="end" sideOffset={8} collisionPadding={12}>
+              {(Object.keys(templates) as (keyof typeof templates)[]).map(model=><DropdownMenuItem key={model}
+                className="space-menu-item" onSelect={()=>start(model)}>{model}</DropdownMenuItem>)}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </AccentSurface>
         <section className="space-note-filters" aria-label="Filtros de anotações">
           <label className="space-search"><Search size={19} aria-hidden="true"/><span className="sr-only">Buscar nas anotações</span>

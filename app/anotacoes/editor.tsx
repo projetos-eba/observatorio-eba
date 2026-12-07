@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect,useRef,useState,type FormEvent } from "react";
-import { ArrowDown,ArrowUp,Check,FileText,Focus,Layers3,Link2,List,ListOrdered,LockKeyhole,Plus,Quote,Share2,SquareCheck,Trash2,UsersRound } from "lucide-react";
+import { ArrowDown,ArrowUp,Check,FileText,Focus,Layers3,Link2,List,ListOrdered,LockKeyhole,MoreHorizontal,Plus,Quote,Share2,SquareCheck,Trash2,Undo2,UsersRound,X } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AccentSurface } from "../workspace/accent-surface";
 import { FormHeading,FormMessage,useWorkspaceDialog } from "../workspace/form-patterns";
 import { workspaceError,writeWorkspace } from "../workspace/http";
@@ -13,6 +14,7 @@ const fail="Não foi possível salvar a anotação.";
 const blockNames = {text:"Texto", heading:"Título", bullets:"Lista", numbered:"Lista numerada", checklist:"Checklist",
   quote:"Citação",link:"Link para anotação",external:"Link externo", image:"Imagem"} as const;
 type Draft = {document:NoteDocument; revision:number};
+type RemovedBlock = {sectionId:string; index:number; block:Block};
 function localDraft(key:string):Draft | undefined {
   try { return JSON.parse(localStorage.getItem(key) || "null") as Draft | undefined; } catch {return undefined;}
 }
@@ -40,6 +42,7 @@ export function NoteEditor({id,existing,me,companies,tags,template,readOnly}:{
   const [share,setShare]=useState(false);
   const [focusMode,setFocusMode]=useState(false);
   const [add,setAdd]=useState<string|null>(null);
+  const [removed,setRemoved]=useState<RemovedBlock|null>(null);
   const [fileBusy,setFileBusy]=useState(false);
   const [fileError,setFileError]=useState("");
   const [online,setOnline]=useState(()=>typeof navigator==="undefined"||navigator.onLine);
@@ -101,9 +104,35 @@ export function NoteEditor({id,existing,me,companies,tags,template,readOnly}:{
   function patchSection(at:number,patch:Partial<NoteDocument["sections"][number]>){
     update({...doc,sections:doc.sections.map((section,index)=>index===at?{...section,...patch}:section)});
   }
+  function focusControl(id:string) {
+    requestAnimationFrame(()=>document.getElementById(id)?.focus());
+  }
   function addBlock(sectionId:string,block:Block){
     update({...doc,sections:doc.sections.map(section=>section.id===sectionId?{...section,blocks:[...section.blocks,block]}:section)});
-    setAdd(null);requestAnimationFrame(()=>panelRef.current?.querySelector<HTMLElement>("#block-"+block.id+" :is(textarea,input)")?.focus());
+    setAdd(null);
+    requestAnimationFrame(()=>{
+      const row=panelRef.current?.querySelector("#block-"+block.id);
+      row?.querySelector<HTMLElement>("textarea,input:not([type=checkbox]),a,button")?.focus();
+    });
+  }
+  function moveBlock(sectionIndex:number,from:number,to:number){
+    const blocks=[...doc.sections[sectionIndex].blocks];
+    [blocks[from],blocks[to]]=[blocks[to],blocks[from]];
+    patchSection(sectionIndex,{blocks});
+  }
+  function removeBlock(sectionIndex:number,index:number){
+    const section=doc.sections[sectionIndex];
+    setRemoved({sectionId:section.id,index,block:section.blocks[index]});
+    patchSection(sectionIndex,{blocks:section.blocks.filter((_,position)=>position!==index)});
+    focusControl("undo-block-"+section.id);
+  }
+  function restoreBlock(sectionIndex:number){
+    if(!removed)return;
+    const blocks=[...doc.sections[sectionIndex].blocks];
+    blocks.splice(removed.index,0,removed.block);
+    patchSection(sectionIndex,{blocks});
+    setRemoved(null);
+    requestAnimationFrame(()=>panelRef.current?.querySelector<HTMLElement>("#block-"+removed.block.id+" .space-block-trigger")?.focus());
   }
   async function attach(file:File){
     if (doc.attachmentIds.length>=5||fileBusy)return;
@@ -150,21 +179,40 @@ export function NoteEditor({id,existing,me,companies,tags,template,readOnly}:{
           {lock?<h2>{section.title||"Anotação"}</h2>:<input aria-label={"Título da seção "+(index+1)} value={section.title} maxLength={144}
             placeholder={index===0?"Conteúdo":"Nome da seção"} onChange={e=>patchSection(index,{title:e.target.value})}/>}
         </div>
-        {section.blocks.map((block,i)=><div id={"block-"+block.id} className="space-block" key={block.id}>
+        {section.blocks.map((block,i)=><div id={"block-"+block.id} className="space-block" data-editable={!lock} key={block.id}>
           <BlockView block={block} lock={!!lock} links={record?.links ?? {}}
             change={next=>patchSection(index,{blocks:section.blocks.map((b,k)=>k===i?next:b)})}/>
-          {!lock&&<div className="space-block-actions">
-            {[[-1,ArrowUp,"Subir"],[1,ArrowDown,"Descer"]].map(([delta,Icon,label])=>{
-              const Move=Icon as typeof ArrowUp;const to=i+Number(delta);
-              return <button type="button" key={String(label)} className="space-icon-action" aria-label={label+" bloco "+(i+1)}
-                disabled={to<0||to>=section.blocks.length} onClick={()=>{const blocks=[...section.blocks];[blocks[i],blocks[to]]=[blocks[to],blocks[i]];patchSection(index,{blocks});}}>
-                <Move size={16} aria-hidden="true"/></button>;
-            })}
-            <button type="button" className="space-icon-action" aria-label={"Remover bloco "+(i+1)}
-              onClick={()=>patchSection(index,{blocks:section.blocks.filter(b=>b.id!==block.id)})}><Trash2 size={16} aria-hidden="true"/></button>
-          </div>}
+          {!lock&&<DropdownMenu modal={false}>
+            <DropdownMenuTrigger className="space-icon-action space-block-trigger"
+              aria-label={`Ações do bloco ${i+1} · ${blockNames[block.type]}`}>
+              <MoreHorizontal size={20} aria-hidden="true"/>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="space-menu" align="end" sideOffset={6} collisionPadding={12}>
+              {section.blocks.length>1&&<>
+                <DropdownMenuItem className="space-menu-item" disabled={i===0} onSelect={()=>moveBlock(index,i,i-1)}>
+                  <ArrowUp size={16} aria-hidden="true"/> Mover para cima
+                </DropdownMenuItem>
+                <DropdownMenuItem className="space-menu-item" disabled={i===section.blocks.length-1} onSelect={()=>moveBlock(index,i,i+1)}>
+                  <ArrowDown size={16} aria-hidden="true"/> Mover para baixo
+                </DropdownMenuItem>
+                <DropdownMenuSeparator/>
+              </>}
+              <DropdownMenuItem className="space-menu-item" variant="destructive" onSelect={()=>removeBlock(index,i)}>
+                <Trash2 size={16} aria-hidden="true"/> Excluir bloco
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>}
         </div>)}
-        {!lock&&<button type="button" className="space-add-block" onClick={()=>setAdd(section.id)} disabled={section.blocks.length>=30}><Plus size={18} aria-hidden="true"/>Adicionar bloco</button>}
+        {!lock&&<>
+          {removed?.sectionId===section.id&&<div className="space-block-undo">
+            <span role="status">Bloco excluído.</span>
+            <button id={"undo-block-"+section.id} type="button" className="space-inline-action"
+              onClick={()=>restoreBlock(index)} disabled={section.blocks.length>=30}><Undo2 size={16} aria-hidden="true"/> Desfazer</button>
+          </div>}
+          <button type="button" className="space-add-block" onClick={()=>setAdd(section.id)} disabled={section.blocks.length>=30}>
+            <Plus size={18} aria-hidden="true"/>Adicionar bloco
+          </button>
+        </>}
       </section>;})}
       {!lock&&<button className="crm-secondary" disabled={doc.sections.length>=16} onClick={()=>update({...doc,sections:[...doc.sections,{id:crypto.randomUUID(),title:"",blocks:[]}]})}><Plus size={18} aria-hidden="true"/>Adicionar seção</button>}
     </div>
@@ -203,22 +251,32 @@ function BlockView({block,lock,links,change}:{block:Block;lock:boolean;links:Rec
         <span>{completed} de {block.items.length} concluídos</span>
         <progress aria-label="Itens concluídos" value={completed} max={Math.max(1,block.items.length)}/>
       </div>}
-      <ItemList>{block.items.map((item,i)=><li key={item.id}>
-        {block.type==="checklist"&&"checked" in item&&<input type="checkbox" disabled={lock} checked={item.checked}
-          aria-label={(item.checked?"Reabrir ":"Concluir ")+(item.text||"item "+(i+1))}
-          onChange={e=>change({...block,items:block.items.map(old=>old.id===item.id?{...old,checked:e.target.checked}:old)})}/>}
+      <ItemList>{block.items.map((item,i)=><li key={item.id}><div className="space-list-row">
+        {block.type==="checklist"&&"checked" in item&&<label className="space-check-toggle">
+          <input type="checkbox" disabled={lock} checked={item.checked}
+            aria-label={(item.checked?"Reabrir ":"Concluir ")+(item.text||"item "+(i+1))}
+            onChange={e=>change({...block,items:block.items.map(old=>old.id===item.id?{...old,checked:e.target.checked}:old)})}/>
+        </label>}
         {lock?<span data-done={"checked" in item&&item.checked}>{item.text}</span>:
-          <input data-done={"checked" in item&&item.checked} value={item.text} maxLength={1500} aria-label={"Item "+(i+1)} placeholder="Escreva um item" onChange={e=>{
-            const edit={...item,text:e.target.value};change(block.type==="checklist"
-              ? {...block,items:block.items.map(old=>old.id===item.id?{...old,text:edit.text}:old)}
-              : {...block,items:block.items.map(old=>old.id===item.id?{...old,text:edit.text}:old)});
+          <input id={"item-"+item.id} data-done={"checked" in item&&item.checked} value={item.text} maxLength={1500} aria-label={"Item "+(i+1)} placeholder="Escreva um item" onChange={e=>{
+            const text=e.target.value;
+            change(block.type==="checklist"
+              ? {...block,items:block.items.map(old=>old.id===item.id?{...old,text}:old)}
+              : {...block,items:block.items.map(old=>old.id===item.id?{...old,text}:old)});
           }}/>}
-        {!lock&&<button type="button" className="space-icon-action" aria-label={"Remover item "+(i+1)} onClick={()=>change(block.type==="checklist"
-          ? {...block,items:block.items.filter(old=>old.id!==item.id)}:{...block,items:block.items.filter(old=>old.id!==item.id)})}><Trash2 size={15} aria-hidden="true"/></button>}
-      </li>)}</ItemList>
-      {!lock&&<button className="crm-secondary" type="button" disabled={block.items.length>=40}
-        onClick={()=>{const item={id:crypto.randomUUID(),text:""};change(block.type==="checklist"
-          ? {...block,items:[...block.items,{...item,checked:false}]}:{...block,items:[...block.items,item]});}}>Adicionar item</button>}
+        {!lock&&<button type="button" className="space-icon-action space-item-remove" aria-label={"Remover item "+(i+1)} onClick={()=>{
+          const next=block.items[i+1] ?? block.items[i-1];
+          change(block.type==="checklist" ? {...block,items:block.items.filter(old=>old.id!==item.id)}
+            : {...block,items:block.items.filter(old=>old.id!==item.id)});
+          requestAnimationFrame(()=>document.getElementById(next ? "item-"+next.id : "add-item-"+block.id)?.focus());
+        }}><X size={16} aria-hidden="true"/></button>}
+      </div></li>)}</ItemList>
+      {!lock&&<button id={"add-item-"+block.id} className="space-inline-action" type="button" disabled={block.items.length>=40}
+        onClick={()=>{
+          const item={id:crypto.randomUUID(),text:""};
+          change(block.type==="checklist" ? {...block,items:[...block.items,{...item,checked:false}]} : {...block,items:[...block.items,item]});
+          requestAnimationFrame(()=>document.getElementById("item-"+item.id)?.focus());
+        }}><Plus size={16} aria-hidden="true"/> Adicionar item</button>}
     </div>;
   }
   if(block.type==="image")return <figure className="space-note-image">

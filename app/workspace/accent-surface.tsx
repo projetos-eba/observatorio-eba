@@ -6,7 +6,7 @@ type AccentSurfaceProps = ComponentPropsWithoutRef<"section"> & {
   variant?: "wave";
 };
 
-export const accentWaves = "/hoje/pulso-ondas.webp";
+const accentWaves = "/hoje/pulso-ondas.webp";
 
 export function AccentSurface({ artwork, children, tone, variant, ...props }: AccentSurfaceProps) {
   const image = artwork ?? (variant === "wave" ? accentWaves : undefined);
