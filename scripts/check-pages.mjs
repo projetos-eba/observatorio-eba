@@ -32,7 +32,7 @@ const runtime = new Miniflare({
   modules: modules.map((path) => ({ type: "ESModule", path: resolve(moduleRoot, path) })),
   compatibilityDate: "2026-05-15",
   compatibilityFlags: ["nodejs_compat"],
-  bindings: { EBA_ACCESS_ISSUER: issuer, EBA_ACCESS_AUDIENCE: audience },
+  bindings: { EBA_ACCESS_ISSUER: issuer, EBA_ACCESS_AUDIENCE: audience, EBA_TRASH_ENABLED: "1" },
   d1Databases: ["DB"],
   r2Buckets: ["BUCKET"],
   outboundService(request) {
@@ -117,11 +117,11 @@ try {
   console.log(`Pages: ${modulePreloads.size} preloads JavaScript conferidos no artefato.`);
   const trash = await call("/api/lixeira", { headers });
   assert.equal(trash.status, 200);
-  assert.equal((await trash.json()).enabled, false);
+  assert.equal((await trash.json()).enabled, true);
   const blockedTrash = await call("/api/lixeira", {
     method: "POST", headers: { ...headers, Origin: origin, "Content-Type": "application/json" }, body: "{}",
   });
-  assert.equal(blockedTrash.status, 503);
+  assert.equal(blockedTrash.status, 400);
   assert.deepEqual(await db.prepare("SELECT id, name FROM crm_members WHERE id='cf-access:editor'").first(), {
     id: "cf-access:editor", name: "editor@example.com",
   });
@@ -199,7 +199,7 @@ try {
     db.prepare("INSERT INTO crm_members(id,name) VALUES ('cf-access:peer','peer@example.com'),('cf-access:other-admin','other-admin@example.com')"),
     db.prepare("INSERT INTO workspace_permissions(member,scope,target,grantedBy,grantedAt) VALUES ('cf-access:other-admin','admin','','cf-access:editor',CURRENT_TIMESTAMP)"),
   ]);
-  await checkPersonalSpace({call,db,headers,origin,peer,admin});
+  await checkPersonalSpace({call,db,headers,origin,peer,admin,bucket:await runtime.getR2Bucket("BUCKET")});
   console.log("Pages: rotas, assets, migrações, permissões, validação por coleção, autoria e busca paginada verificadas.");
 } finally {
   await runtime.dispose();

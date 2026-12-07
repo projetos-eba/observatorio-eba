@@ -225,7 +225,12 @@ export async function processOne(env: Env) {
             const t = await transcribe(prepared.audio, token, input.start);
             speech = t.segments;
             charged += t.charged;
-            await env.BUCKET.put(key, JSON.stringify(speech));
+            const purged = () => db.prepare(`SELECT 1 FROM workspace_item_state
+              WHERE kind='material' AND scope=? AND target=? AND action='purge'`).bind(row.brand,m.id).first();
+            if (!await purged()) {
+              await env.BUCKET.put(key, JSON.stringify(speech));
+              if (await purged()) await env.BUCKET.delete(key);
+            }
           }
         }
         for (const s of [...prepared.segments, ...speech]) cite(m, s);

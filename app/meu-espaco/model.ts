@@ -57,7 +57,7 @@ export type Attachment = {id: string; name: string; mime: string; size: number};
 export type Destination = { kind: DestinationKind; target: string; scope: string; href: string };
 export type Capture = Omit<CaptureInput, "attachmentIds"> & {
   title: string; created: string; archivedAt: string | null;
-  attachments: Attachment[]; destination: Destination | null;
+  attachments: Attachment[]; destination: Destination | null; destinationUnavailable?: boolean;
 };
 export type NoteCard = {
   id: string; title: string; excerpt: string; tags: string[]; updated: string; shared: boolean;
@@ -68,7 +68,7 @@ export type Note = NoteCard & {
   attachments: Attachment[]; readers: string[]; links: Record<string, string>;
 };
 export type SpaceOptions = {
-  me: string; companies: Option[]; brands: Option[]; tags: string[];
+  me: string; canTrash: boolean; companies: Option[]; brands: Option[]; tags: string[];
   recent: Pick<Capture, "id" | "title" | "kind" | "created">[];
 };
 

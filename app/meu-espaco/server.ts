@@ -2,7 +2,7 @@ import { z } from "zod";
 import { readJsonRequest, RequestBodyError } from "../../lib/http-body";
 import { accountScope, getCrmMember, type WorkspaceSession } from "../crm/session";
 import { brandsFor, fail, reply, sameOrigin } from "../conteudo/server";
-import { activeClient } from "../lixeira/server";
+import { activeClient, activeItem, isArchiveConflict, trashEnabled } from "../lixeira/server";
 import {
   fold, noteTitle, uuid, uniqueTags, type Attachment, type NoteCard, type NoteDocument,
   type SpaceOptions,
@@ -21,6 +21,7 @@ export async function spaceRequest(request: Request, handle: (session: Workspace
     return session ? await handle(session, new URL(request.url).searchParams) : fail("Entre para abrir Meu espaço.", 401);
   } catch (error) {
     if (error instanceof SpaceError || error instanceof RequestBodyError) return fail(error.message, error.status);
+    if (isArchiveConflict(error)) return fail("O registro ou arquivo está na Lixeira ou foi excluído.",409);
     if (error instanceof z.ZodError) return fail("Confira os campos e tente novamente.", 400);
     return fail("Meu espaço está indisponível. Tente novamente.", 503);
   }
@@ -39,7 +40,7 @@ export async function requireCompany(session: WorkspaceSession, id: string | nul
   if (id && !(await companiesFor(session)).some(company => company.id === id)) throw missing();
 }
 export function noteAccess(note: string) {
-  return `(${note}.owner=? OR EXISTS(SELECT 1 FROM space_note_readers r WHERE r.note=${note}.id AND r.member=?))`;
+  return `(${activeItem("note",note+".id",note+".owner")}) AND (${note}.owner=? OR EXISTS(SELECT 1 FROM space_note_readers r WHERE r.note=${note}.id AND r.member=?))`;
 }
 
 type NoteRow = {
@@ -88,15 +89,15 @@ export async function spaceOptions(session: WorkspaceSession): Promise<SpaceOpti
   const [companies, brands, recent, allTags] = await Promise.all([
     companiesFor(session),
     brandsFor(session),
-    db.prepare("SELECT id,title,kind,created FROM space_captures WHERE owner=? AND archived_at IS NULL ORDER BY created DESC,id DESC LIMIT 3")
+    db.prepare(`SELECT id,title,kind,created FROM space_captures c WHERE owner=? AND ${activeItem("capture","c.id","c.owner")} AND archived_at IS NULL ORDER BY created DESC,id DESC LIMIT 3`)
       .bind(id).all<SpaceOptions["recent"][number]>(),
-    db.prepare(`SELECT tags FROM (SELECT tags,created at FROM space_captures WHERE owner=?
+    db.prepare(`SELECT tags FROM (SELECT tags,created at FROM space_captures c WHERE owner=? AND ${activeItem("capture","c.id","c.owner")}
       UNION ALL SELECT json_extract(v.document,'$.tags'),n.updated FROM space_notes n JOIN space_note_versions v
-        ON v.note=n.id AND v.revision=n.revision WHERE n.owner=?) ORDER BY at DESC LIMIT 50`)
+        ON v.note=n.id AND v.revision=n.revision WHERE n.owner=? AND ${activeItem("note","n.id","n.owner")}) ORDER BY at DESC LIMIT 50`)
       .bind(id, id).all<{tags: string}>(),
   ]);
   return {
-    me: id, companies, brands: brands.filter(b => b.active && !b.archivedAt).map(b => ({id:b.id,name:b.name})),
+    me: id, canTrash:trashEnabled(), companies, brands: brands.filter(b => b.active && !b.archivedAt).map(b => ({id:b.id,name:b.name})),
     recent: recent.results.map(row => ({...row,kind:row.kind || null})),
     tags: uniqueTags(allTags.results.flatMap(r => JSON.parse(r.tags) as string[])).slice(0,6),
   };

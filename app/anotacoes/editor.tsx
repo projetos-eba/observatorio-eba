@@ -1,8 +1,10 @@
+/* eslint-disable @next/next/no-location-assign-relative-destination -- Pages uses full document navigation. */
 "use client";
 
 import { useEffect,useRef,useState,type FormEvent } from "react";
 import { ArrowDown,ArrowUp,Check,FileText,Focus,Layers3,Link2,List,ListOrdered,LockKeyhole,MoreHorizontal,Plus,Quote,Share2,SquareCheck,Trash2,Undo2,UsersRound,X } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ArchiveAction } from "../lixeira/archive-action";
 import { AccentSurface } from "../workspace/accent-surface";
 import { FormHeading,FormMessage,useWorkspaceDialog } from "../workspace/form-patterns";
 import { workspaceError,writeWorkspace } from "../workspace/http";
@@ -22,8 +24,8 @@ function saveDraft(key:string,draft:Draft|null) {
   try {if(draft)localStorage.setItem(key,JSON.stringify(draft));else localStorage.removeItem(key); return true;} catch {return false;}
 }
 
-export function NoteEditor({id,existing,me,companies,tags,template,readOnly}:{
-  id:string; existing?:Note; me:string; companies:Option[]; tags:string[]; template:keyof typeof templates; readOnly?:boolean;
+export function NoteEditor({id,existing,me,companies,tags,template,readOnly,canTrash}:{
+  id:string; existing?:Note; me:string; companies:Option[]; tags:string[]; template:keyof typeof templates; readOnly?:boolean; canTrash?:boolean;
 }) {
   const wide = useWideSpace();
   const lock=readOnly||!!existing&&!existing.canEdit;
@@ -154,6 +156,8 @@ export function NoteEditor({id,existing,me,companies,tags,template,readOnly}:{
           <button type="button" className="space-pill" aria-pressed={focusMode} onClick={()=>setFocusMode(on=>!on)}>
             <Focus size={16} aria-hidden="true"/> Modo foco
           </button>
+          {!lock&&record&&canTrash&&<ArchiveAction item={{kind:"note",scope:"",target:id}} title={noteTitle(doc.title)}
+            disabled={dirty||saving} onArchived={()=>{saveDraft(key,null);location.assign("/anotacoes");}}/>}
           <span className="space-pill">{record?.shared ? <UsersRound size={16} aria-hidden="true"/> : <LockKeyhole size={16} aria-hidden="true"/>}{record?.shared?"Compartilhada":"Privada"}</span>
         </div>
         {lock ? <><h1>{noteTitle(doc.title)}</h1><p className="space-body-text">{doc.summary}</p></> :

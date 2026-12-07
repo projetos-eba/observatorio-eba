@@ -1,3 +1,4 @@
+import { activeItem, itemArchived } from "../../lixeira/server";
 import { z } from "zod";
 import { POST as createTask } from "../execucao/route";
 import { POST as createStudy } from "../conteudo/biblioteca/route";
@@ -24,7 +25,7 @@ type Stored = {
   destinationKind:DestinationKind | null; target:string | null; scope:string | null; completed:number | null;
 };
 const select = `SELECT c.*,x.kind destinationKind,x.target,x.scope,x.completed FROM space_captures c
-  LEFT JOIN space_conversions x ON x.capture=c.id WHERE c.owner=?`;
+  LEFT JOIN space_conversions x ON x.capture=c.id WHERE c.owner=? AND ${activeItem("capture","c.id","c.owner")}`;
 
 function destination(kind: DestinationKind, target: string, scope: string): Destination {
   const content = (view: string) => "/conteudo?" + new URLSearchParams({marca:scope,vista:view,id:target});
@@ -40,10 +41,14 @@ async function summary(session: WorkspaceSession, row: Stored, includeBody: bool
   // A receipt is visible only while the viewer can still open the destination.
   const canOpen = kind === "nota" || (scope && (kind === "tarefa"
     ? await canAccessAccount(session,scope) : await canAccessBrand(session,scope)));
+  const open = kind && target && row.completed && canOpen && !(kind === "nota" || kind === "estudo" || kind === "pauta"
+    ? await itemArchived(session.db,{kind:kind==="nota"?"note":kind==="estudo"?"material":"piece",target,scope:kind==="nota"?session.id:scope ?? ""})
+    : false);
   return {id:row.id,title:row.title,body:includeBody ? row.body : row.body.slice(0,320),
     url:row.url,kind:row.kind ? row.kind as Capture["kind"] : null,company:allowed ? row.company : null,
     tags:JSON.parse(row.tags),created:row.created,archivedAt:row.archived_at,attachments:await filesFor(session.db,ids),
-    destination:kind && target && row.completed && canOpen ? destination(kind,target,scope ?? "") : null,
+    destination:kind && target && open ? destination(kind,target,scope ?? "") : null,
+    destinationUnavailable:!!row.completed && !open,
     ...(kind && !row.completed ? {pendingKind:kind,pendingScope:canOpen ? scope ?? "" : ""} : {}),
   };
 }
@@ -74,7 +79,7 @@ export async function GET(request: Request) {
     const [rows,count,pending] = await Promise.all([
       db.prepare(base+` ORDER BY c.created ${direction},c.id ${direction} LIMIT 25 OFFSET ?`).bind(...args,(page-1)*24).all<Stored>(),
       db.prepare("SELECT count(*) FROM ("+base+")").bind(...args).first<number>("count(*)"),
-      db.prepare("SELECT count(*) n FROM space_captures c WHERE owner=? AND archived_at IS NULL AND NOT EXISTS(SELECT 1 FROM space_conversions x WHERE x.capture=c.id AND completed=1)").bind(id).first<number>("n"),
+      db.prepare(`SELECT count(*) n FROM space_captures c WHERE owner=? AND ${activeItem("capture","c.id","c.owner")} AND archived_at IS NULL AND NOT EXISTS(SELECT 1 FROM space_conversions x WHERE x.capture=c.id AND completed=1)`).bind(id).first<number>("n"),
     ]);
     return reply({items:await Promise.all(rows.results.slice(0,24).map(row=>summary(session,row,false))),
       total:count ?? 0,pending:pending ?? 0,next:rows.results.length>24});
@@ -144,7 +149,7 @@ export async function POST(request: Request) {
       }]};
       await db.batch([
         db.prepare(`INSERT INTO space_conversions(capture,kind,target,scope,completed)
-          SELECT id,'nota',?,'',1 FROM space_captures WHERE id=? AND owner=? AND archived_at IS NULL
+          SELECT id,'nota',?,'',1 FROM space_captures WHERE id=? AND owner=? AND archived_at IS NULL AND ${activeItem("capture","space_captures.id","space_captures.owner")}
           ON CONFLICT(capture) DO NOTHING`).bind(candidate,row.id,owner),
         db.prepare(`INSERT INTO space_notes(id,owner,capture,created,updated,revision)
           SELECT target,?,capture,?,?,1 FROM space_conversions WHERE capture=? AND kind='nota'
@@ -164,7 +169,7 @@ export async function POST(request: Request) {
     if (command.action === "editorial" && !hub) throw missing();
     await db.prepare(`INSERT INTO space_conversions(capture,kind,target,scope)
       SELECT id,?,?,?
-      FROM space_captures WHERE id=? AND owner=? AND archived_at IS NULL ON CONFLICT(capture) DO NOTHING`)
+      FROM space_captures WHERE id=? AND owner=? AND archived_at IS NULL AND ${activeItem("capture","space_captures.id","space_captures.owner")} ON CONFLICT(capture) DO NOTHING`)
       .bind(kind,candidate,scope,row.id,owner).run();
     const reserved = await db.prepare("SELECT kind,target,scope FROM space_conversions WHERE capture=?").bind(row.id)
       .first<Pick<Destination,"kind"|"target"|"scope">>();

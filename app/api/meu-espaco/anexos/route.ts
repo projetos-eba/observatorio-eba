@@ -1,10 +1,11 @@
+import { fileRetired, personalFileKey as key } from "../../../lixeira/purge";
+import { activeItem } from "../../../lixeira/server";
 import { env } from "cloudflare:workers";
 import { fingerprint } from "../../../conteudo/server";
 import { noteAccess, parseId, fail, reply, spaceRequest } from "../../../meu-espaco/server";
 
 export const dynamic = "force-dynamic";
 const maxBytes = 15 * 1024 * 1024;
-const key = (id: string) => "meu-espaco/arquivo/" + id;
 
 function detectedType(bytes: Uint8Array) {
   const starts = (...value: number[]) => value.every((b,i)=>bytes[i]===b);
@@ -44,14 +45,20 @@ export async function PUT(request: Request) {
     if (!mime) return fail("Use JPG, PNG, WebP, PDF, MP3 ou M4A válido.",415);
     const hash = await fingerprint(bytes.buffer);
     const metadata = {owner,name,hash};
+    if (await fileRetired(db,key(id))) return fail("Este arquivo foi excluído.",409);
     const stored = await bucket.put(key(id),bytes,{ onlyIf:{etagDoesNotMatch:"*"}, httpMetadata:{contentType:mime}, customMetadata:metadata });
     if (!stored) {
       const existing = await bucket.head(key(id));
       if (!existing || Object.entries(metadata).some(([k,v]) => existing.customMetadata?.[k] !== v))
         return fail("Este identificador já pertence a outro envio.",409);
     }
-    await db.prepare("INSERT INTO space_attachments(id,owner,name,mime,size,hash) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING")
-      .bind(id,owner,name,mime,size,hash).run();
+    await db.prepare(`INSERT INTO space_attachments(id,owner,name,mime,size,hash)
+      SELECT ?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM workspace_purge_files WHERE key=?) ON CONFLICT(id) DO NOTHING`)
+      .bind(id,owner,name,mime,size,hash,key(id)).run();
+    if (await fileRetired(db,key(id))) {
+      await bucket.delete(key(id));
+      return fail("Este arquivo foi excluído.",409);
+    }
     const saved = await db.prepare("SELECT id,name,mime,size FROM space_attachments WHERE id=? AND owner=? AND hash=?").bind(id,owner,hash).first();
     return saved ? reply(saved,201) : fail("Arquivo indisponível.",404);
   });
@@ -60,7 +67,11 @@ export async function PUT(request: Request) {
 export async function GET(request: Request) {
   return spaceRequest(request, async ({db,id:viewer},query) => {
     const id = parseId(query);
-    const file = await db.prepare(`SELECT a.name,a.mime FROM space_attachments a WHERE a.id=? AND (a.owner=? OR EXISTS(
+    const file = await db.prepare(`SELECT a.name,a.mime FROM space_attachments a WHERE a.id=? AND ((a.owner=? AND (
+      NOT EXISTS(SELECT 1 FROM space_file_refs f WHERE f.id=a.id)
+      OR EXISTS(SELECT 1 FROM space_file_refs f WHERE f.id=a.id AND ${activeItem("capture","f.target","a.owner")} AND f.kind='capture')
+      OR EXISTS(SELECT 1 FROM space_file_refs f WHERE f.id=a.id AND ${activeItem("note","f.target","a.owner")} AND f.kind='note')
+      )) OR EXISTS(
       SELECT 1 FROM space_notes n JOIN space_note_versions v ON v.note=n.id AND v.revision=n.revision
       WHERE ${noteAccess("n")} AND (a.id IN(SELECT value FROM json_each(v.document,'$.attachmentIds')) OR EXISTS(
         SELECT 1 FROM json_each(v.document,'$.sections') s JOIN json_each(s.value,'$.blocks') b

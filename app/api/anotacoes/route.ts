@@ -1,3 +1,4 @@
+import { activeItem, trashEnabled } from "../../lixeira/server";
 import { z } from "zod";
 import { type WorkspaceSession } from "../../crm/session";
 import { noteDocument, noteTitle, fold, uniqueTags, uuid, type Note, type NoteDocument } from "../../meu-espaco/model";
@@ -37,7 +38,7 @@ export async function GET(request: Request) {
         .bind(id,id).all<{ tag: string }>(),
       companiesFor(session),
     ]);
-    return reply({ me:id, items:rows.results.slice(0,24).map(row => noteCard(row,id)), next:rows.results.length>24,
+    return reply({ me:id, canTrash:trashEnabled(), items:rows.results.slice(0,24).map(row => noteCard(row,id)), next:rows.results.length>24,
       tags:tags.results.map(row=>row.tag), companies });
   });
 }
@@ -65,7 +66,9 @@ async function detail(session: WorkspaceSession, id: string): Promise<Note> {
     document.sections = document.sections.map(s => ({ ...s, blocks: s.blocks.filter(b => b.type !== "link" || Object.hasOwn(links,b.target)) }));
   }
   if (!companies.some(c => c.id === document.company)) document.company = null;
-  return { ...card, document, attachments, links, revision:row.revision, capture:card.canEdit ? row.capture : null,
+  const source = card.canEdit && row.capture && await session.db.prepare(`SELECT id FROM space_captures c
+    WHERE id=? AND owner=? AND ${activeItem("capture","c.id","c.owner")}`).bind(row.capture,session.id).first<string>("id");
+  return { ...card, document, attachments, links, revision:row.revision, capture:source || null,
     readers:readers?.results.map(r=>r.member) ?? [] };
 }
 

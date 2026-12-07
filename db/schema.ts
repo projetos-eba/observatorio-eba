@@ -453,11 +453,11 @@ export const creativeJobs = sqliteTable("creative_jobs", {
 
 export const workspaceLifecycleEvents = sqliteTable("workspace_lifecycle_events", {
   command: text().primaryKey(),
-  kind: text().$type<"client" | "piece" | "material">().notNull(),
+  kind: text().$type<"client" | "piece" | "material" | "note" | "capture">().notNull(),
   scope: text().notNull(),
   target: text().notNull(),
   revision: integer().notNull(),
-  action: text().$type<"archive" | "restore">().notNull(),
+  action: text().$type<"archive" | "restore" | "purge">().notNull(),
   author: text().notNull().references(() => crmMembers.id),
   at: text().notNull(),
   fingerprint: text().notNull(),
@@ -528,3 +528,18 @@ export const spaceConversions = sqliteTable("space_conversions", {
   scope: text().notNull(),
   completed: integer().notNull().default(0),
 });
+
+export const workspacePurges = sqliteTable("workspace_purges", {
+  command: text().primaryKey().references(() => workspaceLifecycleEvents.command),
+  kind: text().notNull(),
+  scope: text().notNull(),
+  target: text().notNull(),
+  title: text().notNull(),
+  finished: integer().notNull().default(0),
+}, (t) => [uniqueIndex("workspace_purge_target").on(t.kind, t.scope, t.target)]);
+
+export const workspacePurgeFiles = sqliteTable("workspace_purge_files", {
+  key: text().primaryKey(),
+  command: text().notNull().references(() => workspacePurges.command),
+  size: integer().notNull(),
+}, (t) => [index("workspace_purge_files_command").on(t.command)]);

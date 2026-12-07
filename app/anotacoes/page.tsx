@@ -10,12 +10,13 @@ import { useWorkspaceQuery } from "../workspace/use-query";
 import { workspaceError,writeWorkspace } from "../workspace/http";
 import { notesApi,RequestState,TagChips,timestamp,useSpaceSearch } from "../meu-espaco/client";
 import { noteHref,templates,type Note,type NoteCard,type Option } from "../meu-espaco/model";
+import { ArchiveAction } from "../lixeira/archive-action";
 import { NoteEditor } from "./editor";
 import "../crm/workspace.css";
 import "../workspace/operation.css";
 import "../meu-espaco/space.css";
 
-type Listing = {me:string; items:NoteCard[]; tags:string[]; companies:Option[]; next:boolean};
+type Listing = {me:string; canTrash:boolean; items:NoteCard[]; tags:string[]; companies:Option[]; next:boolean};
 const errorText="Não foi possível salvar sua preferência.";
 
 export default function NotesPage() {
@@ -57,17 +58,19 @@ export default function NotesPage() {
         <h3><a href={noteHref(item.id)}>{item.title}</a></h3>
         {!!item.excerpt&&<p className="space-excerpt">{item.excerpt}</p>}
         <TagChips tags={item.tags}/>
+        {list.data?.canTrash&&item.canEdit&&<ArchiveAction item={{kind:"note",scope:"",target:item.id}}
+          title={item.title} onArchived={()=>list.refresh()}/>}
         <div className="space-meta"><span><CalendarDays size={15} aria-hidden="true"/>{timestamp(item.updated)}</span>
           <span>{item.shared ? <UsersRound size={15} aria-hidden="true"/> : <LockKeyhole size={15} aria-hidden="true"/>}{item.shared?"Compartilhada":"Privada"}</span></div>
       </li>)}</ul>;
   }
-  return <WorkspaceShell current="/anotacoes" title={editor?"Editor de anotação":"Anotações"}>
+  return <WorkspaceShell current="/anotacoes" canTrash={list.data?.canTrash} title={editor?"Editor de anotação":"Anotações"}>
     <div className="space-page">
       {editor ? <>
         <a className="space-back" href="/anotacoes"><ArrowLeft size={18} aria-hidden="true"/> Todas as anotações</a>
         <RequestState loading={list.loading&&!list.data || !!id&&note.loading&&!note.data} error={list.error||note.error} retry={()=>{list.refresh();note.refresh();}}>
           {list.data && (fresh || note.data) && <NoteEditor key={id||fresh} id={id||fresh} existing={note.data} readOnly={query.get("ler")==="1"}
-            me={list.data.me} companies={list.data.companies} tags={list.data.tags} template={Object.hasOwn(templates,template)?template as keyof typeof templates:"Em branco"}/>}
+            me={list.data.me} canTrash={list.data.canTrash} companies={list.data.companies} tags={list.data.tags} template={Object.hasOwn(templates,template)?template as keyof typeof templates:"Em branco"}/>}
         </RequestState>
       </> : <>
         <AccentSurface className="space-hero space-notes-hero" variant="wave" aria-labelledby="space-notes-title">

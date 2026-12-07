@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
-export async function checkPersonalSpace({call,db,headers,origin,peer,admin}) {
+export async function checkPersonalSpace({call,db,headers,origin,peer,admin,bucket}) {
   const inbox="/api/caixa-de-entrada";
   const notes="/api/anotacoes";
   const attachments="/api/meu-espaco/anexos";
@@ -101,5 +101,84 @@ export async function checkPersonalSpace({call,db,headers,origin,peer,admin}) {
     assert.equal((await get(inbox+"?id="+key).then(r=>r.json())).destination.target,result.target);
   }
 
-  console.log("Meu espaço: captura, anexos privados, conversões, retentativa, revisões, vínculos, favoritos e revogação verificados.");
+  const trash="/api/lixeira";
+  const personal=(kind,target)=>({kind,target,scope:""});
+  const trashPreview = (item,identity=headers) => get(trash+"?"+new URLSearchParams({tipo:item.kind,marca:item.scope,id:item.target}),identity);
+  const trashCommand = async (item, action, identity=headers) => {
+    const {revision,entityVersion} = await confirm(await trashPreview(item,identity),200);
+    return {...item,action,revision,entityVersion,command:randomUUID()};
+  };
+  const noteItem=personal("note",id);
+  assert.equal((await trashPreview(noteItem,admin)).status,404);
+  await confirm(await post(notes,{action:"share",id,readers:["cf-access:peer"]}),200);
+  await confirm(await post(trash,await trashCommand(noteItem,"archive")),200);
+  assert.equal((await get(path)).status,404);
+  assert.equal((await get(path,peer)).status,404);
+  assert.equal((await get(attachments+"?id="+image,peer)).status,404);
+
+  assert.equal((await get(inbox+"?id="+capture).then(r=>r.json())).destinationUnavailable,true);
+  assert.equal((await get(trash,admin).then(r=>r.json())).entries.some(entry=>entry.target===id),false);
+  const listed=await confirm(await get(trash),200);
+  assert(listed.entries.some(entry=>entry.target===id&&entry.scope===""));
+  await confirm(await post(trash,await trashCommand(noteItem,"restore")),200);
+  await confirm(await get(path,peer),200);
+  await confirm(await post(trash,await trashCommand(noteItem,"archive")),200);
+
+  const purgeNote=await trashCommand(noteItem,"purge");
+  const concurrent = await Promise.all([post(trash,purgeNote),post(trash,purgeNote)]);
+  for (const response of concurrent) assert.equal((await confirm(response,200)).files,0);
+  assert.equal((await confirm(await post(trash,purgeNote),200)).files,0);
+  assert(await bucket.head("meu-espaco/arquivo/"+image));
+  assert.equal(await db.prepare("SELECT count(*) n FROM space_note_versions WHERE note=?").bind(id).first("n"),0);
+  assert.equal((await post(notes,{...edit,revision:0})).status,409);
+
+  const captureItem=personal("capture",capture);
+  await confirm(await post(inbox,{action:"archive",id:capture,archived:true}),200);
+  await confirm(await post(trash,await trashCommand(captureItem,"archive")),200);
+  await confirm(await post(trash,await trashCommand(captureItem,"restore")),200);
+  assert((await get(inbox+"?id="+capture).then(r=>r.json())).archivedAt);
+  await confirm(await post(trash,await trashCommand(captureItem,"archive")),200);
+  await db.prepare(`CREATE TRIGGER test_cleanup_interrupted BEFORE UPDATE ON workspace_purges
+    WHEN NEW.finished=1 BEGIN SELECT RAISE(ABORT,'test interruption'); END`).run();
+  assert.equal((await confirm(await post(trash,await trashCommand(captureItem,"purge")),202)).pending,true);
+  assert((await get(trash).then(r=>r.json())).entries.some(entry=>entry.target===capture&&entry.purgePending));
+  assert.equal(await bucket.head("meu-espaco/arquivo/"+image),null);
+  await db.prepare("DROP TRIGGER test_cleanup_interrupted").run();
+  await confirm(await post(trash,{...captureItem,action:"resume",command:randomUUID(),revision:1,entityVersion:1}),200);
+  assert.equal((await get(trash).then(r=>r.json())).entries.some(entry=>entry.target===capture),false);
+
+  const originCapture=randomUUID();
+  await confirm(await post(inbox,{...input,id:originCapture,attachmentIds:[]}),201);
+  const survivingNote=(await confirm(await post(inbox,{...convert,id:originCapture}),201)).target;
+  const originItem=personal("capture",originCapture);
+  await confirm(await post(trash,await trashCommand(originItem,"archive")),200);
+  await confirm(await post(trash,await trashCommand(originItem,"purge")),200);
+  assert.equal((await confirm(await get(notes+"?id="+survivingNote),200)).capture,null);
+
+  const material={kind:"material",scope:"eba",target:randomUUID()};
+  const copy=randomUUID();
+  const r2Key="biblioteca/eba/"+randomUUID();
+  const assetKey="hub/eba/author/"+randomUUID();
+  for (const key of [r2Key,assetKey]) await bucket.put(key,"exemplo");
+  const metadata={media:{key:r2Key,size:7},cover:{key:assetKey,size:7},related:[]};
+  for (const key of [material.target,copy]) await db.prepare(`INSERT INTO creative_materials
+    (brand,id,version,title,kind,profile,search,data,author,created) VALUES ('eba',?,1,'Estudo QA','Estudo','','',?,'qa','2026-12-07')`)
+    .bind(key,JSON.stringify(metadata)).run();
+  await db.prepare("UPDATE creative_materials SET data=json_set(data,'$.related',json_array(?)) WHERE id=?").bind(material.target,copy).run();
+  await confirm(await post(trash,await trashCommand(material,"archive",admin),admin),200);
+  assert((await confirm(await trashPreview(material,admin),200)).blocked);
+  await confirm(await post(trash,await trashCommand(material,"purge",admin),admin),409);
+  await db.prepare("UPDATE creative_materials SET data=json_set(data,'$.related',json_array()) WHERE id=?").bind(copy).run();
+  assert.equal((await confirm(await post(trash,await trashCommand(material,"purge",admin),admin),200)).files,0);
+  assert(await bucket.head(r2Key));
+  const copyItem={...material,target:copy};
+  const transcript="biblioteca/transcricoes/eba/"+copy+"/1-0-30.json";
+  await bucket.put(transcript,"[]");
+  await confirm(await post(trash,await trashCommand(copyItem,"archive",admin),admin),200);
+  assert.equal((await confirm(await post(trash,await trashCommand(copyItem,"purge",admin),admin),200)).files,2);
+  assert.equal(await bucket.head(transcript),null);
+  assert.equal(await bucket.head(r2Key),null);
+  assert(await bucket.head(assetKey));
+
+  console.log("Meu espaço: captura, anexos privados, conversões, retentativa, revisões, vínculos, favoritos, revogação, Lixeira, remoção do R2 e retomada verificados.");
 }

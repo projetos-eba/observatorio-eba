@@ -1,4 +1,5 @@
 "use client";
+import { ArchiveAction } from "../../lixeira/archive-action";
 import {
   ArrowRight,
   BookOpen,
@@ -128,6 +129,7 @@ export function Catalog({
   retry,
   guide,
   readOnly = false,
+  onArchived,
 }: {
   data?: List;
   error?: string;
@@ -141,6 +143,7 @@ export function Catalog({
   retry: () => void;
   guide: string;
   readOnly?: boolean;
+  onArchived?: () => void;
 }) {
   const { term, kind, topic, profile, order, page } = filters;
   const quick = [
@@ -333,6 +336,8 @@ export function Catalog({
                       Salvar
                     </SavedMaterialButton>
                   )}
+                  {!readOnly && onArchived && <ArchiveAction item={{kind:"material",scope:brand,target:item.id}}
+                    title={item.title} onArchived={onArchived}/>}
                 </div>
               </div>
             </article>

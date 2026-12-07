@@ -1,4 +1,7 @@
+/* eslint-disable @next/next/no-location-assign-relative-destination -- Pages uses full document navigation. */
 "use client";
+
+import { ArchiveAction } from "../lixeira/archive-action";
 
 import { useEffect, useState, type FormEvent } from "react";
 import { Archive, ArrowLeft, ArrowRight, CalendarDays, Check, FileText, Filter, Inbox, Layers3, Link2, Search, Zap } from "lucide-react";
@@ -58,7 +61,9 @@ export default function InboxPage() {
     const [first, ...rest] = entry.body.split("\n");
     return first === entry.title && rest.length ? rest.join("\n").trim() : entry.body;
   };
-  const renderActions=(entry:Entry)=>entry.destination
+  const actionsFor=(entry:Entry)=>entry.destinationUnavailable
+    ? <p className="space-caption">O destino desta captura está indisponível.</p>
+    : entry.destination
     ? <a className="crm-secondary" href={entry.destination.href}>Abrir {entry.destination.kind}<ArrowRight size={16}/></a>
     : entry.archivedAt
       ? <button className="crm-secondary" disabled={!!busy} onClick={()=>void archive(entry.id,false)}>Restaurar</button>
@@ -74,7 +79,14 @@ export default function InboxPage() {
           </details>
           <button className="crm-secondary" disabled={!!busy} onClick={()=>void archive(entry.id,true)}><Archive size={16} aria-hidden="true"/>Arquivar</button>
         </div>;
-  return <WorkspaceShell current="/caixa-de-entrada" title="Caixa de entrada">
+  const renderActions=(entry:Entry)=><div className="space-inline">
+    {actionsFor(entry)}
+    {options.data?.canTrash&&<ArchiveAction item={{kind:"capture",scope:"",target:entry.id}} title={entry.title} onArchived={()=>{
+      if(id)location.assign("/caixa-de-entrada");
+      else {list.refresh();options.refresh();setNotice("Captura movida para a Lixeira.");}
+    }}/>}
+  </div>;
+  return <WorkspaceShell current="/caixa-de-entrada" canTrash={options.data?.canTrash} title="Caixa de entrada">
     <div className="space-page">
       {id && <a href="/caixa-de-entrada" className="space-back"><ArrowLeft size={17} aria-hidden="true"/> Caixa de entrada</a>}
       <AccentSurface className="space-hero" tone={id?"quiet":undefined} variant={id ? undefined : "wave"}>
