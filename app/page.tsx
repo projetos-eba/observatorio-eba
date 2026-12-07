@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import Image from "next/image";
 import {
   Activity, ArrowRight, BookOpen, CalendarDays, Check, CircleCheck, FileText,
   FolderOpen, GraduationCap, Target, UsersRound, Wallet, type LucideIcon,
@@ -44,14 +45,14 @@ function PanelLink({ href, children }: { href: string; children: ReactNode }) {
   return <a className="today-panel-link" href={href}>{children}<ArrowRight size={15} aria-hidden="true" /></a>;
 }
 
-function EmptyPanel({ icon: Icon, title, description, children }: {
-  icon: LucideIcon;
+function EmptyPanel({ art, title, description, children }: {
+  art: string;
   title: string;
   description: string;
   children?: ReactNode;
 }) {
   return <div className="today-empty">
-    <span className="today-empty-art" aria-hidden="true"><Icon size={56} strokeWidth={1.3} /></span>
+    <Image className="today-empty-art" src={`/hoje/estados-vazios/${art}.webp`} alt="" width={160} height={120} unoptimized />
     <div><b>{title}</b><p>{description}</p>{children}</div>
   </div>;
 }
@@ -68,7 +69,7 @@ function OverviewPanels({ overview, loading }: { overview?: Overview; loading: b
             <span className="today-rank" aria-hidden="true">{index + 1}</span>
             <span className="today-row-copy"><b>{item.summary}</b><small>{item.title}{item.urgency && " · " + item.urgency}</small></span>
             <ArrowRight size={15} aria-hidden="true" />
-          </a></li>)}</ol> : empty(<EmptyPanel icon={Target} title="Nenhuma prioridade para hoje." description="Os próximos retornos e revisões aparecem aqui quando estiverem no prazo.">
+          </a></li>)}</ol> : empty(<EmptyPanel art="prioridades" title="Nenhuma prioridade para hoje." description="Os próximos retornos e revisões aparecem aqui quando estiverem no prazo.">
         <PanelLink href="/crm">Ver fila de retornos</PanelLink>
       </EmptyPanel>)}
       </Panel>
@@ -79,7 +80,7 @@ function OverviewPanels({ overview, loading }: { overview?: Overview; loading: b
             {task.status === "Concluída" ? <Check className="today-task-status" size={17} aria-hidden="true" /> : <span className="today-task-status" aria-hidden="true" />}
             <b>{task.title}</b>
             <span className="today-chip" data-overdue={task.status !== "Concluída" && task.due < overview.today}>{task.status === "Concluída" ? "Concluída" : task.due < overview.today ? "Atrasada" : "Hoje"}</span>
-          </a></li>)}</ul> : empty(<EmptyPanel icon={CircleCheck} title="Nenhuma tarefa prevista para hoje." description="Capture o que precisa fazer e acompanhe em Execução.">
+          </a></li>)}</ul> : empty(<EmptyPanel art="trabalho" title="Nenhuma tarefa prevista para hoje." description="Capture o que precisa fazer e acompanhe em Execução.">
         <CaptureButton label="Adicionar tarefa" />
       </EmptyPanel>)}
       </Panel>
@@ -90,7 +91,7 @@ function OverviewPanels({ overview, loading }: { overview?: Overview; loading: b
         {overview?.editorial.length ? <ul className="today-rows">{overview.editorial.map((piece) =>
           <li key={piece.brand + piece.id}><a href={"/conteudo?" + new URLSearchParams({ marca: piece.brand, vista: "editorial", id: piece.id })}>
             <FileText size={17} aria-hidden="true" /><b>{piece.title}</b><small>{piece.status}</small>
-          </a></li>)}</ul> : empty(<EmptyPanel icon={FileText} title="Nenhuma peça recente." description="Abra o Hub de Conteúdo para planejar sua próxima peça.">
+          </a></li>)}</ul> : empty(<EmptyPanel art="conteudo" title="Nenhuma peça recente." description="Abra o Hub de Conteúdo para planejar sua próxima peça.">
         <PanelLink href="/conteudo?vista=editorial">Abrir conteúdo</PanelLink>
       </EmptyPanel>)}
       </Panel>
@@ -100,7 +101,7 @@ function OverviewPanels({ overview, loading }: { overview?: Overview; loading: b
           <span className="today-study-cover"><BookOpen size={26} aria-hidden="true" /></span>
           <span className="today-row-copy"><b>{overview.study.title}</b><small>{overview.study.kind}</small></span>
           <span className="today-study-action">Abrir <ArrowRight size={14} aria-hidden="true" /></span>
-        </a> : empty(<EmptyPanel icon={BookOpen} title="Nenhum material sugerido." description="Explore referências e estudos na Biblioteca.">
+        </a> : empty(<EmptyPanel art="estudos" title="Nenhum material sugerido." description="Explore referências e estudos na Biblioteca.">
         <PanelLink href="/conteudo?vista=biblioteca">Explorar biblioteca</PanelLink>
       </EmptyPanel>)}
       </Panel>
@@ -116,7 +117,7 @@ function OverviewPanels({ overview, loading }: { overview?: Overview; loading: b
               <progress max={client.total} value={client.completed} aria-label={client.completed + " de " + client.total + " tarefas concluídas"} />}</span>
             {percent !== null && <small>{percent}%</small>}
           </a></li>;
-        })}</ul> : empty(<EmptyPanel icon={UsersRound} title="Nenhum cliente ativo na carteira." description="Os clientes ganhos no CRM aparecem aqui com o andamento das tarefas." />)}
+        })}</ul> : empty(<EmptyPanel art="clientes" title="Nenhum cliente ativo na carteira." description="Os clientes ganhos no CRM aparecem aqui com o andamento das tarefas." />)}
       </Panel>
       <Panel id="agenda" icon={CalendarDays} title="Próximos compromissos" description="Agenda dos próximos dias."
         action={upcoming.length > 3 ? <button type="button" className="today-panel-link" aria-expanded={expanded} aria-controls="today-agenda-items" onClick={() => setExpanded(!expanded)}>
@@ -126,7 +127,7 @@ function OverviewPanels({ overview, loading }: { overview?: Overview; loading: b
           <li key={item.kind + item.id}><a href={item.href}><CalendarDays size={17} aria-hidden="true" />
             <span className="today-row-copy"><b>{item.summary}</b><small>{item.title}</small></span>
             <time className="today-chip" dateTime={item.date}>{item.date === overview?.today ? "Hoje" : dateLabel(item.date)}</time>
-          </a></li>)}</ul> : empty(<EmptyPanel icon={CalendarDays} title="Nenhum compromisso nesta semana." description="Consulte a agenda para acompanhar os próximos retornos e entregas." />)}
+          </a></li>)}</ul> : empty(<EmptyPanel art="agenda" title="Nenhum compromisso nesta semana." description="Consulte a agenda para acompanhar os próximos retornos e entregas." />)}
       </Panel>
     </div>
   </div>;

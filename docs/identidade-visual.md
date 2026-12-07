@@ -37,6 +37,7 @@ Antes de aprovar uma superfície ou componente, verifique 4,5:1 para texto comum
 ### Aplicação por contexto
 
 - **Hoje e Biblioteca.** Use Accent no Pulso e nos cabeçalhos de descoberta. Use Soft Light nos painéis que pedem leitura rápida, nos cards do catálogo e em estados vazios com orientação.
+- **Ilustrações da tela Hoje.** Preserve o enquadramento dos cards em `public/atalhos/` e a transparência das ilustrações em `public/hoje/estados-vazios/`. Mantenha nomes e descrições dos atalhos disponíveis em texto e use as artes dos estados vazios como decoração.
 - **CRM, Carteira, Execução, edição, estudos e configurações.** Use Standard como padrão de trabalho. Use o lima nos controles e em dados destacados. Use o contorno claro nos campos, botões secundários e controles que dependem dessa borda para serem identificados.
 - **Radar e Performance.** Use os mesmos tokens no CSS estático, nas tabelas, nos gráficos e nos diálogos. Preserve as marcas de fornecedores e as ilustrações existentes como assets.
 - **Confirmações destrutivas.** Mantenha os dois botões em 44 px, com a mesma borda e foco visível. A lixeira usa o estado destrutivo ao passar o mouse. Preserve o texto de confirmação, o cancelamento pelo teclado e o retorno de foco.
