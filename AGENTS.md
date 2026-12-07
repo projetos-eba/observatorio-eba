@@ -29,3 +29,4 @@ O HUB EBA é o segundo cérebro pessoal e empresarial da equipe. A experiência 
 - Rode lint, TypeScript, build e testes aplicáveis de unidade, integração e jornada. Use fixtures, dados locais e provedores simulados quando disponíveis. Revise acesso, dados, migrações, acessibilidade e recuperação. Registre os comandos, os resultados reais e o ambiente.
 - Ao fechar o prompt, informe mudanças e arquivos, decisões e impacto nos dados, estratégia de rollback, resultado e evidência de cada critério, testes, riscos pendentes e próximo prompt. Atualize o registro do projeto. Quando houver bloqueio, preserve a versão funcional e registre condição de retomada.
 - Submeta mudanças à revisão explícita antes de merge ou deploy em produção.
+- Deixe o merge dos pull requests a cargo do responsável pelo repositório.
