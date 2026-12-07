@@ -538,12 +538,16 @@
 }
 .portfolio-close-list {
   display: grid;
-  gap: 8px;
+  gap: 4px;
+  margin: 0;
+  min-inline-size: 0;
+  border: 1px solid var(--stroke);
+  border-radius: 6px;
+  padding: 8px 12px;
 }
-.portfolio-close-list label {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(110px, auto);
-  align-items: center;
+.portfolio-close-list .portfolio-check {
+  min-height: 44px;
+  overflow-wrap: anywhere;
 }
 .upload-zone {
   border: 1px dashed var(--eba-color-border);

@@ -436,23 +436,20 @@ export function PortfolioForm({
             </label>
           ))}
         </fieldset>
-        <section className="cw portfolio-close-list">
+        <fieldset className="cw portfolio-close-list" aria-describedby="portfolio-close-help">
+          <legend>Contas discutidas</legend>
+          <p id="portfolio-close-help" className="form-help">As contas desmarcadas ficam como adiadas na ata.</p>
           {live.map((item) => {
             const discussed = item.decisions.some((d) => d.meeting === week);
             return (
-              <label key={item.company}>
-                {item.name}
-                <select
-                  name={"disposition:" + item.company}
-                  defaultValue={discussed ? "Discutido" : "Adiado"}
-                >
-                  <option disabled={!discussed}>Discutido</option>
-                  <option>Adiado</option>
-                </select>
+              <label className="portfolio-check" key={item.company}>
+                <input type="checkbox" name="discussed" value={item.company}
+                  defaultChecked={discussed} disabled={!discussed} />
+                <span>{item.name}{!discussed && <small> · Sem decisão ou revisão nesta semana</small>}</span>
               </label>
             );
           })}
-        </section>
+        </fieldset>
       </>
     );
   } else if (kind === "import") {
@@ -599,16 +596,18 @@ export function PortfolioForm({
         ),
       };
     if (kind === "include") change = { kind, company: get("company"), week };
-    if (kind === "close")
+    if (kind === "close") {
+      const discussed = new Set(fields.getAll("discussed"));
       change = {
         kind,
         week,
         participants: fields.getAll("participant"),
         items: live.map((i) => ({
           company: i.company,
-          disposition: get("disposition:" + i.company),
+          disposition: discussed.has(i.company) ? "Discutido" : "Adiado",
         })),
       };
+    }
     setBusy(true);
     setError("");
     try {
