@@ -86,7 +86,7 @@
   background-color: var(--eba-color-background);
   background-image:
     linear-gradient(var(--eba-color-background), var(--eba-color-background)),
-    radial-gradient(ellipse 44% 27% at 57% 0%, var(--eba-accent-beam), transparent 88%),
+    radial-gradient(ellipse 44% 27% at var(--eba-accent-art-beam-anchor, 57%) 0%, var(--eba-accent-beam), transparent 88%),
     radial-gradient(ellipse 25% 31% at 8% 100%, var(--eba-accent-halo), transparent 86%),
     var(--eba-glass-edge);
   background-clip: padding-box, border-box, border-box, border-box;
@@ -100,7 +100,9 @@
   overflow: hidden;
   border-radius: inherit;
   pointer-events: none;
-  background: radial-gradient(ellipse 34% 30% at 7% 105%, var(--eba-accent-glow), transparent 91%);
+  background:
+    var(--eba-accent-art-glint, none),
+    radial-gradient(ellipse 34% 30% at 7% 105%, var(--eba-accent-glow), transparent 91%);
 }
 
 .eba-accent-art::before {
