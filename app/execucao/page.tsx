@@ -24,8 +24,13 @@ function Options({ values, placeholder }: { values: Option[]; placeholder?: stri
 function TaskEditor({ task, data, submit, saving, close }: {
   task: Task; data: Delivery; submit: (event: FormEvent<HTMLFormElement>) => void; saving: boolean; close: () => void;
 }) {
-  return <form className="delivery-form" onSubmit={submit}>
-    <label>Responsável<select name="owner" defaultValue={task.owner} required><Options values={data.members} /></select></label>
+  const firstField = useRef<HTMLSelectElement>(null);
+  useEffect(() => { firstField.current?.focus(); }, []);
+
+  return <form className="delivery-form" onSubmit={submit} onKeyDown={(event) => {
+    if (event.key === "Escape" && !event.defaultPrevented && !saving) close();
+  }}>
+    <label>Responsável<select ref={firstField} name="owner" defaultValue={task.owner} required><Options values={data.members} /></select></label>
     <label>Etapa<select name="status" defaultValue={task.status}>{taskStatuses.map((status) => <option key={status}>{status}</option>)}</select></label>
     <label>Prazo<input type="date" name="due" required defaultValue={task.due} /></label>
     <label>Horas estimadas<input type="number" min={0} max={1666} step="any" name="estimate" defaultValue={decimal(task.estimate)} /></label>
@@ -44,6 +49,7 @@ export default function DeliveryPage() {
   const [writeError, setWriteError] = useState<WorkspaceRequestError>();
   const [notice, setNotice] = useState("");
   const pending = useRef<{ signature: string; id: string } | null>(null);
+  const returnToTask = useRef("");
   const url = "/api/execucao?" + new URLSearchParams({ mes: month, pagina: String(page), ...(client ? { cliente: client } : {}) });
   const query = useWorkspaceQuery<Delivery>(url, "Execução indisponível.");
   const error = writeError || query.error;
@@ -56,6 +62,11 @@ export default function DeliveryPage() {
     window.addEventListener(taskCapturedEvent, onTaskCaptured);
     return () => window.removeEventListener(taskCapturedEvent, onTaskCaptured);
   }, [refresh]);
+
+  function closeEditor(id: string) {
+    returnToTask.current = id;
+    select("");
+  }
 
   async function save(event: FormEvent<HTMLFormElement>, action: string, extra: Record<string, unknown> = {}) {
     event.preventDefault();
@@ -76,7 +87,7 @@ export default function DeliveryPage() {
     try {
       await writeWorkspace("/api/execucao", command, "Não foi possível salvar a execução.");
       if (action === "create") { pending.current = null; form.reset(); }
-      if (action === "update") select("");
+      if (action === "update" && typeof extra.id === "string") closeEditor(extra.id);
       setNotice("Alteração salva.");
       refresh();
     } catch (problem) { setWriteError(workspaceError(problem, "Não foi possível salvar a execução.")); }
@@ -116,9 +127,16 @@ export default function DeliveryPage() {
             <h3>{task.title}</h3><p>{account.get(task.company)} · {task.kind}</p>
             <p>{member.get(task.owner)} · {dateLabel(task.due)}{task.estimate !== null && " · " + hours(task.estimate)}</p>
             {task.deal && <a href={"/crm?" + new URLSearchParams({ ficha: task.deal, vista: "contas" })}>Ver passagem</a>}
-            {!data.readOnly && (selected === task.id ? <TaskEditor key={task.revision} task={task} data={data} saving={saving || loading} close={() => select("")}
+            {!data.readOnly && (selected === task.id ? <TaskEditor key={task.revision} task={task} data={data} saving={saving || loading} close={() => closeEditor(task.id)}
               submit={(event) => void save(event, "update", { id: task.id, revision: task.revision })} /> :
-              <button className="crm-secondary" type="button" onClick={() => select(task.id)}>Editar ou mover</button>)}
+              <button className="crm-secondary" type="button" onClick={() => {
+                returnToTask.current = "";
+                select(task.id);
+              }} ref={(button) => {
+                if (!button || loading || returnToTask.current !== task.id) return;
+                returnToTask.current = "";
+                button.focus();
+              }}>Editar ou mover</button>)}
           </article>)}
           {!data.tasks.some((task) => task.status === status) && <p className="operation-empty">Sem tarefas nesta etapa.</p>}
         </section>)}

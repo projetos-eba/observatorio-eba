@@ -25,8 +25,24 @@ O [padrão Confortável](identidade-visual.md#espaçamento-confortável) define 
 
 Os testes usaram Node.js 26 e Chrome local. A emulação de toque oferece cobertura de layout e interação no Chrome. Navegadores em aparelhos físicos e tecnologias assistivas ficam para a revisão humana.
 
+## Revisão dos controles
+
+A faixa de mensalidade mantém os dois campos, o slider e a filtragem em centavos sincronizados. A edição é aplicada ao sair do campo ou pressionar Enter. Valores fora da faixa são ajustados ao limite com aviso. Um campo apagado restaura o valor anterior e focar um campo sem alterá-lo deixa a faixa como estava.
+
+O fechamento de pauta usa a lista Contas discutidas. Contas sem evidência na semana aparecem desmarcadas e indisponíveis. Ao guardar a ata, as contas marcadas viram Discutido e as demais viram Adiado. A API repete a validação da evidência. O editor de tarefa em Execução recebe foco ao abrir e o devolve ao botão do cartão ao fechar ou salvar.
+
+| Controle revisado | Teclado no Chrome | Toque emulado no Chrome a 390 × 844 |
+| --- | --- | --- |
+| Faixa de mensalidade do Funil | Setas, centavos, Enter, Tab, limites cruzados, campo vazio e limpeza. | Toque na faixa atualiza o número. Ajuste do máximo e limpeza mantêm o slider e os campos sincronizados. |
+| Tags de nicho do Radar | Espaço seleciona e desmarca. Anel de foco visível e gravação confirmada pela API. | Toque seleciona e desmarca. A API devolve o nicho marcado. |
+| Edição no cartão de Execução | Enter abre o editor. Esc retorna ao botão. A alteração da estimativa foi conferida pela API após salvar. | Toque abre e salva. A estimativa gravada e o retorno de foco foram conferidos. |
+| Checklist da Carteira | Espaço alterna a conta apta. A conta sem evidência está indisponível. | Toque alterna a conta apta. A ata gravada devolve Discutido e Adiado para as contas correspondentes. |
+| Rascunho com feedback | A captura recupera os campos após reabrir e recarregar a mesma aba. A falha simulada de gravação preserva os dados. | A reabertura da captura recupera o texto e exibe a confirmação do rascunho. |
+
+Os testes usaram Chrome, um Worker local e dados descartáveis em D1. A verificação de toque foi por emulação. TypeScript, lint, build Pages, teste do pacote e as suítes de CRM, Integrações, Biblioteca e publicação passaram. As alterações reaproveitam as permissões, os contratos e o esquema de dados do HUB.
+
 ## Dados e reversão
 
 Esta entrega reutiliza as rotas e o esquema em uso. O rollback pode ser feito pelo procedimento de Pages para reativar a última publicação verificada ou pelo revert do PR. Tarefas e oportunidades salvas são registros normais de Execução e CRM e continuam legíveis após a reversão. [Operação do Cloudflare Pages](cloudflare-pages.md)
 
-**Aceite.** Em revisão. P03 recebe os tokens, o diálogo de captura, os padrões de retorno de foco e os estados de rascunho, salvamento e erro recuperável.
+**Aceite.** Revisão local concluída. Esta atualização depende da revisão do PR e da confirmação do deploy antes de atualizar a ficha no Figma. P03 recebe os tokens, o diálogo de captura, os padrões de retorno de foco e os estados de rascunho, salvamento e erro recuperável.
