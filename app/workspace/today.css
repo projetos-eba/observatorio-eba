@@ -221,6 +221,13 @@
 .today-pulse {
   --eba-accent-art-inset: 6.5%;
   --eba-accent-art-beam-anchor: 51.5%;
+  --eba-accent-art-ambient: radial-gradient(
+    ellipse 47% 38% at 10% 104%,
+    color-mix(in srgb, var(--eba-color-accent) 30%, transparent),
+    var(--eba-accent-glow) 24%,
+    color-mix(in srgb, var(--eba-color-accent) 9%, transparent) 56%,
+    transparent 97%
+  );
   --today-pulse-glint-anchor: clamp(58px, 11%, 134px) calc(100% - .5px);
   --eba-accent-art-glint:
     radial-gradient(ellipse clamp(39px, 7vw, 88px) 1.6px at var(--today-pulse-glint-anchor), var(--eba-color-text), color-mix(in srgb, var(--eba-color-text) 56%, transparent) 30%, transparent 96%),

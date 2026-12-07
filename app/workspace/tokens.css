@@ -102,7 +102,7 @@
   pointer-events: none;
   background:
     var(--eba-accent-art-glint, none),
-    radial-gradient(ellipse 34% 30% at 7% 105%, var(--eba-accent-glow), transparent 91%);
+    var(--eba-accent-art-ambient, radial-gradient(ellipse 34% 30% at 7% 105%, var(--eba-accent-glow), transparent 91%));
 }
 
 .eba-accent-art::before {
