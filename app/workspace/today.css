@@ -156,7 +156,7 @@
 .today-study, .today-clients a { padding-inline: var(--space-inline); border-radius: 9px; border: 1px solid var(--today-line); background: var(--today-panel); }
 .today-study:hover, .today-clients a:hover { border-color: var(--hub-control-line); }
 .today-study-cover, .today-client-icon { flex: none; display: grid; place-items: center; color: var(--hub-accent); background: var(--eba-color-elevated); border-radius: 8px; }
-.today-study-cover { width: 62px; height: 61px; background: var(--eba-surface-soft-light); }
+.today-study-cover { width: 62px; height: 61px; background: var(--eba-color-elevated); }
 .today-study-action { display: flex; align-items: center; gap: 4px; border: 1px solid var(--hub-accent); color: var(--hub-accent); padding: 5px 7px; border-radius: 7px; font-size: 11px; white-space: nowrap; }
 .today-clients { display: grid; gap: var(--space-8); }
 .today-clients a { min-height: var(--eba-progress-row-min); }
@@ -281,18 +281,46 @@ body:has([data-today]) .hub-capture-button:not(.today-side-capture):hover:enable
 }
 .today-chart { display: grid; grid-template-columns: auto minmax(0, 1fr); min-width: 0; margin: 0; }
 .today-chart-scale { display: flex; flex-direction: column; justify-content: space-between; padding: var(--space-4) var(--space-4) var(--space-8) 0; color: var(--hub-ink); font-size: 11px; }
-.today-chart svg { display: block; width: 100%; height: clamp(76px, 10vw, 120px); overflow: visible; }
+.today-chart-plot { position: relative; min-width: 0; height: clamp(76px, 10vw, 120px); }
+.today-chart-plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .today-chart-grid { stroke: var(--hub-control-line); opacity: .45; vector-effect: non-scaling-stroke; }
-.today-chart-fill { stop-color: var(--hub-accent); stop-opacity: .28; }
+.today-chart-fill { stop-color: var(--hub-accent); stop-opacity: .34; }
 .today-chart-fade { stop-color: var(--hub-accent); stop-opacity: 0; }
-.today-chart-line { fill: none; stroke: var(--hub-accent); stroke-linejoin: round; stroke-linecap: round; stroke-width: 2.5px; }
-.today-chart-point { fill: var(--hub-accent); stroke: var(--hub-bg); stroke-width: 1.5px; }
+.today-chart-line {
+  fill: none;
+  stroke: var(--hub-accent);
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-width: 2.5px;
+  filter: drop-shadow(0 0 4px var(--eba-accent-halo));
+}
+.today-chart-point {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--hub-bg);
+  border-radius: 50%;
+  background: var(--hub-accent);
+}
+.today-chart-point[data-latest] {
+  width: 10px;
+  height: 10px;
+  box-shadow: 0 0 0 2px var(--hub-accent), 0 0 12px 3px var(--eba-accent-halo);
+}
 .today-chart-days { grid-column: 2; display: flex; justify-content: space-between; color: var(--hub-ink); font-size: 11px; padding-block-start: var(--space-4); }
 .today-chart-days [data-current] { font-weight: 750; color: var(--hub-accent); }
-.today-pulse-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8); margin: 0; }
+.today-pulse-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-8);
+  margin: 0;
+  padding-inline-start: var(--space-panel);
+  border-inline-start: 1px solid var(--hub-line);
+}
 .today-pulse-metrics > div { display: grid; align-content: start; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-4) var(--space-8); padding: var(--space-12); border-radius: 10px; }
 .today-pulse-metrics svg { grid-row: 1; color: var(--hub-accent); }
-.today-pulse-metrics dd { grid-row: 1; grid-column: 2; margin: 0; color: var(--hub-accent); font-size: clamp(16px, 1.7vw, 24px); font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+.today-pulse-metrics dd { min-width: 0; grid-row: 1; grid-column: 2; margin: 0; color: var(--hub-accent); font-size: clamp(16px, 1.7vw, 24px); font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
 .today-pulse-metrics dt { grid-column: 2; color: var(--hub-muted); font-size: 12px; line-height: 1.3; }
 .today-pulse-metrics small { color: var(--hub-muted); font-size: 12px; font-weight: 600; }
 .today-week { margin-block-start: var(--space-inline); border-top: 1px solid var(--hub-line); }
@@ -334,12 +362,31 @@ body:has([data-today]) .hub-capture-button:not(.today-side-capture):hover:enable
 .today-empty button.hub-capture-button { margin-block-start: var(--space-8); font-size: 12px; padding-inline: var(--space-8); }
 .today-empty .hub-capture-button span { overflow-wrap: anywhere; }
 
-@media (max-width: 1000px) {
+@media (max-width: 1140px) {
   .today-pulse-grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-inline); }
+  .today-pulse-metrics { border: 0; padding-inline-start: 0; }
+}
+@media (min-width: 781px) and (max-width: 1140px) {
+  .today-pulse-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 780px) {
+  .today-pulse { --eba-accent-beam-anchor: 62%; }
+  .today-pulse-story header { gap: var(--space-8); margin-block-end: var(--space-8); }
+  .today-pulse-icon { width: 36px; height: 36px; border-color: var(--eba-color-muted); }
+  .today-pulse-icon svg { width: 20px; height: 20px; }
+  .today-chart-plot { height: clamp(78px, 21vw, 110px); }
+  .today-pulse-metrics { border-block-start: 1px solid var(--hub-line); padding-block-start: var(--space-8); }
+  .today-pulse-metrics > div { padding: var(--space-8); }
+  .today-pulse-metrics dt { grid-column: 1 / -1; }
+  .today-pulse-metrics dd { font-size: 16px; }
+  .today-pulse-metrics svg { width: 17px; height: 17px; }
+  .today-week { margin-block-start: var(--space-8); }
 }
 @media (max-width: 495px) {
-  .today-pulse-metrics dt { grid-column: 1 / -1; }
-  .today-pulse-metrics > div { padding: var(--space-8); }
-  .today-pulse-metrics svg { width: 17px; }
   .today-empty { grid-template-columns: 44px minmax(0, 1fr); }
+}
+@media (forced-colors: active) {
+  .today-chart-line, .today-chart-grid { stroke: CanvasText; filter: none; }
+  .today-chart-point { border: 0; background: CanvasText; forced-color-adjust: none; }
+  .today-chart-point[data-latest] { outline: 1px solid Highlight; box-shadow: none; }
 }

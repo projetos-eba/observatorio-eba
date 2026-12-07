@@ -15,27 +15,36 @@ export function ReturnChart({ days: series, today }: { days: Overview["returnsBy
   const xAt = (index: number) => inset + index * (width - 2 * inset) / 6;
   const yAt = (count: number) => plotBottom - count * (plotBottom - inset) / maximum;
   const points = past.map(({ count }, index) => ({ x: xAt(index), y: yAt(count) }));
-  const line = points.map(({ x, y }) => x + "," + y).join(" ");
+  const first = points[0];
   const last = points.at(-1);
-  const area = last && inset + "," + plotBottom + " " + line + " " + last.x + "," + plotBottom;
+  // Horizontal tangents keep the curve inside each pair of recorded values.
+  const curve = points.slice(1).map(({ x, y }, index) => {
+    const previous = points[index];
+    const middle = (previous.x + x) / 2;
+    return `C${middle},${previous.y} ${middle},${y} ${x},${y}`;
+  }).join(" ");
+  const line = first && `M${first.x},${first.y} ${curve}`;
+  const area = line && last && `${line} L${last.x},${plotBottom} H${first.x} Z`;
 
   return <figure className="today-chart">
     <div className="today-chart-scale" aria-hidden="true"><span>{maximum}</span><span>0</span></div>
-    <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
-      <defs>
-        <linearGradient id={gradient} x2="0%" y2="100%">
-          <stop className="today-chart-fill" offset="0%" />
-          <stop className="today-chart-fade" offset="100%" />
-        </linearGradient>
-      </defs>
-      {days.map((day, index) => <line key={day} className="today-chart-grid" x1={xAt(index)} x2={xAt(index)} y1={inset} y2={plotBottom} />)}
-      <line className="today-chart-grid" x1={inset} x2={width - inset} y1={plotBottom} y2={plotBottom} />
-      {area && <polygon points={area} fill={`url(#${gradient})`} />}
-      {last && <>
-        <polyline className="today-chart-line" points={line} vectorEffect="non-scaling-stroke" />
-        {points.map(({ x, y }, index) => <circle className="today-chart-point" key={index} cx={x} cy={y} r={index === points.length - 1 ? 5 : 3} vectorEffect="non-scaling-stroke" />)}
-      </>}
-    </svg>
+    <div className="today-chart-plot" aria-hidden="true">
+      <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" focusable="false">
+        <defs>
+          <linearGradient id={gradient} x2="0%" y2="100%">
+            <stop className="today-chart-fill" offset="0%" />
+            <stop className="today-chart-fade" offset="100%" />
+          </linearGradient>
+        </defs>
+        {days.map((day, index) => <line key={day} className="today-chart-grid" x1={xAt(index)} x2={xAt(index)} y1={inset} y2={plotBottom} />)}
+        <line className="today-chart-grid" x1={inset} x2={width - inset} y1={plotBottom} y2={plotBottom} />
+        {area && <path d={area} fill={`url(#${gradient})`} />}
+        {line && <path className="today-chart-line" d={line} vectorEffect="non-scaling-stroke" />}
+      </svg>
+      {points.map(({ x, y }, index) => <span className="today-chart-point" key={past[index].date}
+        data-latest={index === points.length - 1 || undefined}
+        style={{ left: `${x / width * 100}%`, top: `${y / height * 100}%` }} />)}
+    </div>
     <div className="today-chart-days" aria-hidden="true">{series.map(({ date }, index) => <span key={date} data-current={date === today || undefined}>{days[index]}</span>)}</div>
     <figcaption className="sr-only">Retornos do CRM por dia</figcaption>
   </figure>;

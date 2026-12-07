@@ -19,8 +19,23 @@
   --eba-surface-radius: 14px;
   --eba-shadow-soft: 0 8px 24px rgb(0 0 0 / 14%);
   --eba-accent-glow: color-mix(in srgb, var(--eba-color-accent) 23%, transparent);
-  --eba-surface-soft-light: radial-gradient(ellipse at top left, var(--eba-color-elevated), transparent 76%), var(--eba-color-surface);
-  --eba-surface-accent: radial-gradient(ellipse at 28% 0%, var(--eba-accent-glow), transparent 66%), var(--eba-surface-soft-light);
+  --eba-glass-surface: color-mix(in srgb, var(--eba-color-surface) 72%, var(--eba-color-background));
+  --eba-glass-reflection: color-mix(in srgb, var(--eba-color-muted) 12%, transparent);
+  --eba-glass-edge: linear-gradient(150deg, color-mix(in srgb, var(--eba-color-muted) 38%, var(--eba-color-surface)), var(--eba-color-border) 53%, color-mix(in srgb, var(--eba-color-muted) 23%, var(--eba-color-surface)));
+  --eba-glass-reflections:
+    radial-gradient(ellipse 64% 86% at 100% 100%, var(--eba-glass-reflection), transparent 81%),
+    radial-gradient(ellipse 73% 83% at 50% 0%, var(--eba-glass-reflection), transparent 77%),
+    radial-gradient(ellipse 62% 84% at 0% 100%, var(--eba-glass-reflection), transparent 79%);
+  --eba-glass-shadow: inset 0 1px rgb(255 255 255 / 5%), var(--eba-shadow-soft);
+  --eba-accent-surface: color-mix(in srgb, var(--eba-color-surface) 26%, var(--eba-color-background));
+  --eba-accent-halo: color-mix(in srgb, var(--eba-color-accent) 42%, transparent);
+  --eba-accent-beam: color-mix(in srgb, var(--eba-color-accent) 87%, transparent);
+  --eba-accent-beam-anchor: 40%;
+  --eba-accent-reflections:
+    radial-gradient(ellipse 43% 11% at var(--eba-accent-beam-anchor) 0%, var(--eba-accent-beam), var(--eba-accent-halo) 28%, transparent 84%),
+    radial-gradient(ellipse 59% 67% at 24% -18%, var(--eba-accent-halo), var(--eba-accent-glow) 37%, transparent 83%),
+    radial-gradient(ellipse 35% 38% at 5% 105%, var(--eba-accent-glow), transparent 88%);
+  --eba-accent-edge: linear-gradient(122deg, var(--eba-color-border), color-mix(in srgb, var(--eba-color-accent) 53%, var(--eba-color-border)) 35%, var(--eba-color-border) 62%);
 }
 
 [data-eba-surface] {
@@ -31,12 +46,27 @@
   background: var(--eba-color-surface);
 }
 
+[data-eba-surface="soft-light"],
+[data-eba-surface="accent"] {
+  border-color: transparent;
+  background-origin: border-box;
+  box-shadow: var(--eba-glass-shadow);
+}
+
 [data-eba-surface="soft-light"] {
-  background: var(--eba-surface-soft-light);
-  box-shadow: var(--eba-shadow-soft);
+  background-image: var(--eba-glass-reflections), linear-gradient(var(--eba-glass-surface), var(--eba-glass-surface)), var(--eba-glass-edge);
+  background-clip: padding-box, padding-box, padding-box, padding-box, border-box;
 }
 
 [data-eba-surface="accent"] {
-  background: var(--eba-surface-accent);
-  box-shadow: var(--eba-shadow-soft);
+  background-image: var(--eba-accent-reflections), linear-gradient(var(--eba-accent-surface), var(--eba-accent-surface)), var(--eba-accent-edge);
+  background-clip: padding-box, padding-box, padding-box, padding-box, border-box;
+}
+
+@media (forced-colors: active) {
+  [data-eba-surface] {
+    border-color: CanvasText;
+    background: Canvas;
+    box-shadow: none;
+  }
 }
