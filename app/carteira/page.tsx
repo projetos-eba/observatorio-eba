@@ -253,11 +253,11 @@ export default function PortfolioPage() {
       </a>
       <aside className="crm-side hub-sidebar">
         <WorkspaceBrand />
-        <WorkspaceNavigation current="/carteira" canTrash={data?.canTrash}><div className="hub-nav-sub">{navigation}</div></WorkspaceNavigation>
+        <WorkspaceNavigation current="/carteira" canTrash={data?.canTrash}>{navigation}</WorkspaceNavigation>
       </aside>
       <main id="portfolio-main" className="crm-main">
         <header className="crm-bar">
-          <WorkspaceMobileNavigation current="/carteira" canTrash={data?.canTrash} />
+          <WorkspaceMobileNavigation current="/carteira" canTrash={data?.canTrash}>{navigation}</WorkspaceMobileNavigation>
           <CommandButton compact />
           <CaptureButton />
           <a href="/crm">CRM comercial</a>

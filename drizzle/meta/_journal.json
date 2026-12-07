@@ -127,6 +127,20 @@
       "when": 1796510785089,
       "tag": "0017_lixeira_recuperavel",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1796663954552,
+      "tag": "0018_meu_espaco",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1796667548912,
+      "tag": "0019_exclusao_definitiva",
+      "breakpoints": true
     }
   ]
 }

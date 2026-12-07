@@ -103,6 +103,31 @@
   box-shadow: none;
 }
 
+[data-eba-accent-variant="wave"] {
+  --eba-accent-art-inset: 6.5%;
+  --eba-accent-art-beam-anchor: 51.5%;
+  --eba-accent-art-ambient: radial-gradient(
+    ellipse 47% 38% at 10% 104%,
+    color-mix(in srgb, var(--eba-color-accent) 30%, transparent),
+    var(--eba-accent-glow) 24%,
+    color-mix(in srgb, var(--eba-color-accent) 9%, transparent) 56%,
+    transparent 97%
+  );
+  --eba-accent-glint-anchor: clamp(58px, 11%, 134px) calc(100% - .5px);
+  --eba-accent-art-glint:
+    radial-gradient(ellipse clamp(39px, 7vw, 88px) 1.6px at var(--eba-accent-glint-anchor), var(--eba-color-text), color-mix(in srgb, var(--eba-color-text) 56%, transparent) 30%, transparent 96%),
+    radial-gradient(ellipse clamp(66px, 11vw, 150px) 5px at var(--eba-accent-glint-anchor), color-mix(in srgb, var(--eba-color-text) 45%, transparent), transparent 88%),
+    radial-gradient(ellipse clamp(77px, 15vw, 205px) 14px at var(--eba-accent-glint-anchor), color-mix(in srgb, var(--eba-color-muted) 27%, transparent), transparent 90%);
+}
+
+@media (max-width: 780px) {
+  [data-eba-accent-variant="wave"] {
+    --eba-accent-art-width: max(134%, 510px);
+    --eba-accent-art-inset: -1%;
+    --eba-accent-art-opacity: .67;
+  }
+}
+
 .eba-accent-art {
   position: absolute;
   z-index: -1;

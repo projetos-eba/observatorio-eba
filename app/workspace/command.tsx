@@ -12,6 +12,8 @@ const links = [
   ["Criar oportunidade", "/crm?acao=nova"],
   ["Registrar decisão", ""],
   ["Hoje", "/"],
+  ["Caixa de entrada", "/caixa-de-entrada"],
+  ["Anotações", "/anotacoes"],
   ["CRM comercial", "/crm"],
   ["Clientes", "/carteira?vista=contas"],
   ["Hub de Conteúdo", "/conteudo"],

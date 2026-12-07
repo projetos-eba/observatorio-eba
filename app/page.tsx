@@ -10,7 +10,7 @@ import { monday } from "./carteira/model";
 import { dateLabel, money, offsetDay } from "./crm/model";
 import { workspaceError, writeWorkspace } from "./workspace/http";
 import { useWorkspaceQuery } from "./workspace/use-query";
-import { AccentSurface, accentWaves } from "./workspace/accent-surface";
+import { AccentSurface } from "./workspace/accent-surface";
 import { CaptureButton, taskCapturedEvent } from "./workspace/capture";
 import { WorkspaceShell } from "./workspace/shell";
 import { TodayShortcuts } from "./workspace/today-shortcuts";
@@ -82,7 +82,7 @@ function OverviewPanels({ overview, loading }: { overview?: Overview; loading: b
             <b>{task.title}</b>
             <span className="today-chip" data-overdue={task.status !== "Concluída" && task.due < overview.today}>{task.status === "Concluída" ? "Concluída" : task.due < overview.today ? "Atrasada" : "Hoje"}</span>
           </a></li>)}</ul> : empty(<EmptyPanel art="trabalho" title="Nenhuma tarefa prevista para hoje." description="Capture o que precisa fazer e acompanhe em Execução.">
-        <CaptureButton label="Adicionar tarefa" />
+        <CaptureButton label="Adicionar tarefa" task />
       </EmptyPanel>)}
       </Panel>
     </div>
@@ -159,7 +159,7 @@ function WeeklyPulse({ initial }: { initial: Overview }) {
       setStatus({ saving: false, error: workspaceError(problem, "Não foi possível salvar a meta.").message, notice: "" });
     }
   }
-  return <AccentSurface className="today-pulse" artwork={accentWaves} aria-labelledby="today-pulse-title">
+  return <AccentSurface className="today-pulse" variant="wave" aria-labelledby="today-pulse-title">
     <div className="today-pulse-grid" aria-busy={loading}>
       <div className="today-pulse-story">
         <header>
@@ -230,7 +230,7 @@ export default function Home() {
     {error && <div className="today-error" role="alert"><p>{error.message}</p>{error.status === 401
       ? <a className="crm-secondary" href="/signin-with-chatgpt?return_to=%2F">Entrar</a>
       : <button className="crm-secondary" type="button" onClick={refresh}>Tentar novamente</button>}</div>}
-    {overview ? <WeeklyPulse initial={overview} /> : loading && <AccentSurface className="today-pulse" artwork={accentWaves} aria-busy="true" aria-label="Pulso da semana">
+    {overview ? <WeeklyPulse initial={overview} /> : loading && <AccentSurface className="today-pulse" variant="wave" aria-busy="true" aria-label="Pulso da semana">
       <h2>Pulso da semana</h2><p role="status">Carregando dados do workspace…</p><div className="today-placeholder" aria-hidden="true" />
     </AccentSurface>}
     <TodayShortcuts />

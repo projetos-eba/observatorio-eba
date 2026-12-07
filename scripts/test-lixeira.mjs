@@ -58,9 +58,9 @@ await checkIntegrations(async (_server, admin, publicationId, { db, request, edi
   await execute(await command(connected, "archive"));
 
   assert.equal((await get("/api/lixeira", {})).status, 401);
-  assert.equal((await get("/api/lixeira", editor)).status, 403);
+  assert.deepEqual((await expect(get("/api/lixeira", editor))).entries, []);
   const archivePiece = await command(piece, "archive");
-  assert.equal((await post("/api/lixeira", archivePiece, editor)).status, 403);
+  assert.equal((await post("/api/lixeira", archivePiece, editor)).status, 404);
   assert.equal((await post("/api/lixeira", archivePiece, admin, "https://outra.example")).status, 403);
   const concurrent = await Promise.all([archivePiece, { ...archivePiece, command: crypto.randomUUID() }].map((payload) =>
     post("/api/lixeira", payload).then(response => response.status)));

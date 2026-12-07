@@ -224,7 +224,8 @@ export default function HubPage() {
   ));
   const hub = data?.brand.id === loc.brand ? data : null;
   const intro = !loc.selected;
-  const Intro = view.id === "biblioteca" || view.id === "guia" ? AccentSurface : "div";
+  const discovery = view.id === "biblioteca" || view.id === "guia";
+  const Intro = discovery ? AccentSurface : "div";
   return (
     <div className="crm-space hub">
       <a href="#hub-content" className="skip">
@@ -232,11 +233,11 @@ export default function HubPage() {
       </a>
       <aside className="crm-side hub-sidebar">
         <WorkspaceBrand />
-        <WorkspaceNavigation current="/conteudo" canTrash={hub?.canTrash}><div className="hub-nav-sub">{links}</div></WorkspaceNavigation>
+        <WorkspaceNavigation current="/conteudo" canTrash={hub?.canTrash}>{links}</WorkspaceNavigation>
       </aside>
       <main className="crm-main" id="hub-content">
         <header className="crm-bar hub-bar">
-          <WorkspaceMobileNavigation current="/conteudo" canTrash={hub?.canTrash} />
+          <WorkspaceMobileNavigation current="/conteudo" canTrash={hub?.canTrash}>{links}</WorkspaceMobileNavigation>
           <CommandButton compact />
           <CaptureButton />
           <a href="/" aria-label="Observatório">
@@ -269,7 +270,7 @@ export default function HubPage() {
             {links}
           </nav>
           {intro && !(loc.view === "hoje" && hub?.brand.active) && (
-            <Intro className="crm-intro hub-intro">
+            <Intro className="crm-intro hub-intro" {...(discovery ? {variant: "wave" as const} : {})}>
               <div>
                 <span className="eyebrow">
                   <span className="crm-light" />{" "}

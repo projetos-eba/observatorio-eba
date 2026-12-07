@@ -10,11 +10,13 @@ import "./workspace.css";
 const impacts = {
   client: "O cliente sairá da operação ativa e suas coletas serão pausadas. O histórico ficará disponível.",
   piece: "A peça sairá do planejamento. As publicações e os resultados já registrados ficarão disponíveis.",
+  note: "A anotação sairá da lista e deixará de estar disponível para quem recebeu acesso.",
+  capture: "A captura sairá da Caixa de entrada. Os registros criados a partir dela serão preservados.",
   material: "O material sairá da Biblioteca ativa. Arquivos, versões e referências já gravadas ficarão disponíveis.",
 };
 
-export function ArchiveAction({ item, title, onArchived }: {
-  item: TrashTarget; title: string; onArchived: () => void;
+export function ArchiveAction({ item, title, onArchived, disabled }: {
+  item: TrashTarget; title: string; onArchived: () => void; disabled?: boolean;
 }) {
   const heading = useId();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -51,15 +53,15 @@ export function ArchiveAction({ item, title, onArchived }: {
   }
 
   return <>
-    <button type="button" className="crm-secondary" onClick={() => {
+    <button type="button" className="crm-secondary" disabled={disabled} onClick={() => {
       attempt.current = "";
       setError("");
       query.reset();
       setOpen(true);
       dialog.current?.showModal();
-    }}>Excluir</button>
+    }}>Mover para a Lixeira</button>
     <dialog ref={dialog} className="trash-dialog" aria-labelledby={heading}
-      onClose={() => setOpen(false)} onCancel={(event) => { if (busy) event.preventDefault(); }}>
+      onClose={() => { if (!dialog.current?.open) setOpen(false); }} onCancel={(event) => { if (busy) event.preventDefault(); }}>
       <h2 id={heading}>Mover para a Lixeira?</h2>
       <p><strong>{query.data?.title ?? title}</strong></p>
       <p>{impacts[item.kind]} A restauração pode ser feita na Lixeira.</p>

@@ -42,18 +42,6 @@
 .today-workspace small, .today-workspace b { display: block; }
 .today-workspace small { font-size: 10px; }
 .today-workspace b { font-size: 12px; color: var(--hub-ink); }
-.hub-navigation button.today-side-capture {
-  justify-content: start;
-  width: 100%;
-  gap: 11px;
-  padding: 8px 10px;
-  border: 0;
-  background: transparent;
-  color: var(--hub-ink);
-  font-size: 13px;
-  font-weight: 630;
-}
-.hub-navigation button.today-side-capture:hover:enabled { background: var(--hub-raised); }
 .today-heading { margin: 0 0 var(--space-flow) 3px; }
 .today-heading > p { font-size: 14px; color: var(--hub-accent); }
 .today-heading > div { display: flex; gap: 8px 24px; align-items: baseline; flex-wrap: wrap; }
@@ -222,20 +210,6 @@
 }
 
 .today-pulse {
-  --eba-accent-art-inset: 6.5%;
-  --eba-accent-art-beam-anchor: 51.5%;
-  --eba-accent-art-ambient: radial-gradient(
-    ellipse 47% 38% at 10% 104%,
-    color-mix(in srgb, var(--eba-color-accent) 30%, transparent),
-    var(--eba-accent-glow) 24%,
-    color-mix(in srgb, var(--eba-color-accent) 9%, transparent) 56%,
-    transparent 97%
-  );
-  --today-pulse-glint-anchor: clamp(58px, 11%, 134px) calc(100% - .5px);
-  --eba-accent-art-glint:
-    radial-gradient(ellipse clamp(39px, 7vw, 88px) 1.6px at var(--today-pulse-glint-anchor), var(--eba-color-text), color-mix(in srgb, var(--eba-color-text) 56%, transparent) 30%, transparent 96%),
-    radial-gradient(ellipse clamp(66px, 11vw, 150px) 5px at var(--today-pulse-glint-anchor), color-mix(in srgb, var(--eba-color-text) 45%, transparent), transparent 88%),
-    radial-gradient(ellipse clamp(77px, 15vw, 205px) 14px at var(--today-pulse-glint-anchor), color-mix(in srgb, var(--eba-color-muted) 27%, transparent), transparent 90%);
   padding: var(--space-panel);
 }
 .today-pulse-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--space-section); align-items: center; }
@@ -347,11 +321,6 @@
   .today-pulse-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (max-width: 780px) {
-  .today-pulse {
-    --eba-accent-art-width: max(134%, 510px);
-    --eba-accent-art-inset: -1%;
-    --eba-accent-art-opacity: .67;
-  }
   .today-pulse-story header { gap: var(--space-8); margin-block-end: var(--space-8); }
   .today-pulse-icon { width: 36px; height: 36px; }
   .today-pulse-icon svg { width: 20px; height: 20px; }

@@ -464,6 +464,7 @@ export function CreativeLibrary({
           <Catalog
             guide={guide}
             readOnly={brandArchived}
+            onArchived={hub.canTrash ? ()=>refresh(value=>value+1) : undefined}
             brand={brand}
             data={list.data}
             error={list.error}
@@ -587,7 +588,7 @@ export function CreativeLibrary({
                     </>
                   )}
                   {!materialReadOnly && <button className="crm-secondary" onClick={() => setMode("edit")}>Editar material</button>}
-                  {!materialReadOnly && detail.data?.canTrash && !focus.version &&
+                  {!materialReadOnly && detail.data?.canTrash &&
                     <ArchiveAction item={{ kind: "material", scope: brand, target: item.id }} title={item.title}
                       onArchived={() => { setMode("view"); refresh((value) => value + 1); }} />}
                   {materialReadOnly && <span role="status">Material arquivado · somente leitura.</span>}

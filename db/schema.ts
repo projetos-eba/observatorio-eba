@@ -453,11 +453,11 @@ export const creativeJobs = sqliteTable("creative_jobs", {
 
 export const workspaceLifecycleEvents = sqliteTable("workspace_lifecycle_events", {
   command: text().primaryKey(),
-  kind: text().$type<"client" | "piece" | "material">().notNull(),
+  kind: text().$type<"client" | "piece" | "material" | "note" | "capture">().notNull(),
   scope: text().notNull(),
   target: text().notNull(),
   revision: integer().notNull(),
-  action: text().$type<"archive" | "restore">().notNull(),
+  action: text().$type<"archive" | "restore" | "purge">().notNull(),
   author: text().notNull().references(() => crmMembers.id),
   at: text().notNull(),
   fingerprint: text().notNull(),
@@ -465,3 +465,81 @@ export const workspaceLifecycleEvents = sqliteTable("workspace_lifecycle_events"
   uniqueIndex("workspace_lifecycle_revision").on(t.kind, t.scope, t.target, t.revision),
   index("workspace_lifecycle_listing").on(t.at, t.command),
 ]);
+
+export const spaceCaptures = sqliteTable("space_captures", {
+  id: text().primaryKey(),
+  owner: text().notNull().references(() => crmMembers.id),
+  title: text().notNull(),
+  body: text().notNull(),
+  url: text().notNull(),
+  kind: text().notNull(),
+  company: text().references(() => crmCompanies.id),
+  tags: text().notNull(),
+  attachmentIds: text("attachment_ids").notNull(),
+  search: text().notNull(),
+  fingerprint: text().notNull(),
+  created: text().notNull(),
+  archivedAt: text("archived_at"),
+}, (t) => [index("space_captures_owner_created").on(t.owner, t.created, t.id)]);
+
+export const spaceNotes = sqliteTable("space_notes", {
+  id: text().primaryKey(),
+  owner: text().notNull().references(() => crmMembers.id),
+  capture: text().references(() => spaceCaptures.id),
+  created: text().notNull(),
+  updated: text().notNull(),
+  revision: integer().notNull(),
+}, (t) => [index("space_notes_owner_updated").on(t.owner, t.updated)]);
+
+export const spaceNoteVersions = sqliteTable("space_note_versions", {
+  note: text().notNull().references(() => spaceNotes.id),
+  revision: integer().notNull(),
+  document: text().notNull(),
+  search: text().notNull(),
+  author: text().notNull().references(() => crmMembers.id),
+  at: text().notNull(),
+}, (t) => [primaryKey({columns: [t.note, t.revision]})]);
+
+export const spaceNoteReaders = sqliteTable("space_note_readers", {
+  note: text().notNull().references(() => spaceNotes.id),
+  member: text().notNull().references(() => crmMembers.id),
+}, (t) => [primaryKey({columns: [t.note, t.member]}), index("space_note_readers_member").on(t.member, t.note)]);
+
+export const spaceNotePreferences = sqliteTable("space_note_preferences", {
+  note: text().notNull().references(() => spaceNotes.id),
+  member: text().notNull().references(() => crmMembers.id),
+  pinned: integer().notNull(),
+  favorite: integer().notNull(),
+}, (t) => [primaryKey({columns: [t.note, t.member]})]);
+
+export const spaceAttachments = sqliteTable("space_attachments", {
+  id: text().primaryKey(),
+  owner: text().notNull().references(() => crmMembers.id),
+  name: text().notNull(),
+  mime: text().notNull(),
+  size: integer().notNull(),
+  hash: text().notNull(),
+}, (t) => [index("space_attachments_owner").on(t.owner)]);
+
+export const spaceConversions = sqliteTable("space_conversions", {
+  capture: text().primaryKey().references(() => spaceCaptures.id),
+  kind: text().notNull(),
+  target: text().notNull(),
+  scope: text().notNull(),
+  completed: integer().notNull().default(0),
+});
+
+export const workspacePurges = sqliteTable("workspace_purges", {
+  command: text().primaryKey().references(() => workspaceLifecycleEvents.command),
+  kind: text().notNull(),
+  scope: text().notNull(),
+  target: text().notNull(),
+  title: text().notNull(),
+  finished: integer().notNull().default(0),
+}, (t) => [uniqueIndex("workspace_purge_target").on(t.kind, t.scope, t.target)]);
+
+export const workspacePurgeFiles = sqliteTable("workspace_purge_files", {
+  key: text().primaryKey(),
+  command: text().notNull().references(() => workspacePurges.command),
+  size: integer().notNull(),
+}, (t) => [index("workspace_purge_files_command").on(t.command)]);

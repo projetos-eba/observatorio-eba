@@ -7,6 +7,10 @@ import { FormHeading, FormMessage, SelectionCards, useWorkspaceDialog } from "./
 import { readFormDraft, storeFormDraft } from "./drafts";
 import { accessDenied, workspaceError, writeWorkspace } from "./http";
 import { useWorkspaceQuery } from "./use-query";
+import { UniversalCapture, shortcutEnabled } from "../meu-espaco/universal-capture";
+import { captureHref, type SpaceOptions } from "../meu-espaco/model";
+import { requestWorkspace } from "./http";
+import { optionsApi } from "../meu-espaco/client";
 
 const captureEvent = "eba:capture";
 export const taskCapturedEvent = "eba:task-captured";
@@ -15,26 +19,29 @@ const saveError = "Não foi possível salvar a tarefa. Tente novamente.";
 const icons = [Globe, Megaphone, ClipboardList, Rocket];
 const kinds = taskKinds.map((value, index) => ({ value, label: value, icon: icons[index] }));
 
-export function CaptureButton({ className = "", label = "Capturar" }: { className?: string; label?: string }) {
-  return <button type="button" className={`hub-capture-button ${className}`} onClick={() => window.dispatchEvent(new Event(captureEvent))} aria-haspopup="dialog" aria-keyshortcuts="Control+Shift+Enter Meta+Shift+Enter">
+export function CaptureButton({ className = "", label = "Capturar", task = false }: { className?: string; label?: string; task?: boolean }) {
+  return <button type="button" className={`hub-capture-button ${className}`} onClick={() => window.dispatchEvent(new CustomEvent(captureEvent, { detail: task ? "task" : "universal" }))} aria-haspopup="dialog" aria-keyshortcuts={task ? undefined : "Control+Shift+Enter Meta+Shift+Enter"}>
     <Plus size={19} aria-hidden="true" /><span>{label}</span>
   </button>;
 }
 
 export function WorkspaceCapture() {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<"task" | "universal" | null>(null);
+  const [captureId, setCaptureId] = useState("");
   const [notice, setNotice] = useState("");
   useEffect(() => {
-    const show = () => {
+    const show = (event?: Event) => {
       if (!document.querySelector("dialog[open]")) {
-        setOpen(true);
+        setOpen(event instanceof CustomEvent && event.detail === "task" ? "task" : "universal");
         setNotice("");
       }
     };
     const shortcut = (event: KeyboardEvent) => {
       if (!event.defaultPrevented && !event.altKey && (event.metaKey || event.ctrlKey) && event.shiftKey && event.key === "Enter" && !event.repeat && !event.isComposing && !document.querySelector("dialog[open]")) {
         event.preventDefault();
-        show();
+        void requestWorkspace<SpaceOptions>(optionsApi,"Captura indisponível.")
+          .then(data=>{if(shortcutEnabled(data.me))show();})
+          .catch(()=>show());
       }
     };
     window.addEventListener(captureEvent, show);
@@ -51,8 +58,9 @@ export function WorkspaceCapture() {
   }, [notice]);
 
   return <>
-    {open && <CaptureDialog close={() => setOpen(false)} saved={() => { setOpen(false); setNotice("Tarefa salva em Execução."); window.dispatchEvent(new Event(taskCapturedEvent)); }} />}
-    <div role="status" className={notice ? "hub-toast" : "sr-only"}>{notice}{notice && <a href="/execucao">Abrir Execução</a>}</div>
+    {open === "task" && <CaptureDialog close={() => setOpen(null)} saved={() => { setOpen(null); setCaptureId(""); setNotice("Tarefa salva em Execução."); window.dispatchEvent(new Event(taskCapturedEvent)); }} />}
+    {open === "universal" && <UniversalCapture close={()=>setOpen(null)} saved={id=>{setCaptureId(id);setOpen(null);setNotice("Captura guardada.");}} />}
+    <div role="status" className={notice ? "hub-toast" : "sr-only"}>{notice}{notice && <a href={captureId ? captureHref(captureId) : "/execucao"}>{captureId ? "Abrir captura" : "Abrir Execução"}</a>}</div>
   </>;
 }
 
