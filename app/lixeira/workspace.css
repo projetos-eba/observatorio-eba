@@ -3,13 +3,13 @@
   max-height: calc(100% - 2rem);
   margin: auto;
   padding: var(--space-panel);
-  border: 1px solid var(--stroke, #405148);
+  border: 1px solid var(--stroke, var(--eba-color-border));
   border-radius: 12px;
-  background: #141c16;
-  color: #f4f6f1;
+  background: var(--eba-color-surface);
+  color: var(--eba-color-text);
 }
 
-.trash-dialog::backdrop { background: rgb(0 0 0 / 70%); }
+.trash-dialog::backdrop { background: var(--eba-color-backdrop); }
 .trash-dialog p { margin-block: .7rem; }
 .trash-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-inline); }
 .trash-entries { list-style: none; padding: 0; }
@@ -20,7 +20,7 @@
   justify-content: space-between;
   gap: var(--space-inline);
   min-height: var(--eba-row-min);
-  border-bottom: 1px solid var(--stroke, #405148);
+  border-bottom: 1px solid var(--stroke, var(--eba-color-border));
   padding-block: var(--space-8);
 }
 .trash-entry small { display: block; }

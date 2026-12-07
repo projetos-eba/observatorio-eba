@@ -10,6 +10,11 @@
   --eba-color-accent-hover: #e3ff87;
   --eba-color-elevated: #2b3138;
   --eba-color-control-border: #76838f;
+  --eba-color-selection: color-mix(in srgb, var(--eba-color-accent) 13%, var(--eba-color-surface));
+  --eba-color-neutral-highlight: color-mix(in srgb, var(--eba-color-muted) 25%, var(--eba-color-surface));
+  --eba-color-info-text: #c6e4fa;
+  --eba-color-info-surface: #243747;
+  --eba-color-danger: #ff4545;
   --eba-color-backdrop: rgb(8 11 14 / 78%);
   --eba-color-warning-text: #ffda92;
   --eba-color-warning-surface: #352a1d;
@@ -35,6 +40,18 @@
     radial-gradient(ellipse 43% 11% at var(--eba-accent-beam-anchor) 0%, var(--eba-accent-beam), var(--eba-accent-halo) 28%, transparent 84%),
     radial-gradient(ellipse 59% 67% at 24% -18%, var(--eba-accent-halo), var(--eba-accent-glow) 37%, transparent 83%),
     radial-gradient(ellipse 35% 38% at 5% 105%, var(--eba-accent-glow), transparent 88%);
+  --hub-bg: var(--eba-color-background);
+  --hub-surface: var(--eba-color-surface);
+  --hub-raised: var(--eba-color-elevated);
+  --hub-accent: var(--eba-color-accent);
+  --hub-accent-ink: var(--eba-color-accent-ink);
+  --hub-ink: var(--eba-color-text);
+  --hub-muted: var(--eba-color-muted);
+  --hub-line: var(--eba-color-border);
+  --hub-control-line: var(--eba-color-control-border);
+  --hub-selected: var(--eba-color-selection);
+  --hub-alert: var(--eba-color-error-text);
+  --hub-radius: var(--eba-surface-radius);
   --eba-accent-edge: linear-gradient(122deg, var(--eba-color-border), color-mix(in srgb, var(--eba-color-accent) 53%, var(--eba-color-border)) 35%, var(--eba-color-border) 62%);
 }
 

@@ -16,7 +16,7 @@ A regra compartilhada para listas suspensas fica no CSS versionado de `app/globa
 
 ## Adaptive Lime
 
-Adaptive Lime é a direção visual oficial do HUB EBA. O piloto está na tela Hoje. A aprovação da prévia libera a adoção nos demais módulos. A direção verde anterior fica registrada como referência histórica.
+Adaptive Lime é a direção visual oficial do HUB EBA. A tela Hoje validou a composição de referência. A mesma paleta e os mesmos estados de interação se aplicam aos demais módulos e ao Radar. O visual verde anterior fica registrado como referência histórica.
 
 | Papel | Cor |
 | --- | --- |
@@ -33,6 +33,13 @@ Os tokens em [`app/workspace/tokens.css`](../app/workspace/tokens.css) oferecem 
 Preserve Manrope, a escala de espaçamento e os atalhos ilustrados existentes. Em estados vazios, use arte predominantemente monocromática e uma ação contextual quando houver um fluxo disponível. Em estudos, CRM, formulários e edição, deixe os dados e os controles comandarem a hierarquia. Nos gráficos, ofereça os valores também em texto e diferencie os estados por outros meios além da cor. O Pulso da tela Hoje mostra o histórico diário dos retornos do CRM que a pessoa já pode consultar.
 
 Antes de aprovar uma superfície ou componente, verifique 4,5:1 para texto comum e 3:1 para texto grande e indicadores essenciais, inclusive sobre o ponto mais claro do gradiente. Use um token de contorno próprio quando a borda precisar identificar um controle. Confira foco visível e desobstruído, navegação por teclado e por toque, estados de erro e carregamento e quebra de conteúdo em telas estreitas. [WCAG 2.2](https://www.w3.org/TR/WCAG22/)
+
+### Aplicação por contexto
+
+- **Hoje e Biblioteca.** Use Accent no Pulso e nos cabeçalhos de descoberta. Use Soft Light nos painéis que pedem leitura rápida, nos cards do catálogo e em estados vazios com orientação.
+- **CRM, Carteira, Execução, edição, estudos e configurações.** Use Standard como padrão de trabalho. Use o lima nos controles e em dados destacados. Use o contorno claro nos campos, botões secundários e controles que dependem dessa borda para serem identificados.
+- **Radar e Performance.** Use os mesmos tokens no CSS estático, nas tabelas, nos gráficos e nos diálogos. Preserve as marcas de fornecedores e as ilustrações existentes como assets.
+- **Confirmações destrutivas.** Mantenha os dois botões em 44 px, com a mesma borda e foco visível. A lixeira usa o estado destrutivo ao passar o mouse. Preserve o texto de confirmação, o cancelamento pelo teclado e o retorno de foco.
 
 ## Espaçamento Confortável
 

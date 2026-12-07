@@ -224,44 +224,6 @@
   .today-shortcut-deck a, .today-shortcut-art { transition: none; }
 }
 
-/* Capture and search are mounted by the root layout, outside WorkspaceShell. */
-body:has([data-today]) {
-  --hub-bg: var(--eba-color-background);
-  --hub-surface: var(--eba-color-surface);
-  --hub-raised: var(--eba-color-elevated);
-  --hub-accent: var(--eba-color-accent);
-  --hub-accent-ink: var(--eba-color-accent-ink);
-  --hub-ink: var(--eba-color-text);
-  --hub-muted: var(--eba-color-muted);
-  --hub-line: var(--eba-color-border);
-  --hub-control-line: var(--eba-color-control-border);
-  --hub-selected: color-mix(in srgb, var(--hub-accent) 13%, var(--hub-surface));
-  --hub-alert: var(--eba-color-error-text);
-  background: var(--hub-bg);
-}
-body:has([data-today]) :is(.eba-operation[data-today], .hub-capture, .workspace-command-dialog) :focus-visible {
-  outline: var(--eba-focus-ring);
-  outline-offset: 3px;
-}
-body:has([data-today]) :is(.workspace-command-dialog, .hub-capture) {
-  background: var(--hub-bg);
-  border-color: var(--hub-line);
-  color: var(--hub-ink);
-}
-body:has([data-today]) :is(.workspace-command-dialog, .hub-capture)::backdrop { background: var(--eba-color-backdrop); }
-body:has([data-today]) .workspace-command-dialog label { border-color: var(--hub-control-line); }
-body:has([data-today]) .workspace-command-results li :is(a, button):is(:hover, :focus-visible) { background: var(--hub-raised); }
-body:has([data-today]) .workspace-command-results small { color: var(--hub-muted); }
-body:has([data-today]) .hub-form-message { background: var(--eba-color-error-surface); }
-body:has([data-today]) .hub-capture-button:not(.today-side-capture):hover:enabled { background: var(--eba-color-accent-hover); }
-.eba-operation[data-today] .crm-secondary,
-.eba-operation[data-today] .workspace-menu {
-  background: var(--hub-surface);
-  color: var(--hub-ink);
-  border-color: var(--hub-control-line);
-}
-.eba-operation[data-today] :is(.crm-secondary, .workspace-menu):hover { background: var(--hub-raised); }
-
 .today-pulse { padding: var(--space-panel); }
 .today-pulse-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--space-section); align-items: center; }
 .today-pulse-story { min-width: 0; }

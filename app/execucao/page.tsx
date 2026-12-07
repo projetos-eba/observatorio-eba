@@ -126,21 +126,21 @@ export default function DeliveryPage() {
         <span>Página {page} de {Math.ceil(data.total / 48)}</span>
         <button className="crm-secondary" disabled={loading || page * 48 >= data.total} onClick={() => { setPage(page + 1); select(""); setWriteError(undefined); }}>Próxima</button>
       </div>}
-      {!data.readOnly && <section className="delivery-panel"><h2>Capacidade da semana de {dateLabel(data.week)}</h2>
+      {!data.readOnly && <section className="delivery-panel"><h2 id="delivery-capacity-title">Capacidade da semana de {dateLabel(data.week)}</h2>
         <p>Tarefas abertas com prazo até o fim desta semana, incluindo atrasos.</p>
         <form className="delivery-form" onSubmit={(event) => void save(event, "capacity", { week: data.week })}>
           <label>Minhas horas disponíveis na semana<input type="number" name="minutes" min={0} max={168} step="any" key={availability} defaultValue={decimal(availability)} required /></label>
           <button className="crm-secondary" disabled={saving || loading}>Salvar disponibilidade</button>
         </form>
-        <div className="delivery-table"><table className="operation-queue"><thead><tr>{["Responsável", "Tarefas", "Estimativa", "Disponível", "Gargalos"].map((title) => <th scope="col" key={title}>{title}</th>)}</tr></thead>
+        <div className="delivery-table" role="region" aria-labelledby="delivery-capacity-title" tabIndex={0}><table className="operation-queue"><thead><tr>{["Responsável", "Tarefas", "Estimativa", "Disponível", "Gargalos"].map((title) => <th scope="col" key={title}>{title}</th>)}</tr></thead>
           <tbody>{data.capacity.map((row) => <tr key={row.owner}><th scope="row">{member.get(row.owner)}</th><td>{row.pending}</td>
             <td>{hours(row.estimated)}{row.unestimated > 0 && " · " + row.unestimated + " sem estimativa"}</td><td>{row.available === null ? "A definir" : hours(row.available)}</td>
             <td>{[row.blocked > 0 && row.blocked + " bloqueadas", row.overdue > 0 && row.overdue + " atrasadas",
               row.available !== null && row.estimated > row.available && hours(row.estimated - row.available) + " acima da capacidade"].filter(Boolean).join(" · ") || "—"}</td></tr>)}</tbody></table></div>
       </section>}
-      <section className="delivery-panel"><h2>Rentabilidade · {data.month}</h2>
+      <section className="delivery-panel"><h2 id="delivery-finance-title">Rentabilidade · {data.month}</h2>
         <p>Receita realizada menos custos diretos e horas das tarefas concluídas, ao custo-hora informado.</p>
-        <div className="delivery-table"><table className="operation-queue"><thead><tr>{["Cliente", "Mensalidade contratada", "Receita realizada", "Custos totais", "Horas", "Margem"].map((title) => <th scope="col" key={title}>{title}</th>)}</tr></thead>
+        <div className="delivery-table" role="region" aria-labelledby="delivery-finance-title" tabIndex={0}><table className="operation-queue"><thead><tr>{["Cliente", "Mensalidade contratada", "Receita realizada", "Custos totais", "Horas", "Margem"].map((title) => <th scope="col" key={title}>{title}</th>)}</tr></thead>
           <tbody>{data.finance.filter((item) => !client || item.company === client).map((item) => {
             const total = item.costs !== null && item.hourly !== null && !item.missing ? item.costs + Math.round(item.actual * item.hourly / 60) : null;
             const margin = item.revenue !== null && total !== null ? item.revenue - total : null;

@@ -45,7 +45,7 @@ export function Blank({
   children?: React.ReactNode;
 }) {
   return (
-    <section className="hub-empty">
+    <section className="hub-empty" data-eba-surface="soft-light">
       <ClipboardList size={27} />
       <h2>{title}</h2>
       {children && <p>{children}</p>}

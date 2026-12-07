@@ -15,16 +15,16 @@
   max-width: 100%;
   min-height: 40px;
   padding: .5rem .65rem;
-  border: 1px solid var(--line, #2b372e);
+  border: 1px solid var(--eba-color-control-border);
   border-radius: 8px;
-  background: var(--surface, #141c16);
+  background: var(--surface, var(--eba-color-surface));
   color: inherit;
 }
 .delivery-panel {
   min-width: 0;
   padding: var(--space-panel);
   margin-block: var(--space-section);
-  border: 1px solid var(--line, #2b372e);
+  border: 1px solid var(--eba-color-border);
   border-radius: 12px;
 }
 .delivery-panel h2 { margin: 0 0 var(--space-inline); font-size: 1.19rem; }
@@ -36,11 +36,12 @@
 .delivery-panel > :last-child { margin-bottom: 0; }
 .delivery-kanban { display: grid; grid-template-columns: repeat(4, minmax(220px, 1fr)); gap: var(--space-section); overflow-x: auto; }
 .delivery-kanban > .delivery-panel { margin-block: .25rem var(--space-flow); }
-.delivery-card { padding: var(--space-inline); margin-block: var(--space-inline); border: 1px solid var(--line, #2b372e); border-radius: 8px; }
+.delivery-card { padding: var(--space-inline); margin-block: var(--space-inline); border: 1px solid var(--line, var(--eba-color-border)); border-radius: 8px; }
 .delivery-card h3 { font-size: .98rem; margin: 0 0 var(--space-4); }
 .delivery-card .delivery-form { display: grid; }
 .delivery-table { overflow-x: auto; margin-block: var(--space-flow); }
 .delivery-table table { width: 100%; }
+.delivery-table:focus-visible { outline: var(--eba-focus-ring); outline-offset: 3px; }
 .delivery-panel a:not([class]) { text-decoration: underline; }
 
 @media (max-width: 680px) {

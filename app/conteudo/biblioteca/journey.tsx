@@ -110,7 +110,7 @@ export function CreativeStart({ hub }: { hub: HubData }) {
     videos.data?.items.find((item) => item.preview);
   return (
     <div className="bc-home">
-      <section className="bc-home-hero">
+      <section className="bc-home-hero" data-eba-surface="accent">
         <div>
           <p className="bc-tag">
             <BookOpen size={17} /> Hub de Conteúdo
@@ -220,7 +220,7 @@ export function CreativeGuide({
           ))}
         </nav>
         <section
-          className="bc-guide-step hub-panel"
+          className="bc-guide-step" data-eba-surface="soft-light"
           aria-labelledby="guide-current"
         >
           <p className="bc-tag">
