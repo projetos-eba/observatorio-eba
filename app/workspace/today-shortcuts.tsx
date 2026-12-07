@@ -104,7 +104,7 @@ export function TodayShortcuts() {
     </div>
     <ul className="today-shortcut-deck" ref={list} onScroll={(event) => updateActive(event.currentTarget)}>
       {shortcuts.map(({ label, description, href, art }, index) =>
-        <li key={href}>
+        <li key={href} data-position={index === active ? "center" : index < active ? "left" : "right"}>
           <a href={href} aria-describedby={`today-shortcut-description-${index}`} onKeyDown={(event) => handleArrow(event, index)} onFocus={(event) => {
             if (list.current && matchMedia(mobileLayout).matches && event.currentTarget.matches(":focus-visible")) centerCard(list.current, index);
           }}>

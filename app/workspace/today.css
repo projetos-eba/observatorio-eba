@@ -186,20 +186,31 @@
   .today-shortcut-controls button:active { background: var(--hub-selected); }
   .today-shortcut-controls button[aria-disabled="true"] { opacity: .5; cursor: default; }
   .today-shortcut-deck {
+    --shortcut-card-width: clamp(180px, 61vw, 290px);
+    --shortcut-edge-fade: clamp(26px, 10%, 64px);
     display: flex;
     position: relative;
+    gap: 0;
+    margin-inline: calc(-1 * var(--gutter));
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
+    mask-image: linear-gradient(to right, transparent, black var(--shortcut-edge-fade), black calc(100% - var(--shortcut-edge-fade)), transparent);
     padding-block: var(--space-8) var(--space-12);
+    padding-inline: calc((100% - var(--shortcut-card-width)) / 2 + var(--gutter));
   }
   .today-shortcut-deck li {
-    flex: 0 0 100%;
+    flex: 0 0 var(--shortcut-card-width);
     scroll-snap-align: center;
   }
-  .today-shortcut-deck a { aspect-ratio: 11 / 6; }
-  .today-shortcut-deck a:focus-visible { outline-offset: -3px; }
+  .today-shortcut-deck a { transition: transform 180ms ease-out; }
+  .today-shortcut-art { transition: filter 180ms ease-out; }
+  .today-shortcut-deck li + li { margin-inline-start: clamp(-75px, -17vw, -50px); }
+  .today-shortcut-deck li[data-position="center"], .today-shortcut-deck li:focus-within { z-index: 1; }
+  .today-shortcut-deck [data-position="left"] a { transform: translateY(9px) rotate(-5deg) scale(.91); }
+  .today-shortcut-deck [data-position="right"] a { transform: translateY(9px) rotate(5deg) scale(.91); }
+  .today-shortcut-deck li:not([data-position="center"]) .today-shortcut-art { filter: blur(3px) brightness(.68); }
 }
 @media (max-width: 495px) {
   .today-heading { margin-top: 4px; }
@@ -207,7 +218,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .today-shortcut-art { transition: none; }
+  .today-shortcut-deck a, .today-shortcut-art { transition: none; }
 }
 
 .today-pulse {
