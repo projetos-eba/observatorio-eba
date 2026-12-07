@@ -18,8 +18,8 @@
 .performance-filters { padding: var(--space-panel); background: var(--eba-color-surface); border-radius: 10px; }
 .performance-filters :is(input, select) { width: 100%; }
 .performance-filters label { flex: 1 1 9rem; min-width: 0; }
-.performance-table table { min-width: 660px; table-layout: auto; font-size: .92rem; }
-.performance-table th { text-wrap: balance; }
+.performance-table table.operation-queue { min-width: 660px; table-layout: auto; font-size: .92rem; }
+.performance-table table.operation-queue thead th { width: auto; text-wrap: balance; }
 .performance-series {
   display: flex;
   height: 128px;
