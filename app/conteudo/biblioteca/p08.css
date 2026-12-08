@@ -918,3 +918,25 @@
     background: var(--eba-color-background);
   }
 }
+
+.p08-video-panel :is(video, iframe, .p08-video-placeholder) {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 0;
+  max-height: 480px;
+  border-radius: 10px;
+  background: var(--eba-color-background);
+}
+.p08-video-panel video {
+  object-fit: contain;
+}
+.p08-video-panel .p08-video-placeholder {
+  display: grid;
+  place-items: center;
+  background: var(--eba-glass-reflections), var(--eba-color-background);
+}
+.p08-video-panel .link-action {
+  justify-self: start;
+}

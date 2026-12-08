@@ -27,6 +27,7 @@ import {
 import type { Asset } from "../../../conteudo/model";
 import { activeItem, itemArchived, trashEnabled } from "../../../lixeira/server";
 
+import { externalVideo, type RelatedVideo } from "../../../conteudo/biblioteca/video-source";
 import { readProject } from "../../../projetos/server";
 
 export const dynamic = "force-dynamic";
@@ -36,8 +37,14 @@ const catalogColumns = `m.id,m.title,m.kind,m.profile,m.version,json_extract(dat
   CASE WHEN json_type(data,'$.cover')='object' THEN 'cover'
     WHEN json_extract(data,'$.media.mime') LIKE 'image/%' THEN 'image' ELSE '' END preview`;
 type CatalogRow = Omit<CatalogItem,"tags" | "position"> & { tagJson:string; positionJson?:string };
-function catalogItem({ tagJson, positionJson, ...row }: CatalogRow): CatalogItem {
-  return { ...row, tags:JSON.parse(tagJson), ...(positionJson ? {position:JSON.parse(positionJson)} : {}) };
+type RelatedRow = CatalogRow & { sourceUrl: string | null; mime: string | null };
+function catalogItem(row: CatalogRow): CatalogItem {
+  return {
+    id: row.id, title: row.title, kind: row.kind, profile: row.profile, version: row.version,
+    topic: row.topic, reviewStatus: row.reviewStatus, excerpt: row.excerpt, preview: row.preview,
+    tags: JSON.parse(row.tagJson),
+    ...(row.positionJson ? { position: JSON.parse(row.positionJson), readingVersion: row.readingVersion } : {}),
+  };
 }
 export async function GET(req: Request) {
   try {
@@ -56,16 +63,29 @@ export async function GET(req: Request) {
         idSchema.parse(query.get("id")),
         Number(query.get("versao")) || undefined,
       );
-      const related = await db
-        .prepare(
-          "SELECT " +
-            catalogColumns +
-            " FROM creative_materials m WHERE m.brand=? AND " +
-            latestRows + " AND " + activeItem("material","m.id","m.brand") +
-            " AND (m.id IN (SELECT value FROM json_each(?)) OR EXISTS(SELECT 1 FROM json_each(m.data,'$.related') WHERE value=?)) AND m.id<>? ORDER BY (kind='Estudo'),title LIMIT 40",
-        )
-        .bind(brand, JSON.stringify([...new Set([...item.related,...Object.values(item.study?.nodeDetails ?? {}).flatMap(node => node.material ? [node.material] : [])])]), item.id, item.id)
-        .all<CatalogRow>();
+      const directLinks = [...new Set([...item.related,
+        ...Object.values(item.study?.nodeDetails ?? {}).flatMap(node => node.material ? [node.material] : []),
+      ])];
+      const { results: related } = await db.prepare(
+        `SELECT ${catalogColumns}, json_extract(m.data,'$.url') sourceUrl,
+          json_extract(m.data,'$.media.mime') mime
+          FROM creative_materials m WHERE m.brand=? AND ${latestRows} AND ${activeItem("material","m.id","m.brand")}
+          AND (m.id IN (SELECT value FROM json_each(?)) OR EXISTS(SELECT 1 FROM json_each(m.data,'$.related') WHERE value=?))
+          AND m.id<>? ORDER BY (kind='Estudo'),title LIMIT 40`,
+      ).bind(brand, JSON.stringify(directLinks), item.id, item.id)
+        .all<RelatedRow>();
+      let relatedVideo: RelatedVideo | undefined;
+      for (const id of [...directLinks, ...related.filter(row => row.kind === "Vídeo").map(row => row.id)]) {
+        const candidate = related.find(row => row.id === id);
+        if (!candidate || candidate.reviewStatus === "pending_review") continue;
+        const ref = { id, version: candidate.version, title: candidate.title };
+        if (candidate.mime?.startsWith("video/")) {
+          relatedVideo = { ...ref, kind: "stored", cover: candidate.preview === "cover" };
+        } else if (candidate.sourceUrl && externalVideo(candidate.sourceUrl)) {
+          relatedVideo = { ...ref, kind: "external", url: candidate.sourceUrl };
+        }
+        if (relatedVideo) break;
+      }
       const uses = await db
         .prepare(
           "SELECT e.id,e.version,json_extract(e.data,'$.title') title FROM hub_entries e WHERE e.brand=? AND e.kind='edition' AND EXISTS(SELECT 1 FROM json_each(e.data,'$.library') r WHERE json_extract(r.value,'$.id')=? AND json_extract(r.value,'$.version')=?) ORDER BY e.version DESC LIMIT 30",
@@ -84,7 +104,8 @@ export async function GET(req: Request) {
         canTrash: session.admin && trashEnabled(),
         canEditKnowledge: session.admin,
         canReview: session.admin && item.knowledge?.status === "pending_review" && !query.has("versao"),
-        related: related.results.map(catalogItem),
+        related: related.map(catalogItem),
+        relatedVideo,
         uses: uses.results,
         capture: capture?.state,
       });

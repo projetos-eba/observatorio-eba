@@ -36,6 +36,7 @@ import { MindMapPanel } from "./mind-map";
 import { Shelf, emptyShelf, quickLinks, type ShelfFilter } from "./library-shelf";
 import { ObserveReading, ReadingPanel, readingBlocks, StudyBlocks, studyPath, useReading } from "./study-reader";
 import { contentFor, draftFor, type DraftRecord, type LibraryShelf, type ReadingPosition } from "./study";
+import { externalVideo, type ExternalVideo } from "./video-source";
 import { reviewLabels } from "./knowledge-contract";
 import { json, mediaUrl, timeLabel, type EditorialSeed, type Summary } from "./model";
 import { activePieces, editionFor, latest, nameUrl, type HubData } from "../model";
@@ -43,36 +44,45 @@ import type { Dialog } from "../forms";
 import "./workspace.css";
 import "./visual.css";
 import "./p08.css";
+function ExternalPlayback({ source, title }: { source: ExternalVideo; title: string }) {
+  const [enabled, enable] = useState(false);
+  if (!enabled) return (
+    <div className="p08-video-placeholder">
+      <button type="button" className="crm-primary" onClick={() => enable(true)}>
+        <Play size={18} /> Carregar vídeo
+      </button>
+    </div>
+  );
+  return source.kind === "file" ? (
+    <video src={source.src} aria-label={title} controls playsInline preload="metadata" />
+  ) : (
+    <iframe
+      title={title}
+      src={source.src}
+      allow="encrypted-media; picture-in-picture; fullscreen"
+      allowFullScreen
+      referrerPolicy="strict-origin-when-cross-origin"
+      className="bc-embed"
+    />
+  );
+}
+
 function SocialPreview({ url }: { url: string }) {
   const [enabled, enable] = useState(false);
-  if (!url) return null;
-  const u = new URL(url),
-    host = u.hostname.replace(/^www\./, "");
-  let embed = "";
-  if (["youtube.com", "m.youtube.com", "youtu.be"].includes(host)) {
-    const id =
-      host === "youtu.be"
-        ? u.pathname.slice(1)
-        : u.searchParams.get("v") || u.pathname.split("/")[2] || "";
-    if (/^[A-Za-z0-9_-]{11}$/.test(id))
-      embed = "https://www.youtube-nocookie.com/embed/" + id;
-  } else if (host === "instagram.com") {
-    const match = /^\/(reel|p|tv)\/([A-Za-z0-9_-]+)\/?$/.exec(u.pathname);
-    if (match)
-      embed =
-        "https://www.instagram.com/" + match[1] + "/" + match[2] + "/embed/";
-  }
-  if (!embed) return null;
+  if (!URL.canParse(url)) return null;
+  const source = new URL(url);
+  const post = /^\/p\/([\w-]+)\/?$/.exec(source.pathname);
+  if (source.hostname.replace(/^www\./, "") !== "instagram.com" || !post) return null;
   return enabled ? (
     <iframe
       title="Prévia da publicação original"
-      src={embed}
+      src={"https://www.instagram.com/p/" + post[1] + "/embed/"}
       allowFullScreen
       referrerPolicy="strict-origin-when-cross-origin"
       className="bc-embed"
     />
   ) : (
-    <button className="crm-secondary" onClick={() => enable(true)}>
+    <button type="button" className="crm-secondary" onClick={() => enable(true)}>
       Mostrar prévia da plataforma
     </button>
   );
@@ -349,6 +359,18 @@ export function CreativeLibrary({
   const example =
     examples.find((x) => item?.related.includes(x.id)) || examples[0];
   const study=item ? contentFor(item) : undefined;
+  const attachedVideo = item?.media?.mime.startsWith("video/");
+  const sourceVideo = item?.url ? externalVideo(item.url) : undefined;
+  const blockVideoUrl = study?.blocks.find(block =>
+    (block.kind === "example" || block.kind === "techniques") && block.url && externalVideo(block.url),
+  )?.url;
+  const relatedVideo = detail.data?.relatedVideo;
+  const videoUrl = sourceVideo ? item?.url : blockVideoUrl || (relatedVideo?.kind === "external" ? relatedVideo.url : undefined);
+  const remoteVideo = videoUrl ? externalVideo(videoUrl) : undefined;
+  const linkedFile = relatedVideo?.kind === "stored" && !remoteVideo ? relatedVideo : undefined;
+  const hasVideo = attachedVideo || remoteVideo || linkedFile;
+  const showSource = item && (item.media && !attachedVideo || item.url && !sourceVideo);
+
   const readBlocks=item ? readingBlocks(item) : [];
   const readState=useReading(brand,item,!materialReadOnly && mode==="view" && !editor);
   const relatedTitles=Object.fromEntries((detail.data?.related ?? []).map(record => [record.id,record.title]));
@@ -576,6 +598,53 @@ export function CreativeLibrary({
               )}
               <div className="bc-detail-grid">
                 <div className="bc-detail-content">
+                  {hasVideo && (
+                    <section className="p08-panel p08-video-panel" aria-label={attachedVideo || sourceVideo ? "Vídeo do material" : "Vídeo de referência"}>
+                      <h2><span className="p08-small-icon"><Play size={21}/></span>{attachedVideo || sourceVideo ? "Vídeo do material" : "Vídeo de referência"}</h2>
+                      {attachedVideo && (
+                        <video
+                          key={item.id + ":" + item.version}
+                          aria-label={item.title}
+                          ref={player}
+                          onTimeUpdate={event => {
+                            const {currentTime,duration}=event.currentTarget;
+                            positions.current.set(item.id+":"+item.version,currentTime);
+                            if (currentTime>=5 && Number.isFinite(duration) && duration>0)
+                              readState.capture({kind:"video",value:Math.floor(currentTime/5)*5},Math.min(99,Math.floor(currentTime/duration*100)));
+                          }}
+                          controls
+                          playsInline
+                          preload="metadata"
+                          poster={
+                            item.cover ? mediaUrl(brand, item, true) : undefined
+                          }
+                          src={mediaUrl(brand, item)}
+                          onLoadedMetadata={(e) => {
+                            e.currentTarget.currentTime =
+                              safeTime(
+                                focus.second,
+                                e.currentTarget.duration,
+                              ) ??
+                              positions.current.get(
+                                item.id + ":" + item.version,
+                              ) ??
+                              0;
+                          }}
+                        />
+                      )}
+                      {!attachedVideo && remoteVideo && <ExternalPlayback key={remoteVideo.src} source={remoteVideo} title={sourceVideo ? item.title : blockVideoUrl ? "Vídeo do exemplo" : relatedVideo?.title ?? "Vídeo de referência"} />}
+                      {!attachedVideo && linkedFile && (
+                        <video key={linkedFile.id + ":" + linkedFile.version} aria-label={linkedFile.title} controls playsInline
+                          preload="metadata" src={mediaUrl(brand, linkedFile)} poster={linkedFile.cover ? mediaUrl(brand, linkedFile, true) : undefined} />
+                      )}
+                      {linkedFile && !attachedVideo && (
+                        <button type="button" className="link-action" onClick={() => visit(linkedFile.id, linkedFile.version)}>
+                          {linkedFile.title} <ArrowRight size={16} />
+                        </button>
+                      )}
+                      {videoUrl && (!attachedVideo || sourceVideo) && <a className="link-action" href={videoUrl} target="_blank" rel="noreferrer">Abrir vídeo original ↗</a>}
+                    </section>
+                  )}
                   {study && <>
                     <StudyBlocks blocks={readBlocks} checks={readState.checks} kind={item.kind}
                       onCheck={materialReadOnly ? undefined : (id,on) => void readState.write({action:"check",check:id,on},{checks:{[id]:on}})}
@@ -764,7 +833,7 @@ export function CreativeLibrary({
                     {!!focus.version && !!readState.versions[0] && item.version!==readState.versions[0].version && (!item.knowledge || detail.data?.canEditKnowledge) &&
                       <button className="crm-secondary" type="button" onClick={() => void readState.write({action:"restore",head:readState.versions[0].version}).then(ok => {if(ok)saved(item.id);})}>Restaurar como nova versão</button>}
                   </details>}
-                  {(item.media || item.url) && (
+                  {showSource && (
                     <section className="hub-panel bc-detail-block p08-source-card" data-document={Boolean(item.media || item.url && !study) || undefined}>
                       <h2>
                         <Clapperboard size={21} />{" "}
@@ -772,36 +841,6 @@ export function CreativeLibrary({
                           ? "Ler o PDF"
                           : "Material de origem"}
                       </h2>
-                      {item.media?.mime.startsWith("video/") && (
-                        <video
-                          key={item.id + ":" + item.version}
-                          ref={player}
-                          onTimeUpdate={event => {
-                            const {currentTime,duration}=event.currentTarget;
-                            positions.current.set(item.id+":"+item.version,currentTime);
-                            if (currentTime>=5 && Number.isFinite(duration) && duration>0)
-                              readState.capture({kind:"video",value:Math.floor(currentTime/5)*5},Math.min(99,Math.floor(currentTime/duration*100)));
-                          }}
-                          controls
-                          playsInline
-                          preload="metadata"
-                          poster={
-                            item.cover ? mediaUrl(brand, item, true) : undefined
-                          }
-                          src={mediaUrl(brand, item)}
-                          onLoadedMetadata={(e) => {
-                            e.currentTarget.currentTime =
-                              safeTime(
-                                focus.second,
-                                e.currentTarget.duration,
-                              ) ??
-                              positions.current.get(
-                                item.id + ":" + item.version,
-                              ) ??
-                              0;
-                          }}
-                        />
-                      )}
                       {item.media?.mime === "application/pdf" && (
                         <object
                           aria-label={item.title}
@@ -855,7 +894,7 @@ export function CreativeLibrary({
                       )}
                     </section>
                   )}
-                  {!item.media && example && (
+                  {!item.media && example && (!hasVideo || example.kind === "PDF") && (
                     <section className="hub-panel bc-detail-block">
                       <h2>
                         <Play size={21} /> Exemplo prático

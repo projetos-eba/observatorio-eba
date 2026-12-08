@@ -73,6 +73,22 @@ export async function checkBibliotecaP08({
       },
     },
   });
+  const video = {
+    id: crypto.randomUUID(),
+    title: "Vídeo de referência P08",
+    url: "https://youtu.be/abcdefghijk",
+  };
+  await request(query(catalog), {
+    body: {
+      ...video,
+      version: 0,
+      profile: "",
+      kind: "Vídeo",
+      note: "",
+      byline: "",
+    },
+    status: 201,
+  });
   const data = {
     title: "Transformar dúvidas de clientes em pautas",
     kind: "Estudo",
@@ -80,7 +96,7 @@ export async function checkBibliotecaP08({
     byline: "Equipe",
     topic: "Planejamento editorial",
     url: "https://example.test/fonte",
-    related: [],
+    related: [video.id],
     project,
     study: {
       blocks: [
@@ -152,6 +168,18 @@ export async function checkBibliotecaP08({
   assert.deepEqual(await apply(2), { id, version: 1 });
   assert.deepEqual(await apply(2), { id, version: 1 });
   assert.equal((await request(draftUrl)).draft, null);
+  const videoRef = { ...video, version: 1, kind: "external" };
+  assert.deepEqual(
+    (await request(query(catalog, { id }))).relatedVideo,
+    videoRef,
+  );
+  await archive("archive", video.id);
+  assert.equal((await request(query(catalog, { id }))).relatedVideo, undefined);
+  await archive("restore", video.id);
+  assert.deepEqual(
+    (await request(query(catalog, { id }))).relatedVideo,
+    videoRef,
+  );
   assert.equal((await published()).url, data.url);
   assert.deepEqual((await published()).study.map, data.study.map);
   assert.equal((await listing({ q: "curadoria pratica" })).length, 1);
@@ -236,15 +264,15 @@ export async function checkBibliotecaP08({
   assert.deepEqual((await read(3)).checks, {});
   assert.equal((await read(3)).later, true);
 
-  async function archive(action) {
+  async function archive(action, target = id) {
     const url = "/api/lixeira";
     const { revision, entityVersion } = await request(
-      query(url, { id, tipo: "material" }),
+      query(url, { id: target, tipo: "material" }),
     );
     await request(url, {
       body: {
         kind: "material",
-        target: id,
+        target,
         scope: "eba",
         action,
         revision,

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api, json, partSize, type Material, type CatalogItem } from "./model";
+import type { RelatedVideo } from "./video-source";
 export type List = { items: CatalogItem[]; next: boolean; total: number };
 export type Detail = {
   capture?: string;
@@ -10,6 +11,7 @@ export type Detail = {
   canTrash?: boolean;
   item: Material;
   related: CatalogItem[];
+  relatedVideo?: RelatedVideo;
   uses: { id: string; version: number; title: string }[];
 };
 export function path(
