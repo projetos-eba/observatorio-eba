@@ -569,3 +569,98 @@ export const spaceNoteTemplates = sqliteTable("space_note_templates", {
   name: text().notNull(),
   structure: text().notNull(),
 }, (t) => [index("space_note_templates_member").on(t.member, t.name)]);
+
+export const projects = sqliteTable("projects", {
+  id: text().primaryKey(),
+  creator: text().notNull().references(() => crmMembers.id),
+  type: text().notNull(),
+  owner: text().notNull().references(() => crmMembers.id),
+  company: text().references(() => crmAccounts.company),
+  title: text().notNull(),
+  objective: text().notNull(),
+  category: text().notNull(),
+  due: text().notNull(),
+  status: text().notNull(),
+  previousStatus: text("previous_status"),
+  deliveries: text().notNull().default("[]"),
+  step: integer().notNull().default(0),
+  revision: integer().notNull(),
+  command: text().notNull(),
+  created: text().notNull(),
+  updated: text().notNull(),
+}, t => [index("projects_owner_status").on(t.owner, t.status), index("projects_company_status").on(t.company, t.status)]);
+
+export const projectMembers = sqliteTable("project_members", {
+  project: text().notNull().references(() => projects.id),
+  member: text().notNull().references(() => crmMembers.id),
+}, t => [primaryKey({ columns: [t.project, t.member] }), index("project_members_lookup").on(t.member, t.project)]);
+
+export const projectLinks = sqliteTable("project_links", {
+  project: text().notNull().references(() => projects.id),
+  kind: text().notNull(),
+  scope: text().notNull(),
+  target: text().notNull(),
+  linked: integer().notNull(),
+  revision: integer().notNull(),
+  command: text().notNull(),
+}, t => [
+  primaryKey({ columns: [t.project, t.kind, t.scope, t.target] }),
+  index("project_links_reverse").on(t.kind, t.scope, t.target, t.project),
+]);
+
+export const projectEvents = sqliteTable("project_events", {
+  command: text().primaryKey(),
+  project: text().notNull().references(() => projects.id),
+  author: text().notNull().references(() => crmMembers.id),
+  action: text().notNull(),
+  detail: text().notNull().default(""),
+  target: text().notNull().default(""),
+  at: text().notNull(),
+}, t => [index("project_events_history").on(t.project, t.at, t.command)]);
+
+export const internalTasks = sqliteTable("internal_tasks", {
+  id: text().primaryKey(),
+  project: text().notNull().references(() => projects.id),
+  owner: text().notNull().references(() => crmMembers.id),
+  title: text().notNull(),
+  kind: text().notNull(),
+  status: text().notNull(),
+  due: text().notNull(),
+  estimate: integer(),
+  actual: integer(),
+  completed: text(),
+  revision: integer().notNull(),
+}, t => [index("internal_tasks_project").on(t.project, t.due, t.id)]);
+
+export const taskDetails = sqliteTable("task_details", {
+  task: text().primaryKey(),
+  description: text().notNull(),
+  priority: text().notNull(),
+  checklist: text().notNull(),
+});
+
+export const projectPlans = sqliteTable("project_plans", {
+  id: text().primaryKey(),
+  project: text().notNull().references(() => projects.id),
+  author: text().notNull().references(() => crmMembers.id),
+  title: text().notNull(),
+  objective: text().notNull(),
+  steps: text().notNull(),
+  revision: integer().notNull(),
+});
+
+export const projectActionOrigins = sqliteTable("project_action_origins", {
+  id: text().primaryKey(),
+  project: text().notNull().references(() => projects.id),
+  author: text().notNull().references(() => crmMembers.id),
+  kind: text().notNull(),
+  scope: text().notNull(),
+  source: text().notNull(),
+  sourceKind: text("source_kind").notNull(),
+  sourceScope: text("source_scope").notNull(),
+  fingerprint: text().notNull(),
+}, t => [
+  index("project_action_origins_project").on(t.project),
+  index("project_action_origins_source").on(t.sourceKind, t.sourceScope, t.source),
+  index("project_action_origins_experiment").on(t.kind, t.id),
+]);

@@ -1,3 +1,4 @@
+import { ContextPanel } from "../projetos/context-panel";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ArrowUpRight, Building2, CalendarDays, ChevronDown, Pencil, Phone } from "lucide-react";
 import { type Activity, type Deal, type State, kinds, money, dateLabel } from "./model";
@@ -173,6 +174,7 @@ export function Detail({
             <p>Nenhum contato vinculado.</p>
           )}
         </section>
+        {!d.archivedAt && <ContextPanel record={{kind:"deal",id:d.id,scope:""}}/>}
         <ActivityHistory key={d.id + (event || "")} deal={d} state={s} event={event} />
         {canEdit && (
           <details className="hub-drawer-more">

@@ -1,6 +1,8 @@
 /* eslint-disable @next/next/no-location-assign-relative-destination -- Pages uses full document navigation. */
 "use client";
 
+import { ContextPanel } from "../projetos/context-panel";
+
 import { useRecordOpened } from "../workspace/record-actions";
 import { ArchiveAction } from "../lixeira/archive-action";
 
@@ -107,7 +109,8 @@ export default function InboxPage() {
             <time dateTime={item.data.created}>{timestamp(item.data.created)}</time></div>
           {item.data.body&&<p className="space-body-text">{item.data.body}</p>}
           {item.data.url&&isExternalLink(item.data.url)&&<a href={item.data.url} target="_blank" rel="noreferrer" className="space-link"><Link2 size={17} aria-hidden="true"/>{item.data.url}</a>}
-          <TagChips tags={item.data.tags}/><Attachments files={item.data.attachments}/>{renderActions(item.data)}
+          <TagChips tags={item.data.tags}/><Attachments files={item.data.attachments} context={item.data.archivedAt ? undefined : "capture:"+item.data.id}/>{renderActions(item.data)}
+          {!item.data.archivedAt && <ContextPanel record={{kind:"capture",id:item.data.id,scope:""}} editable={!item.data.destination && !item.data.destinationUnavailable}/>}
         </section>}</RequestState> : <>
         <section className="space-toolbar" data-eba-surface="standard" aria-label="Filtros da caixa de entrada">
           <label className="space-search"><Search size={19} aria-hidden="true"/><span className="sr-only">Buscar na caixa de entrada</span>

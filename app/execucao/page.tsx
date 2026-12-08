@@ -1,5 +1,7 @@
 "use client";
 
+import { ContextPanel } from "../projetos/context-panel";
+
 import { AccentSurface } from "../workspace/accent-surface";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -33,9 +35,14 @@ function TaskEditor({ task, data, submit, saving, close }: {
   }}>
     <label>Responsável<select ref={firstField} name="owner" defaultValue={task.owner} required><Options values={data.members} /></select></label>
     <label>Etapa<select name="status" defaultValue={task.status}>{taskStatuses.map((status) => <option key={status}>{status}</option>)}</select></label>
-    <label>Prazo<input type="date" name="due" required defaultValue={task.due} /></label>
+    <label>Prazo<input type="date" name="due" defaultValue={task.due} /></label>
     <label>Horas estimadas<input type="number" min={0} max={1666} step="any" name="estimate" defaultValue={decimal(task.estimate)} /></label>
     <label>Horas realizadas<input type="number" min={0} max={1666} step="any" name="actual" defaultValue={decimal(task.actual)} /></label>
+    <label>Prioridade<select name="priority" defaultValue={task.priority || "Média"}><option>Baixa</option><option>Média</option><option>Alta</option></select></label>
+    <label>Descrição<textarea name="description" maxLength={6000} defaultValue={task.description || ""}/></label>
+    {!!task.checklist?.length && <fieldset><legend>Checklist</legend>{task.checklist.map(item=><label key={item.id}>
+      <input type="checkbox" name={"todo-" + item.id} defaultChecked={item.done}/>{item.text}
+    </label>)}</fieldset>}
     <button className="crm-primary" disabled={saving}>Salvar tarefa</button>
     <button type="button" className="crm-secondary" onClick={close}>Fechar</button>
   </form>;
@@ -86,6 +93,11 @@ export default function DeliveryPage() {
     const command: Record<string, unknown> = { ...values, ...extra, action };
     for (const key of ["estimate", "actual", "minutes"]) if (key in values) command[key] = minutes(values[key]);
     for (const key of ["revenue", "costs", "hourly"]) if (key in values) command[key] = Math.round(Number(values[key]) * 100);
+    if (action === "update") {
+      const task = data?.tasks.find(item=>item.id===extra.id);
+      command.details = { description:String(values.description ?? ""),priority:values.priority,
+        checklist:task?.checklist?.map(item=>({...item,done:values["todo-" + item.id]!==undefined})) ?? [] };
+    }
     if (action === "create") {
       const signature = JSON.stringify(command);
       if (pending.current?.signature !== signature) pending.current = { signature, id: crypto.randomUUID() };
@@ -135,8 +147,9 @@ export default function DeliveryPage() {
       <AccentSurface tone="quiet" aria-label="Kanban de produção" className="delivery-kanban" tabIndex={0}>
         {taskStatuses.map((status) => <section className="delivery-panel" key={status}><h2>{status}</h2>
           {data.tasks.filter((task) => task.status === status).map((task) => <article key={task.id} id={`tarefa-${task.id}`} tabIndex={directTask===task.id ? -1 : undefined} className="delivery-card">
-            <h3>{task.title}</h3><p>{account.get(task.company)} · {task.kind}</p>
+            <h3>{task.title}</h3><p>{task.projectTitle || account.get(task.company)} · {task.kind}{task.priority && " · " + task.priority}</p>
             <p>{member.get(task.owner)} · {dateLabel(task.due)}{task.estimate !== null && " · " + hours(task.estimate)}</p>
+            {task.project && <a href={"/projetos?" + new URLSearchParams({id:task.project})}>Abrir projeto</a>}
             {task.deal && <a href={"/crm?" + new URLSearchParams({ ficha: task.deal, vista: "contas" })}>Ver passagem</a>}
             {!data.readOnly && (selected === task.id ? <TaskEditor key={task.revision} task={task} data={data} saving={saving || loading} close={() => closeEditor(task.id)}
               submit={(event) => void save(event, "update", { id: task.id, revision: task.revision })} /> :
@@ -148,6 +161,7 @@ export default function DeliveryPage() {
                 returnToTask.current = "";
                 button.focus();
               }}>Editar ou mover</button>)}
+            {directTask===task.id && !data.readOnly && <ContextPanel record={{kind:"task",id:task.id,scope:""}}/>}
           </article>)}
           {!data.tasks.some((task) => task.status === status) && <p className="operation-empty">Sem tarefas nesta etapa.</p>}
         </section>)}

@@ -1,3 +1,4 @@
+import { ContextPanel } from "../projetos/context-panel";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   ArrowUpRight,
@@ -439,6 +440,7 @@ export function DecisionCard({
           <p>{rev.review ? rev.review.outcome + " · " + rev.review.note : rev.reason}</p>
           {rev.step && <small>{rev.step} · {dateLabel(rev.due)}</small>}
         </>} />}
+      <ContextPanel record={{kind:"decision",id:d.id,scope:""}}/>
     </article>
   );
 }
@@ -486,6 +488,7 @@ export function AccountPlan({
                 </div>
               ))}
             </div>
+            {!account.archivedAt && <ContextPanel record={{kind:"pico",id:account.company,scope:""}}/>}
           </section>
           <section id="analises-radar" className="portfolio-section">
             <div className="portfolio-section-head">

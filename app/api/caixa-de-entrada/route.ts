@@ -1,3 +1,4 @@
+import { resolveRecord } from "../../workspace/records.server";
 import { activeItem, itemArchived } from "../../lixeira/server";
 import { z } from "zod";
 import { POST as createTask } from "../execucao/route";
@@ -29,7 +30,7 @@ const select = `SELECT c.*,x.kind destinationKind,x.target,x.scope,x.completed F
 
 function destination(kind: DestinationKind, target: string, scope: string): Destination {
   const content = (view: string) => "/conteudo?" + new URLSearchParams({marca:scope,vista:view,id:target});
-  const href = {nota:noteHref(target),tarefa:"/execucao?" + new URLSearchParams({cliente:scope}) + "#tarefa-" + target,
+  const href = {nota:noteHref(target),tarefa:"/execucao?" + new URLSearchParams({tarefa:target}) + "#tarefa-" + target,
     estudo:content("biblioteca"),pauta:content("editorial")}[kind];
   return {kind,target,scope,href};
 }
@@ -39,8 +40,9 @@ async function summary(session: WorkspaceSession, row: Stored, includeBody: bool
   const {destinationKind: kind, target, scope} = row;
   const allowed = row.company ? await canAccessAccount(session,row.company) : false;
   // A receipt is visible only while the viewer can still open the destination.
-  const canOpen = kind === "nota" || (scope && (kind === "tarefa"
-    ? await canAccessAccount(session,scope) : await canAccessBrand(session,scope)));
+  const canOpen = kind === "nota" || (kind === "tarefa"
+    ? row.completed && target ? !!await resolveRecord(session,{kind:"task",id:target,scope:""}) : !!scope && await canAccessAccount(session,scope)
+    : !!scope && await canAccessBrand(session,scope));
   const open = kind && target && row.completed && canOpen && !(kind === "nota" || kind === "estudo" || kind === "pauta"
     ? await itemArchived(session.db,{kind:kind==="nota"?"note":kind==="estudo"?"material":"piece",target,scope:kind==="nota"?session.id:scope ?? ""})
     : false);
@@ -206,9 +208,13 @@ export async function POST(request: Request) {
   });
 }
 
-function destinationExists(session: WorkspaceSession, kind: DestinationKind, target: string, scope: string) {
+async function destinationExists(session: WorkspaceSession, kind: DestinationKind, target: string, scope: string) {
   const {db,id} = session;
-  if (kind === "tarefa") return db.prepare("SELECT 1 FROM delivery_tasks WHERE id=? AND company=? AND owner=?").bind(target,scope,id).first();
+  if (kind === "tarefa") {
+    const record = scope ? await db.prepare("SELECT 1 FROM delivery_tasks WHERE id=? AND company=? AND owner=?")
+      .bind(target,scope,id).first() : null;
+    return record || resolveRecord(session,{kind:"task",id:target,scope:""});
+  }
   if (kind === "estudo") return db.prepare("SELECT 1 FROM creative_materials WHERE id=? AND brand=? AND version=1 AND author=? AND kind='Estudo'").bind(target,scope,id).first();
   return db.prepare(`SELECT 1 FROM hub_entries e JOIN hub_commands c ON c.version=e.version
     WHERE e.id=? AND e.brand=? AND e.kind='piece' AND c.id=? AND c.author=?`).bind(target,scope,target,id).first();

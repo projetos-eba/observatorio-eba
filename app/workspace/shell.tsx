@@ -17,6 +17,7 @@ const groups = [
     { title: "Hoje", href: "/", icon: House },
     { title: "Caixa de entrada", href: "/caixa-de-entrada", icon: Inbox },
     { title: "Anotações", href: "/anotacoes", icon: FileText },
+    { title: "Projetos", href: "/projetos", icon: Layers3 },
   ] },
   { label: "Negócios", links: [
     { title: "CRM comercial", href: "/crm", icon: Handshake },

@@ -1,5 +1,7 @@
-/* eslint-disable @next/next/no-location-assign-relative-destination -- Pages uses full document navigation. */
 "use client";
+
+import { ContextPanel } from "../projetos/context-panel";
+/* eslint-disable @next/next/no-location-assign-relative-destination -- Pages uses full document navigation. */
 
 import { useEffect,useRef,useState,type FormEvent } from "react";
 import { ArrowDown,ArrowUp,Check,FileText,Layers3,Link2,List,ListOrdered,LockKeyhole,MoreHorizontal,Plus,Quote,Share2,SquareCheck,Trash2,Undo2,UsersRound,X } from "lucide-react";
@@ -168,8 +170,12 @@ export function NoteEditor({id,existing,me,companies,tags,template,personalTempl
         </div>
         {lock ? <><h1>{noteTitle(doc.title)}</h1><p className="space-body-text">{doc.summary}</p></> :
           <><label className="sr-only" htmlFor="space-note-title">Título da anotação</label>
-            <input id="space-note-title" className="space-note-title" placeholder="Título da anotação" value={doc.title} maxLength={240}
-              onChange={e=>update({...doc,title:e.target.value})}/>
+            <div className="space-note-title">
+              <span aria-hidden="true">{doc.title || "Título da anotação"}</span>
+              <textarea id="space-note-title" rows={1} placeholder="Título da anotação" value={doc.title} maxLength={240}
+                onChange={event=>update({...doc,title:event.target.value.replace(/\r?\n/g," ")})}
+                onKeyDown={event=>{if(event.key==="Enter"&&!event.nativeEvent.isComposing)event.preventDefault();}}/>
+            </div>
             <label className="sr-only" htmlFor="space-note-summary">Resumo da anotação</label>
             <textarea id="space-note-summary" rows={2} placeholder="Resumo, se quiser" value={doc.summary} maxLength={1200}
               onChange={e=>update({...doc,summary:e.target.value})}/></>}
@@ -227,11 +233,12 @@ export function NoteEditor({id,existing,me,companies,tags,template,personalTempl
       {!lock&&<button className="crm-secondary" disabled={doc.sections.length>=16} onClick={()=>update({...doc,sections:[...doc.sections,{id:crypto.randomUUID(),title:"",blocks:[]}]})}><Plus size={18} aria-hidden="true"/>Adicionar seção</button>}
     </div>
     <details key={String(wide)} open={wide || undefined} hidden={focusMode} className="space-context" data-eba-surface="standard"><summary>Contexto</summary>
+      {record && !readOnly && <ContextPanel record={{kind:"note",id,scope:""}} defaultOpen={false}/>}
       {linked&&lock&&<p>Cliente · {linked.name}</p>}
       {!lock&&companies.length>0&&<label>Cliente vinculado<select value={doc.company??""} onChange={e=>update({...doc,company:e.target.value||null})}>
         <option value="">Sem cliente</option>{companies.map(c=><option value={c.id} key={c.id}>{c.name}</option>)}</select></label>}
       {record?.capture&&<a className="space-link" href={captureHref(record.capture)}><Link2 size={17} aria-hidden="true"/>Abrir captura original</a>}
-      <Attachments files={attached}/>
+      <Attachments files={attached} context={record && !readOnly ? "note:"+id : undefined}/>
       {!lock&&<><TagsInput tags={doc.tags} suggestions={tags.slice(0,5)} change={tags=>update({...doc,tags})}/>
         <label>Anexar arquivo<input type="file" accept={attachmentAccept} disabled={fileBusy||doc.attachmentIds.length>=5}
           onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)void attach(file);}}/></label>

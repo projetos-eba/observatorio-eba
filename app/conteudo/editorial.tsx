@@ -1,3 +1,4 @@
+import { ContextPanel } from "../projetos/context-panel";
 import { useRecordOpened } from "../workspace/record-actions";
 import { HubHistory } from "./history";
 import { useState } from "react";
@@ -466,6 +467,7 @@ function PieceDetail({
             title={edition.title} onArchived={() => window.location.reload()} />}
         </div>}
       </header>
+      {!readOnly && <ContextPanel record={{kind:"piece",id:piece.id,scope:data.brand.id}}/>}
       {readOnly && <p className="hub-alert" role="status">Conteúdo arquivado · somente leitura.</p>}
       {!readOnly && warning && (
         <p className="hub-alert" role="status">
