@@ -150,8 +150,8 @@ button.space-pill:hover, .space-icon-action:hover { background: var(--hub-select
 }
 .space-note-title > span { visibility: hidden; }
 .space-page .space-note-title > textarea { block-size: 100%; resize: none; overflow: hidden; }
-.space-editor-header textarea { background: transparent; border-color: transparent; padding-inline: 5px; }
-.space-editor-header textarea:hover { border-color: var(--hub-control-line); }
+.space-page .space-editor-header textarea { background: transparent; border-color: transparent; padding-inline: 5px; }
+.space-page .space-editor-header textarea:hover { border-color: var(--hub-control-line); }
 .space-note-section { display: grid; gap: var(--space-inline); padding: var(--space-panel); }
 .space-note-section[data-first="true"] { background: linear-gradient(140deg,var(--hub-surface) 70%,var(--hub-selected)); }
 .space-section-head { display: flex; gap: var(--space-8); align-items: center; }
