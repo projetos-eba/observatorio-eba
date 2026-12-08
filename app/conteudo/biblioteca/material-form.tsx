@@ -352,8 +352,10 @@ export function MaterialForm({
           {!item && (
             <div className="p08-project-select">
               <label>
-                <Search size={17} /> Vincular a um projeto{" "}
-                <small>Opcional</small>
+                <span>
+                  <Search size={17} aria-hidden="true" /> Vincular a um projeto{" "}
+                  <small>Opcional</small>
+                </span>
                 <input
                   type="search"
                   value={project?.title ?? term}

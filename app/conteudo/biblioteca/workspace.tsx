@@ -491,7 +491,7 @@ export function CreativeLibrary({
             <Shelf brand={brand} data={shelf.data} error={shelf.error} filter={shelfFilter}
               onFilter={value => {setShelfFilter(value);update({page:1});}} onRefresh={() => refresh(n => n+1)}
               onDraft={id => setEditor({id})} readOnly={brandArchived}/>
-            <button className="crm-secondary p08-pauta-link" disabled={!refs.length} onClick={showSelection}><Bookmark size={17}/> Minha pauta ({refs.length})</button>
+            {!!refs.length && <button className="crm-secondary p08-pauta-link" onClick={showSelection}><Bookmark size={17}/> Minha pauta ({refs.length})</button>}
           </div>}/>
       </div>}
       {focus.id && (
