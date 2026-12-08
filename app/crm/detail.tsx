@@ -56,6 +56,13 @@ function ActivityHistory({ deal, state, event }: { deal: Deal; state: State; eve
         <b>{activity.kind}</b>
         <small>{new Date(activity.at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} · {memberName(state, activity.author)}</small>
         <p>{activity.note}</p>
+        {activity.commercialData && <div>
+          <small>{dateLabel(activity.commercialData.happened)} · {activity.commercialData.result}
+            {activity.commercialData.participants.length ? " · " + activity.commercialData.participants.map((id) => state.contacts.find((person) => person.id === id)?.name).filter(Boolean).join(", ") : ""}</small>
+          {activity.commercialData.objection && <p><strong>Objeção</strong> {activity.commercialData.objection}</p>}
+          {activity.commercialData.project && <a className="operation-action" href={"/projetos?id=" + encodeURIComponent(activity.commercialData.project)}>Abrir projeto relacionado <ArrowRight size={15} /></a>}
+          {activity.commercialData.task && <a className="operation-action" href={"/execucao?tarefa=" + encodeURIComponent(activity.id)}>Abrir tarefa de follow-up <ArrowRight size={15} /></a>}
+        </div>}
         {activity.scheduledFor && <small>Retorno em {dateLabel(activity.scheduledFor)}</small>}
       </div>) : <p>Nenhuma atividade para este filtro.</p>}
       {before && <button className="crm-secondary" onClick={() => setBefore(null)}>Mais recentes</button>}
@@ -89,6 +96,26 @@ export function Detail({
       ))}
     </dl>
   );
+  const [savingChecklist, setSavingChecklist] = useState(false);
+  const [checklistError, setChecklistError] = useState("");
+  async function toggleChecklist(id: string, checked: boolean) {
+    if (savingChecklist || !d.details) return;
+    setSavingChecklist(true);
+    setChecklistError("");
+    try {
+      const response = await fetch("/api/crm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+        action: "edit", deal: d.id, revision: d.revision, requestId: crypto.randomUUID(), values: {},
+        details: { ...d.details, checklist: d.details.checklist.map((item) => item.id === id ? { ...item, checked } : item) },
+      }) });
+      const body = await response.json() as { error?: string };
+      if (!response.ok) {
+        if (response.status === 409) await refresh();
+        throw Error(body.error || "Falha ao salvar o checklist.");
+      }
+      await refresh();
+    } catch (error) { setChecklistError(error instanceof Error ? error.message : "Falha ao salvar o checklist."); }
+    finally { setSavingChecklist(false); }
+  }
   const canEdit = d.status === "Aberto" && !d.archivedAt;
   const hand = s.handoffs.find((x) => x.deal === d.id);
   const accountUrl = hand && "/carteira?" + new URLSearchParams({ vista: "contas", conta: hand.company });
@@ -111,7 +138,7 @@ export function Detail({
         description={`CRM · ${d.stage} · ${d.status}${d.archivedAt ? " · Cliente na Lixeira" : ""}`} close={close} />
       <div className="detail-body">
         {canEdit && <div className="hub-drawer-actions" aria-label="Ações da oportunidade">
-          <button className="crm-primary" onClick={() => action("return")}><Phone size={18} aria-hidden="true" />Registrar retorno</button>
+          <button className="crm-primary" onClick={() => action("return")}><Phone size={18} aria-hidden="true" />Registrar contato</button>
           <button className="crm-secondary" onClick={() => action("schedule")}><CalendarDays size={18} aria-hidden="true" />Definir retorno</button>
           <button className="crm-secondary" onClick={() => action("edit")}><Pencil size={18} aria-hidden="true" />Editar</button>
         </div>}
@@ -120,6 +147,26 @@ export function Detail({
           <p>{d.next || "Nenhum próximo passo definido."}</p>
           {facts([["Data do retorno", dateLabel(d.due)], ["Responsável", memberName(s, d.owner)]])}
         </section>
+        {d.details && <>
+          <section className="p06-panel p06-stack"><h3>Checklist de próximos passos</h3>
+            <ul className="p06-checklist">{d.details.checklist.map((item) => <li key={item.id}><label className="p06-checkbox">
+              <input type="checkbox" checked={item.checked} disabled={!canEdit || savingChecklist} onChange={(event) => void toggleChecklist(item.id, event.target.checked)} />
+              <span className={item.checked ? "p06-done" : ""}>{item.label || "Item sem título"}</span></label></li>)}</ul>
+            {d.details.notes && <p>{d.details.notes}</p>}
+            {checklistError && <p role="alert">{checklistError}</p>}
+          </section>
+          <section className="p06-panel"><h3>Diagnóstico comercial</h3>
+            <div className="p06-tags">{d.details.needs.map((value) => <span className="p06-tag" key={value}>{value}</span>)}</div>
+            {facts([["Objetivo", d.details.objective], ["Cenário atual", d.details.scenario], ["Resultado esperado", d.details.outcome]])}
+            {d.details.extra && <details className="p06-disclosure"><summary>Informações complementares</summary><p>{d.details.extra}</p></details>}
+          </section>
+          <section className="p06-panel"><h3>Proposta</h3>
+            {d.details.summary && <p>{d.details.summary}</p>}
+            {(d.details.deliveries[d.service]?.items ?? []).filter((item) => item.checked).map((item) => <p key={item.id}>• {item.label}</p>)}
+            {facts([["Recorrência", d.details.recurrence], ["Prazo inicial", d.details.deliveryTime], ["Condições", d.details.payment]])}
+            {d.details.pdf && !d.archivedAt && <a className="operation-action" href={"/api/crm/p06?" + new URLSearchParams({ id: d.id, arquivo: d.details.pdf })}>{d.details.pdfName || "Baixar PDF"} <ArrowUpRight size={15} /></a>}
+          </section>
+        </>}
         {hand && (
           <section>
             <div className="detail-heading"><h3>Passagem para atendimento</h3>

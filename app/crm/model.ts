@@ -1,3 +1,5 @@
+import type { CommercialDetails, Interaction } from "./p06-model";
+
 export const stages = [
   "Entrada",
   "Qualificação",
@@ -26,6 +28,11 @@ export type Deal = {
   proposalUrl?: string | null;
   stageSince?: string | null;
   archivedAt?: string | null;
+  title?: string | null;
+  closing?: string | null;
+  estimate?: string | null;
+  priority?: CommercialDetails["priority"] | null;
+  details?: CommercialDetails | null;
   goal: string;
   monthly: number | null;
   once: number | null;
@@ -44,6 +51,7 @@ export type Activity = {
   note: string;
   at: string;
   scheduledFor?: string | null;
+  commercialData?: Interaction | null;
 };
 export const reactivationTypes = { retornos: "Retornos", conversas: "Conversas", propostas: "Propostas", contratos: "Contratos" } as const;
 export type ReactivationType = keyof typeof reactivationTypes;
@@ -54,6 +62,8 @@ export type Reactivation = {
 };
 export type State = {
   me: string;
+  admin?: boolean;
+  idleDays?: Record<string, number>;
   members: { id: string; name: string }[];
   companies: { id: string; name: string }[];
   contacts: Person[];

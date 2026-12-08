@@ -19,7 +19,7 @@ export const memberName = (s: State, id: string) =>
 export const companyName = (s: State, id: string | null) =>
   s.companies.find((c) => c.id === id)?.name;
 export const dealName = (s: State, d: Deal) =>
-  companyName(s, d.company) ||
+  d.title || d.details?.title || companyName(s, d.company) ||
   s.contacts.find((c) => c.id === d.contact)?.name ||
   "Oportunidade";
 export const lastAgreement = (s: State, d: Deal) =>
@@ -33,6 +33,7 @@ export function matches(s: State, d: Deal, query: string) {
   return normalize(
     [
       dealName(s, d),
+      companyName(s, d.company),
       d.service,
       d.reason,
       d.next,

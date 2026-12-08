@@ -1,6 +1,11 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, ArrowUpRight, BriefcaseBusiness, Plus, Search, UsersRound } from "lucide-react";
+import { OpportunityWizard, type CommercialMenu } from "./p06-wizard";
+import { CommercialReport, CommercialToday, TemplatesPanel } from "./p06-report";
+import { criteria } from "./p06-model";
+import { FormHeading, useWorkspaceDialog } from "../workspace/form-patterns";
+import { Layers3 } from "lucide-react";
 import { RangeFilter, type RangeValue } from "../workspace/range";
 import { useRecordOpened } from "../workspace/record-actions";
 import { AccentSurface } from "../workspace/accent-surface";
@@ -15,13 +20,14 @@ import "./workspace.css";
 import "../workspace/operation.css";
 import "./funnel.css";
 import "./journey.css";
+import "./p06.css";
 
-const views = { hoje: "Hoje", funil: "Funil", jornada: "Jornada" };
+const views = { hoje: "Hoje", jornada: "Jornada", funil: "Funil e conversões", metas: "Templates e critérios" };
 type View = keyof typeof views;
 type JourneySection = "kanban" | "concluidas";
 const emptyJourneyFilters = { origem: "", responsavel: "", proximo: "" };
 type JourneyFilters = typeof emptyJourneyFilters;
-type MoveRequest = { deal: Deal; stage: DealStage; requestId: string };
+type MoveRequest = { deal: Deal; stage: DealStage; requestId: string; proof: string };
 type MoveIssue = { message: string; retry?: MoveRequest };
 const queueGroups = ["Vencidos", "Hoje", "Sem próximo passo"];
 function route() {
@@ -40,6 +46,7 @@ function route() {
     stage: stages.find((item) => item === q.get("etapa")) || "",
     query: q.get("busca") || "",
     action: q.get("acao"),
+    draft: q.get("rascunho") || "",
   };
 }
 export default function CrmPage() {
@@ -50,6 +57,18 @@ export default function CrmPage() {
     [selected, select] = useState(""),
     [eventId, setEventId] = useState(""),
     [form, setForm] = useState<FormKind | null>(null);
+  const [wizard, setWizard] = useState<string | null>(null);
+  const [menu, setMenu] = useState<CommercialMenu>();
+  const [menuError, setMenuError] = useState("");
+  const [requestedMove, setRequestedMove] = useState<{ deal: Deal; stage: DealStage; resolve: (success: boolean) => void }>();
+  const loadMenu = useCallback(async () => {
+    try {
+      const response = await fetch("/api/crm/p06", { cache: "no-store" });
+      if (!response.ok) throw Error();
+      setMenu(await response.json());
+      setMenuError("");
+    } catch { setMenuError("Não foi possível carregar rascunhos e templates."); }
+  }, []);
   const [query, setQuery] = useState(""),
     [mine, setMine] = useState(true),
     [status, setStatus] = useState("Aberto"),
@@ -109,7 +128,8 @@ export default function CrmPage() {
       setStage(next.stage);
       setQuery(next.query);
       if (next.query) setMine(false);
-      setForm(next.action === "nova" ? "create" : next.action === "retorno" && next.deal ? "return" : null);
+      setWizard(next.action === "nova" ? next.draft : null);
+      setForm(next.action === "retorno" && next.deal ? "return" : null);
     };
     sync();
     document.title = "CRM comercial · EBA Growth";
@@ -128,6 +148,13 @@ export default function CrmPage() {
       window.removeEventListener("popstate", sync);
     };
   }, [load]);
+  const authenticated = !!s;
+  useEffect(() => {
+    if (authenticated) queueMicrotask(() => void loadMenu());
+  }, [authenticated, loadMenu]);
+  useEffect(() => {
+    if (selected) queueMicrotask(() => void load().catch(() => {}));
+  }, [selected, load]);
   useEffect(() => {
     if (!message) return;
     const timer = setTimeout(() => setMessage(""), 4200);
@@ -155,6 +182,7 @@ export default function CrmPage() {
     select(id);
     setEventId(activity);
     setForm(null);
+    setWizard(null);
   }
   function updateSearch(value: string) {
     setQuery(value);
@@ -173,7 +201,7 @@ export default function CrmPage() {
     window.history.replaceState(null, "", url);
   }
   async function sendMove(request: MoveRequest) {
-    const { deal, stage, requestId } = request;
+    const { deal, stage, requestId, proof } = request;
     if (activeMoves.current.has(deal.id)) return false;
     activeMoves.current.add(deal.id);
     setMoving(new Set(activeMoves.current));
@@ -182,7 +210,7 @@ export default function CrmPage() {
       const response = await fetch("/api/crm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "edit", deal: deal.id, revision: deal.revision, requestId, values: { stage } }),
+        body: JSON.stringify({ action: "edit", deal: deal.id, revision: deal.revision, requestId, values: { stage, proof } }),
       });
       if (!response.ok) {
         if (response.status >= 500) {
@@ -220,9 +248,7 @@ export default function CrmPage() {
     const previous = moveReceipts.current.get(deal.id);
     if (previous && previous.stage === target && previous.deal.revision === deal.revision) return sendMove(previous);
     if (activeMoves.current.has(deal.id) || deal.status !== "Aberto" || deal.stage === target) return Promise.resolve(false);
-    const request = { deal, stage: target, requestId: crypto.randomUUID() };
-    moveReceipts.current.set(deal.id, request);
-    return sendMove(request);
+    return new Promise<boolean>((resolve) => setRequestedMove({ deal, stage: target, resolve }));
   }
   const open = (d: Deal) => change(view, d.id);
   const schedule = (d: Deal) => { open(d); setForm("schedule"); };
@@ -235,7 +261,7 @@ export default function CrmPage() {
   const searched = operationalDeals.filter((d) => matches(s!, d, query));
   const origins = [...new Set(["Ex-cliente", ...(s?.deals || []).map((d) => d.source).filter(Boolean)])].sort();
   const originMatches = (d: Deal) => !origin || d.source === origin;
-  const commercial = view === "funil" ? openDeals.filter(originMatches) : openDeals;
+  const commercial = openDeals;
   const maximumMonthly = operationalDeals.reduce((max, deal) => Math.max(max, deal.monthly ?? 0), 0);
   const funnelList = searched.filter((d) =>
     (!monthlyFilter || (d.monthly !== null && d.monthly >= monthlyFilter[0] && d.monthly <= monthlyFilter[1])) &&
@@ -254,13 +280,25 @@ export default function CrmPage() {
     setStatus("Aberto");
     change("funil", "", false, filter);
   }
+  function openWizard(id = "") {
+    const url = new URL(location.href);
+    url.searchParams.set("acao", "nova");
+    if (id) url.searchParams.set("rascunho", id);
+    else url.searchParams.delete("rascunho");
+    history.pushState(null, "", url);
+    setForm(null);
+    setWizard(id);
+  }
   function closeForm() {
     const url = new URL(location.href);
     if (url.searchParams.has("acao")) {
       url.searchParams.delete("acao");
+      url.searchParams.delete("rascunho");
       window.history.replaceState(null, "", url);
     }
     setForm(null);
+    setWizard(null);
+    void loadMenu();
   }
   const subsections = Object.entries(views).map(([id,label]) =>
     <a key={id} href={id === "hoje" ? "/crm" : "/crm?vista=" + id} aria-current={view === id ? "page" : undefined}>
@@ -269,10 +307,11 @@ export default function CrmPage() {
   );
   return (
     <WorkspaceShell current="/crm" subsections={subsections} name={s?.members.find((member) => member.id === s.me)?.name}>
-          <div className={"crm-intro operation-crm-intro" + (view === "funil" ? " funnel-intro" : "")}>
-            <h1>CRM comercial<em>.</em></h1>
-            {s && <button className="crm-primary" onClick={() => setForm("create")}><Plus size={18} /> Nova oportunidade</button>}
-          </div>
+          <AccentSurface variant="wave" className="crm-intro operation-crm-intro p06-hero">
+            <div><p className="eyebrow">CRM comercial</p><h1>{view === "hoje" ? "Hoje — Rotina comercial" : view === "jornada" ? "Jornada comercial" : view === "funil" ? "Funil e saúde das conversões" : "Templates e critérios"}</h1>
+            <p>{view === "hoje" ? "Suas prioridades, agenda e próximos passos." : view === "jornada" ? "Acompanhe suas oportunidades e os critérios de avanço." : view === "funil" ? "Acompanhe a conversão pelo histórico de cada etapa." : "Gerencie os modelos comerciais e as metas do período."}</p></div>
+            {s && <button className="crm-primary" onClick={() => openWizard()}><Plus size={18} /> Nova oportunidade</button>}
+          </AccentSurface>
           <nav aria-label="Vistas comerciais" className="operation-crm-tabs">
             {(Object.keys(views) as View[]).map((v) => <button key={v} type="button"
               aria-current={view === v ? "page" : undefined}
@@ -312,6 +351,16 @@ export default function CrmPage() {
           {!s && !error && <p role="status">Carregando a equipe…</p>}
           {s && (
             <>
+              {menuError && <p role="alert">{menuError} <button className="crm-secondary" onClick={() => void loadMenu()}>Tentar novamente</button></p>}
+              {view !== "metas" && !!menu?.drafts.length && <details className="p06-panel p06-disclosure p06-drafts" open>
+                <summary>Oportunidades incompletas ({menu.drafts.length})</summary>
+                <ul className="p06-evidence">{menu.drafts.map((draft) => <li key={draft.id}><span><b>{draft.title || "Oportunidade sem título"}</b><small>Etapa {draft.step + 1} de 4</small></span>
+                  <button type="button" className="crm-secondary" onClick={() => openWizard(draft.id)}>Continuar preenchimento <ArrowRight size={15} /></button></li>)}</ul>
+              </details>}
+              {view === "hoje" && <CommercialToday state={s} deals={owned} open={open} settings={(next) => next === "funil" ? funnel() : change(next)} />}
+              {(view === "funil" || view === "metas") && <CommercialReport state={s} settings={view === "metas"}
+                revision={s.deals.map(({ id, revision }) => id + ":" + revision).join(",")} open={(id, event) => change(view, id, false, stage, event)} />}
+              {view === "metas" && <TemplatesPanel menu={menu} refresh={() => void loadMenu()} />}
               {view === "funil" && <div className="funnel-origin">
                 <label>Origem <select value={origin} onChange={(e) => setOrigin(e.target.value)}>
                   <option value="">Todas</option>{origins.map((item) => <option key={item}>{item}</option>)}
@@ -324,24 +373,23 @@ export default function CrmPage() {
                 </select></label>
               </div>}
               {view === "funil" && <a className="operation-action funnel-jump" href="#crm-results">Ver próximos passos <ArrowRight size={15} /></a>}
-              {view !== "jornada" && <AccentSurface tone="quiet" className={"operation-commercial" + (view === "funil" ? " funnel-summary" : "")} aria-label="Oportunidades abertas">
+              {view === "hoje" && <AccentSurface tone="quiet" className="operation-commercial" aria-label="Oportunidades abertas">
                 <div className="operation-revenue">
-                  <h2 className="eyebrow">{view === "funil" ? "Recorrente em negociação" : "Receita recorrente em aberto"}</h2>
+                  <h2 className="eyebrow">Receita recorrente em aberto</h2>
                   <strong>{amount(commercial, "monthly").replace(/,00$/, "")}{commercial.some((d) => d.monthly !== null) || !commercial.length ? <small>/mês</small> : null}</strong>
                   <p>{amount(commercial, "once").replace(/,00$/, "")} em projetos pontuais</p>
                 </div>
                 <div className="operation-funnel">
                   <header><h2 className="eyebrow">Oportunidades por etapa</h2>
-                    {view === "hoje" ? <button className="operation-action" onClick={() => funnel()}>Abrir funil <ArrowRight size={17} /></button> :
-                    stage && <button className="operation-action" onClick={() => funnel()}>Todas as etapas</button>}
+                    <button className="operation-action" onClick={() => funnel()}>Abrir funil <ArrowRight size={17} /></button>
                   </header>
                   {stageAmounts.map(({ name, count }, index) => <button className="operation-stage" key={name} type="button"
-                    onClick={() => funnel(name)} aria-pressed={view === "funil" ? stage === name : undefined} aria-label={name + ", " + count + " oportunidades"}>
-                    <span>{name}</span><span className="operation-stage-track"><i style={{ width: count * 100 / scale + "%", opacity: view === "funil" ? undefined : 1 - 0.16 * index }} /></span><b>{count}</b>{view === "funil" && <ArrowRight className="funnel-stage-arrow" size={17} aria-hidden="true" />}
+                    onClick={() => funnel(name)} aria-label={name + ", " + count + " oportunidades"}>
+                    <span>{name}</span><span className="operation-stage-track"><i style={{ width: count * 100 / scale + "%", opacity: 1 - 0.16 * index }} /></span><b>{count}</b>
                   </button>)}
                 </div>
               </AccentSurface>}
-              <section id="crm-results" tabIndex={-1}>
+              {view !== "metas" && <section id="crm-results" tabIndex={-1}>
               {view === "hoje" && <h2 className="operation-queue-title">Fila de retornos</h2>}
               {view === "funil" && <div className="funnel-list-head">
                 <h2 className="operation-queue-title">{stage === "Proposta" && status === "Aberto" ? "Propostas em aberto" :
@@ -430,10 +478,10 @@ export default function CrmPage() {
                         onClick={() => updateJourney(emptyJourneyFilters)}>Limpar filtros</button>}
                     </div>
                     <JourneyBoard state={s} list={journeyList} open={open} schedule={schedule} move={moveDeal} moving={moving} />
-                  </> : <CompletedSales state={s} list={searched.filter((deal) => deal.status === "Ganho")} open={open} />}
+                  </> : <CompletedSales state={s} list={searched.filter((deal) => deal.status !== "Aberto")} open={open} />}
                 </div>
               )}
-              </section>
+              </section>}
               {view === "funil" && <Reactivation revision={s.deals.map((deal) => deal.id + ":" + deal.revision).join(",")} open={(id, event) => change("funil", id, false, stage, event)} />}
               {selected && !active && (
                 <p role="alert">
@@ -451,11 +499,22 @@ export default function CrmPage() {
                   event={eventId}
                 />
               )}
-              {form && (form === "create" || active && !active.archivedAt) && (
+              {requestedMove && <StageMove request={requestedMove} state={s} close={() => { requestedMove.resolve(false); setRequestedMove(undefined); }} confirm={(proof) => {
+                const request = { deal: requestedMove.deal, stage: requestedMove.stage, proof, requestId: crypto.randomUUID() };
+                moveReceipts.current.set(request.deal.id, request);
+                setRequestedMove(undefined);
+                void sendMove(request).then(requestedMove.resolve);
+              }} />}
+              {wizard !== null && <OpportunityWizard key={wizard || "new"} state={s} menu={menu} resume={wizard || undefined} close={closeForm} saved={async (id) => {
+                change(view, id, true);
+                await Promise.all([load(), loadMenu()]);
+                setMessage("Oportunidade registrada.");
+              }} />}
+              {form && active && !active.archivedAt && (
                 <CrmForm
                   key={form + selected}
                   action={form}
-                  deal={form === "create" ? undefined : active}
+                  deal={active}
                   state={s}
                   close={closeForm}
                   refresh={load}
@@ -471,4 +530,22 @@ export default function CrmPage() {
       <div aria-live="polite" className={message ? "crm-toast" : "sr-only"}>{message}</div>
     </WorkspaceShell>
   );
+}
+
+
+function StageMove({ request, state, close, confirm }: {
+  request: { deal: Deal; stage: DealStage }; state: State; close: () => void; confirm: (proof: string) => void;
+}) {
+  const dialog = useWorkspaceDialog("textarea");
+  const [proof, setProof] = useState("");
+  const skip = stages.indexOf(request.stage) - stages.indexOf(request.deal.stage as DealStage) > 1;
+  return <dialog className="crm-modal p06-move" ref={dialog} aria-labelledby="p06-move-title" onCancel={(event) => { event.preventDefault(); close(); }}>
+    <FormHeading id="p06-move-title" icon={Layers3} title={"Mover para " + request.stage} description={dealName(state, request.deal)} close={close} />
+    <form onSubmit={(event) => { event.preventDefault(); if (proof.trim()) confirm(proof.trim()); }}>
+      <div className="p06-panel p06-stack"><p>{criteria[request.stage]}</p>
+        <label>{skip ? "Evidência e motivo para pular etapas" : "Evidência da etapa"} <textarea rows={4} required maxLength={800} value={proof} onChange={(event) => setProof(event.target.value)} /></label>
+      </div>
+      <footer><button className="crm-secondary" type="button" onClick={close}>Cancelar</button><button className="crm-primary" disabled={!proof.trim()}>Confirmar mudança</button></footer>
+    </form>
+  </dialog>;
 }

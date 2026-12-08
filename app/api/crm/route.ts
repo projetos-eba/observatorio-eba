@@ -1,3 +1,6 @@
+import { env } from "cloudflare:workers";
+import { criteria, detailsSchema, draftSchema, interactionSchema, toMoneyCents } from "../../crm/p06-model";
+import { readProject } from "../../projetos/server";
 import { onboarding } from "../../execucao/onboarding";
 import { z } from "zod";
 import { accountScope, canAccessAccount, dealScope, getCrmMember, type WorkspaceSession } from "../../crm/session";
@@ -8,6 +11,7 @@ import {
   kinds,
   normalize,
   offsetDay,
+  today,
   reactivationTypes,
   type ReactivationType,
   type Deal,
@@ -60,6 +64,10 @@ const values = z
     lead: short,
     first: long,
     date: date,
+    proof: long,
+    channel: long,
+    confirmed: z.boolean(),
+    interaction: interactionSchema,
   })
   .partial()
   .strict();
@@ -70,6 +78,8 @@ const input = z
     requestId: z.string().uuid(),
     revision: z.number().int().nonnegative(),
     values,
+    draftRevision: z.number().int().positive().optional(),
+    details: detailsSchema.optional(),
   })
   .strict();
 function contactScope(session: WorkspaceSession, contact: string) {
@@ -150,10 +160,16 @@ export async function GET(request: Request) {
         .bind(deal.data, ...visible.args).first();
       if (!allowed) return reply({ error: "Oportunidade indisponível." }, 404);
       const { results } = await db.prepare(
-        "SELECT id,deal,revision,author,kind,note,at,scheduledFor FROM crm_activities WHERE deal=? AND revision<?" +
+        "SELECT id,deal,revision,author,kind,note,at,scheduledFor,commercialData FROM crm_activities WHERE deal=? AND revision<?" +
         (kind ? " AND kind=?" : "") + (event ? " AND id=?" : "") + " ORDER BY revision DESC LIMIT 26",
       ).bind(deal.data, before, ...(kind ? [kind] : []), ...(event?.success ? [event.data] : [])).all<{ revision: number }>();
-      const entries = results.slice(0, 25);
+      const entries = await Promise.all(results.slice(0, 25).map(async (row) => {
+        const record = row as typeof row & { commercialData?: string | null };
+        const parsed = record.commercialData ? interactionSchema.safeParse(JSON.parse(record.commercialData)) : null;
+        const interaction = parsed?.success ? parsed.data : null;
+        if (interaction?.project && !(await readProject(ctx, interaction.project, "active").catch(() => null))) interaction.project = "";
+        return { ...record, commercialData: interaction };
+      }));
       return reply({ entries, next: results.length > 25 ? entries.at(-1)?.revision : null });
     }
     const selected = z.string().uuid().safeParse(query.get("ficha")).data ?? "";
@@ -162,14 +178,22 @@ export async function GET(request: Request) {
     const account = accountScope(ctx, "a.company");
     const contact = contactScope(ctx, "c.id");
     const statements = {
+      currentGoals: db.prepare(`SELECT origin,json_extract(document,'$.idleDays') limitDays FROM crm_goal_versions
+        WHERE start<=? AND end>=? ORDER BY start ASC,end DESC,version ASC`).bind(today(),today()),
       members: db.prepare("SELECT id,name FROM crm_members ORDER BY name"),
       companies: db.prepare(`SELECT c.* FROM crm_companies c WHERE (${company.sql})
         AND (${activeClient("c.id")} OR c.id=(SELECT company FROM crm_deals WHERE id=?))`).bind(...company.args, selected),
       contacts: db.prepare("SELECT c.* FROM crm_contacts c WHERE " + contact.sql).bind(...contact.args),
-      deals: db.prepare(`SELECT d.*,(SELECT at FROM workspace_archived_clients ac WHERE ac.company=d.company) archivedAt,COALESCE(
+      deals: db.prepare(`SELECT d.*,
+        json_extract(m.document,'$.title') title,
+        json_extract(m.document,'$.closing') closing,
+        json_extract(m.document,'$.estimate') estimate,
+        json_extract(m.document,'$.priority') priority,
+        CASE WHEN d.id=? THEN m.document END details,
+        (SELECT at FROM workspace_archived_clients ac WHERE ac.company=d.company) archivedAt,COALESCE(
         (SELECT a.at FROM crm_activities a WHERE a.deal=d.id AND ${matchedStage("d.stage")} ORDER BY a.revision DESC LIMIT 1),
         (SELECT a.at FROM crm_activities a WHERE a.deal=d.id AND a.kind='Cadastro' ORDER BY a.revision ASC LIMIT 1)
-      ) stageSince FROM crm_deals d WHERE ${dealFilter}`).bind(...visible.args, selected),
+      ) stageSince FROM crm_deals d LEFT JOIN crm_opportunity_details m ON m.deal=d.id WHERE ${dealFilter}`).bind(selected, ...visible.args, selected),
       people: db.prepare("SELECT p.* FROM crm_people p JOIN crm_deals d ON d.id=p.deal WHERE " + dealFilter).bind(...visible.args, selected),
       activities: db.prepare(`SELECT id,deal,revision,author,kind,note,at FROM (
         SELECT a.*, ROW_NUMBER() OVER (PARTITION BY a.deal,a.kind ORDER BY a.revision DESC) AS position
@@ -178,10 +202,13 @@ export async function GET(request: Request) {
       accounts: db.prepare(`SELECT a.* FROM crm_accounts a WHERE ${account.sql} AND ${activeClient("a.company")}`).bind(...account.args),
       handoffs: db.prepare("SELECT h.* FROM crm_handoffs h JOIN crm_deals d ON d.id=h.deal WHERE " + dealFilter).bind(...visible.args, selected),
     };
-    const parts = await db.batch(Object.values(statements));
+    const parts = await db.batch<Record<string, unknown>>(Object.values(statements));
     return reply({
-      me: ctx.id,
-      ...Object.fromEntries(Object.keys(statements).map((key, i) => [key, parts[i].results])),
+      me: ctx.id, admin: ctx.admin,
+      ...Object.fromEntries(Object.keys(statements).flatMap((key, i) => {
+        if (key === "currentGoals") return [["idleDays", Object.fromEntries(parts[i].results.map((row) => [row.origin, row.limitDays]))]];
+        return [[key, key === "deals" ? parts[i].results.map((row) => ({ ...row, details: row.details ? JSON.parse(String(row.details)) : null })) : parts[i].results]];
+      })),
     });
   } catch {
     return reply({ error: "Não foi possível carregar a fila comercial." }, 503);
@@ -193,7 +220,7 @@ export async function POST(req: Request) {
   if (!req.headers.get("content-type")?.startsWith("application/json"))
     return reply({ error: "Formato inválido." }, 415);
   const raw = await req.text();
-  if (raw.length > 32000) return reply({ error: "Texto muito longo." }, 413);
+  if (raw.length > 128000) return reply({ error: "Texto muito longo." }, 413);
   let body;
   try {
     body = input.safeParse(JSON.parse(raw));
@@ -205,7 +232,9 @@ export async function POST(req: Request) {
       { error: "Confira as datas, o e-mail, os valores e o link HTTPS da proposta." },
       400,
     );
-  const { action, deal, requestId, revision, values: v } = body.data;
+  const { action, deal, requestId, revision, draftRevision } = body.data;
+  let v = body.data.values;
+  let commercial = body.data.details;
   try {
     const ctx = await getCrmMember();
     if (!ctx)
@@ -242,6 +271,28 @@ export async function POST(req: Request) {
         },
         409,
       );
+    if (draftRevision !== undefined) {
+      if (!isNew) return reply({ error: "Use o rascunho para registrar uma nova oportunidade." }, 400);
+      const draft = await q("SELECT document FROM crm_opportunity_drafts WHERE id=? AND owner=? AND revision=?", deal, id, draftRevision)
+        .first<{ document: string }>();
+      if (!draft) return reply({ error: "Reabra o rascunho para conferir a versão atual." }, 409);
+      const saved = draftSchema.parse(JSON.parse(draft.document));
+      const { monthly, once, ...fields } = saved.fields;
+      const parsed = values.safeParse({ ...fields, monthly: toMoneyCents(monthly), once: toMoneyCents(once) });
+      if (!parsed.success || saved.step !== 3) return reply({ error: "Confira os campos e conclua as quatro etapas." }, 400);
+      v = parsed.data;
+      commercial = saved.details;
+      if (!commercial.title || !v.source || !v.service || !commercial.needs.length || !commercial.objective ||
+          !commercial.scenario || !commercial.outcome || !v.next || !v.owner)
+        return reply({ error: "Complete os campos obrigatórios das quatro etapas." }, 400);
+    } else if (commercial && action !== "edit") {
+      return reply({ error: "Salve a oportunidade pelo formulário comercial." }, 400);
+    }
+    if (commercial?.pdf && !(await env.BUCKET?.head("crm-propostas/" + deal + "/" + commercial.pdf)))
+      return reply({ error: "Vincule novamente o PDF da proposta." }, 400);
+    if (commercial && (!commercial.title || Number.isNaN(toMoneyCents(commercial.estimate))))
+      return reply({ error: "Confira o título e o valor estimado." }, 400);
+    const hasP06 = commercial || (old && await q("SELECT 1 FROM crm_opportunity_details WHERE deal=?", deal).first());
     const statements: D1PreparedStatement[] = [];
     const d: Deal = old
       ? { ...old }
@@ -271,6 +322,7 @@ export async function POST(req: Request) {
       return reply({ error: "A troca de responsável exige um administrador." }, 403);
     let note = "",
       kind = "";
+    let eventData: string | null = null;
     if (isNew || action === "edit" || action === "won") {
       if (v.company && (action !== "won" || !old?.company)) {
         d.company = normalize(v.company);
@@ -354,9 +406,18 @@ export async function POST(req: Request) {
       if (v.once !== undefined) d.once = v.once;
       if (v.owner) d.owner = v.owner;
       if (v.stage) d.stage = v.stage;
+      if (d.stage !== (old?.stage || "Entrada") && !v.proof)
+        return reply({ error: criteria[d.stage as keyof typeof criteria] + " Registre a evidência para mover." }, 422);
+      if (isNew && hasP06 && !v.channel) {
+        const directContact = v.email || v.phone || (d.contact && await q("SELECT 1 FROM crm_contacts WHERE id=? AND (email<>'' OR phone<>'')", d.contact).first());
+        const knownContact = directContact || (d.company && await q(`SELECT 1 FROM crm_deals d JOIN crm_contacts c ON c.id=d.contact
+          WHERE d.company=? AND (c.email<>'' OR c.phone<>'') AND ${scope.sql} LIMIT 1`, d.company, ...scope.args).first());
+        if (!knownContact) return reply({ error: "Vincule um contato ou informe como entrar em contato com o cliente." }, 422);
+      }
       kind = isNew ? "Cadastro" : "Atualização";
       const changes = [];
       if (old?.stage !== d.stage) changes.push(d.stage);
+      if (v.proof) changes.push(v.proof);
       if (old && old.owner !== d.owner)
         changes.push(
           "Responsável: " +
@@ -368,7 +429,7 @@ export async function POST(req: Request) {
             )?.name,
         );
       note = isNew
-        ? "Oportunidade registrada."
+        ? ["Oportunidade registrada.", v.channel, v.proof].filter(Boolean).join(" ")
         : changes.join(" · ") || "Dados comerciais revisados.";
     } else if (action === "return") {
       if (!v.note)
@@ -377,6 +438,31 @@ export async function POST(req: Request) {
       note = v.note;
       d.next = v.next || "";
       d.due = v.due || "";
+      if (v.interaction) {
+        const info = v.interaction;
+        if (info.happened > today() ||
+            (info.result === "Recusou" && !info.objection))
+          return reply({ error: "Confira a data da interação e o motivo da recusa." }, 400);
+        if (info.participants.some((person) => person !== d.contact)) {
+          for (const person of info.participants.filter((contact) => contact !== d.contact)) {
+            if (!(await q("SELECT 1 FROM crm_people WHERE deal=? AND contact=?", deal, person).first()))
+              return reply({ error: "Selecione apenas contatos vinculados à oportunidade." }, 400);
+          }
+        }
+        if (info.project) {
+          const project = await readProject(ctx, info.project, "active").catch(() => null);
+          if (!project || !d.company || project.company !== d.company)
+            return reply({ error: "Escolha um projeto ativo da conta da oportunidade." }, 400);
+        }
+        if (info.task) {
+          if (!d.company || !d.next || !d.due ||
+              !(await q("SELECT 1 FROM crm_accounts WHERE company=?", d.company).first()))
+            return reply({ error: "A tarefa de follow-up exige conta ativa, descrição e data." }, 400);
+          statements.push(q(`INSERT INTO delivery_tasks (id,company,deal,owner,title,kind,status,due,estimate,revision)
+            VALUES(?,?,?,?,?,'Solicitação','A fazer',?,0,1)`, requestId, d.company, deal, d.owner, d.next, d.due));
+        }
+        eventData = JSON.stringify(info);
+      }
     } else if (action === "schedule") {
       if (!v.next || !v.due) return reply({ error: "Informe o próximo passo e a data do retorno." }, 400);
       kind = "Retorno agendado";
@@ -411,6 +497,7 @@ export async function POST(req: Request) {
           },
           400,
         );
+      if (hasP06 && !v.confirmed) return reply({ error: criteria.Venda }, 422);
       d.status = "Ganho";
       if (v.proposalUrl !== undefined) d.proposalUrl = v.proposalUrl;
       d.goal = v.goal;
@@ -434,6 +521,7 @@ export async function POST(req: Request) {
         ),
       );
       statements.push(...onboarding(db, { deal, company: d.company, lead: v.lead, date: v.date, scope: v.scope + " " + d.service }));
+      eventData = JSON.stringify({ once: d.once, monthly: d.monthly });
       kind = "Venda ganha";
       note = v.first + " · " + v.date;
     }
@@ -492,13 +580,26 @@ export async function POST(req: Request) {
           d.contact,
         ),
       );
+    if (commercial) {
+      const document = JSON.stringify(commercial);
+      if (draftRevision !== undefined) {
+        statements.push(
+          q(`INSERT INTO crm_opportunity_details(deal,document) VALUES(?,(SELECT ? FROM crm_opportunity_drafts
+            WHERE id=? AND owner=? AND revision=?))`, deal, document, deal, id, draftRevision),
+          q("DELETE FROM crm_opportunity_drafts WHERE id=? AND owner=? AND revision=?", deal, id, draftRevision),
+        );
+      } else {
+        statements.push(q(`INSERT INTO crm_opportunity_details(deal,document) VALUES(?,?)
+          ON CONFLICT(deal) DO UPDATE SET document=excluded.document`, deal, document));
+      }
+    }
     const enteredStage = old?.stage !== d.stage ? d.stage : null;
     const scheduledFor = d.due && (action === "schedule" || old?.due !== d.due || old?.next !== d.next)
       ? d.due : null;
     // The unique deal/revision receipt rolls the entire D1 batch back on competing writes.
     statements.push(
       q(
-        "INSERT INTO crm_activities (id,deal,revision,author,kind,note,at,fingerprint,enteredStage,scheduledFor) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO crm_activities (id,deal,revision,author,kind,note,at,fingerprint,enteredStage,scheduledFor,sourceAtEvent,commercialData) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
         requestId,
         deal,
         d.revision,
@@ -509,6 +610,8 @@ export async function POST(req: Request) {
         hash,
         enteredStage,
         scheduledFor,
+        d.source,
+        eventData,
       ),
     );
     try {

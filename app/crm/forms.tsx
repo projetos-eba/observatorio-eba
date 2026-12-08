@@ -1,23 +1,23 @@
 "use client";
-import { useEffect, useId, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, ChartNoAxesCombined, Handshake, Layers3, Monitor, Target, UsersRound } from "lucide-react";
+import { useDeferredValue, useId, useState } from "react";
+import { ArrowRight, CalendarDays, Handshake, Mail, MessageCircle, Phone, UsersRound } from "lucide-react";
 import {
   today,
   offsetDay,
   normalize,
   stages,
-  kinds,
-  money,
-  dateLabel,
   type Deal,
   type State,
 } from "./model";
 import { PhoneField } from "./phone-field";
 import { normalizePhone } from "./phone";
-import { FormHeading, FormProgress, FormSteps, SelectionCards, useWorkspaceDialog } from "../workspace/form-patterns";
+import { FormHeading, SelectionCards, useWorkspaceDialog } from "../workspace/form-patterns";
 import { readFormDraft, storeFormDraft } from "../workspace/drafts";
+import { contextUrl } from "../projetos/context-panel";
+import type { ContextData } from "../projetos/model";
+import { useWorkspaceQuery } from "../workspace/use-query";
+import { blankDetails, criteria, type Interaction } from "./p06-model";
 export type FormKind =
-  | "create"
   | "edit"
   | "return"
   | "schedule"
@@ -25,29 +25,20 @@ export type FormKind =
   | "won"
   | "lost";
 const titles = {
-  create: "Nova oportunidade",
   edit: "Editar oportunidade",
-  return: "Registrar retorno",
+  return: "Registrar interação comercial",
   schedule: "Definir retorno",
   contact: "Vincular contato",
   won: "Passar para atendimento",
   lost: "Registrar perda",
 };
 type Fields = Record<string, string>;
-const steps = ["Oportunidade", "Necessidade", "Proposta", "Revisão"] as const;
-const descriptions = [
-  "Identifique a empresa ou a pessoa de contato e a origem.",
-  "Registre o que o cliente precisa e qual trabalho está em discussão.",
-  "Quando disponíveis, informe os valores, a proposta e o próximo contato.",
-  "Confira os dados antes de registrar a oportunidade no CRM.",
+const interactionKinds = [
+  { value: "Reunião", label: "Reunião", icon: CalendarDays },
+  { value: "Ligação", label: "Ligação", icon: Phone },
+  { value: "WhatsApp", label: "Mensagem", icon: MessageCircle },
+  { value: "E-mail", label: "E-mail", icon: Mail },
 ];
-const templates = [
-  { value: "Conteúdo", label: "Conteúdo", icon: Monitor },
-  { value: "Performance", label: "Performance", icon: ChartNoAxesCombined },
-  { value: "Estratégia", label: "Estratégia", icon: Target },
-  { value: "Projeto completo", label: "Projeto completo", icon: Layers3 },
-];
-
 function isCurrency(value: string) {
   return !value || /^(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?$/.test(value);
 }
@@ -73,16 +64,13 @@ export function CrmForm({
   saved: (id: string) => Promise<void>;
   refresh: () => Promise<void>;
 }) {
-  const creating = action === "create";
   const draftKey = `hub:p02:crm:${state.me}:${action}:${deal?.id || "new"}:${deal?.revision || 0}`;
   const [initialDraft] = useState(() => readFormDraft(draftKey));
-  const [step, setStep] = useState(initialDraft?.step ?? 0);
   const [draftSaved, setDraftSaved] = useState(!!initialDraft);
   const titleId = useId();
   const companyListId = useId();
   const errorId = useId();
   const panel = useWorkspaceDialog("h2");
-  const stepHeading = useRef<HTMLHeadingElement>(null);
   const [stable] = useState(() => ({
     requestId: initialDraft?.requestId || crypto.randomUUID(),
     deal: deal?.id || initialDraft?.id || crypto.randomUUID(),
@@ -107,32 +95,41 @@ export function CrmForm({
     once: formatCents(deal?.once),
     next: action === "return" ? "" : deal?.next || "",
     due: action === "return" ? "" : deal?.due || "",
-    kind: "WhatsApp",
+    kind: "Reunião",
+    proof: "",
+    title: deal?.details?.title || "",
+    salesNotes: deal?.details?.notes || "",
+    scenario: deal?.details?.scenario || "",
+    outcome: deal?.details?.outcome || "",
     note: "",
     lead: deal?.owner || state.me,
     scope: deal?.service || "",
-    terms: "",
+    terms: deal?.details?.payment || "",
     first: deal?.next || "",
     date: deal?.due && deal.due >= today() ? deal.due : "",
     reason: "",
     ...initialDraft?.fields,
   }));
-  useEffect(() => {
-    if (creating && document.activeElement?.id !== titleId) stepHeading.current?.focus();
-  }, [creating, step, titleId]);
-  function persist(fields: Fields, nextStep: number) {
-    setDraftSaved(storeFormDraft(draftKey, { fields, step: nextStep, requestId: stable.requestId, id: stable.deal }));
+  const [interaction, setInteraction] = useState<Interaction>(() => ({
+    happened: today(), result: "Pendente", objection: "", participants: deal?.contact ? [deal.contact] : [], task: false, project: "",
+  }));
+  const [projectQuery, setProjectQuery] = useState("");
+  const [projectLabel, setProjectLabel] = useState("");
+  const deferredProjectQuery = useDeferredValue(projectQuery);
+  const context = useWorkspaceQuery<ContextData>(action === "return" && deal?.company
+    ? contextUrl({ kind: "deal", id: deal.id, scope: "" }, deferredProjectQuery ? { q: deferredProjectQuery } : {}) : "", "Contexto indisponível.");
+  const projectOptions = deferredProjectQuery.trim().length >= 2
+    ? context.data?.candidates ?? []
+    : context.data?.relations.filter((link) => link.linked).map((link) => link.item) ?? [];
+  const [confirmed, setConfirmed] = useState(false);
+  function persist(fields: Fields) {
+    setDraftSaved(storeFormDraft(draftKey, { fields, step: 0, requestId: stable.requestId, id: stable.deal }));
   }
-  function go(nextStep: number) {
-    persist(f, nextStep);
-    setError("");
-    setStep(nextStep);
-  }
-  const change = (k: string, v: string) => {
-    const fields = { ...f, [k]: v };
+  const change = (key: string, value: string) => {
+    const fields = { ...f, [key]: value };
     setF(fields);
     setError("");
-    persist(fields, step);
+    persist(fields);
   };
   const input = (
     k: string,
@@ -208,7 +205,7 @@ export function CrmForm({
   ).slice(0, 5);
   const people = (
     <>
-      {action !== "create" && state.contacts.length > 0 && (
+      {state.contacts.length > 0 && (
         <label className="cw">
           Contato principal{action === "contact" ? " ou adicional" : ""}
           <select
@@ -228,7 +225,6 @@ export function CrmForm({
         <div className="cw contact-pill">
           <UsersRound size={16} />
           {contact.name} · {contact.phone || contact.email || "Canal a definir"}
-          {action === "create" && <button type="button" onClick={() => change("contact", "")}>Alterar contato</button>}
         </div>
       ) : (
         <>
@@ -304,54 +300,7 @@ export function CrmForm({
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (busy || conflict) return;
-    if (creating && step < steps.length - 1) {
-      if (step === 0 && !f.company.trim() && !f.name.trim() && !f.contact) {
-        setError("Informe uma empresa ou um contato para começar.");
-        panel.current?.querySelector<HTMLInputElement>('input[name="company"]')?.focus();
-        return;
-      }
-      if (step === 0 && !contact && (((f.email || f.phone) && !f.name.trim()) || normalizePhone(f.phone) === null)) {
-        setError("Informe o nome do contato e confira o telefone.");
-        panel.current?.querySelector<HTMLInputElement>('input[name="name"]')?.focus();
-        return;
-      }
-      if (step === 2 && f.due && !f.next.trim()) {
-        setError("Descreva o próximo passo para a data escolhida.");
-        panel.current?.querySelector<HTMLInputElement>('input[name="next"]')?.focus();
-        return;
-      }
-      if (step === 2 && f.proposalUrl && !f.proposalUrl.trim().startsWith("https://")) {
-        setError("Use um link HTTPS para a proposta.");
-        panel.current?.querySelector<HTMLInputElement>('input[name="proposalUrl"]')?.focus();
-        return;
-      }
-      if (step === 2) {
-        const invalidAmount = ["monthly", "once"].find((key) => !isCurrency(f[key].trim()) || Number(toCents(f[key].trim())) > 999999999999);
-        if (invalidAmount) {
-          setError("Informe um valor em reais entre 0 e 9.999.999.999,99.");
-          panel.current?.querySelector<HTMLInputElement>(`input[name="${invalidAmount}"]`)?.focus();
-          return;
-        }
-      }
-      go(step + 1);
-      return;
-    }
     const keys = {
-      create: [
-        "company",
-        "contact",
-        "name",
-        "phone",
-        "email",
-        "source",
-        "service",
-        "goal",
-        "monthly",
-        "once",
-        "proposalUrl",
-        "next",
-        "due",
-      ],
       edit: [
         "company",
         "contact",
@@ -360,6 +309,7 @@ export function CrmForm({
         "email",
         "source",
         "stage",
+        "proof",
         "owner",
         "goal",
         "service",
@@ -401,23 +351,19 @@ export function CrmForm({
         values[k] = toCents(v);
       } else values[k] = v;
     }
-    if (
-      action === "create" &&
-      !f.company.trim() &&
-      !f.name.trim() &&
-      !f.contact
-    ) {
-      go(0);
-      setError("Informe uma empresa ou um contato para começar.");
-      return;
-    }
     setBusy(true);
     setError("");
+    const updates = {
+      ...values,
+      ...(action === "return" ? { interaction } : {}),
+      ...(action === "won" ? { confirmed } : {}),
+    };
+    const details = action === "edit" && f.title.trim() ? { ...(deal?.details ?? blankDetails()), title: f.title.trim(), notes: f.salesNotes, scenario: f.scenario, outcome: f.outcome } : undefined;
     try {
       const res = await fetch("/api/crm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...stable, action, values }),
+        body: JSON.stringify({ ...stable, action, values: updates, ...(details ? { details } : {}) }),
       });
       const body = (await res.json()) as {
         id: string;
@@ -432,8 +378,7 @@ export function CrmForm({
           await refresh();
           const fields = { ...f, contact: body.contactId };
           setF(fields);
-          persist(fields, 0);
-          if (creating) setStep(0);
+          persist(fields);
         }
         throw Error(body.error || "Verifique os campos e tente novamente.");
       }
@@ -450,7 +395,7 @@ export function CrmForm({
   }
   return (
     <dialog
-      className={"crm-modal" + (action === "create" ? " operation-create-modal" : "")}
+      className={"crm-modal" + (action === "return" ? " p06-interaction" : "")}
       ref={panel}
       onCancel={(e) => {
         e.preventDefault();
@@ -459,54 +404,13 @@ export function CrmForm({
       aria-labelledby={titleId}
     >
       <FormHeading id={titleId} icon={Handshake} title={titles[action]}
-        description={creating ? "Cadastre e qualifique uma oportunidade comercial." : undefined} close={close} busy={busy} />
+        description={action === "return" ? "Registre a conversa e combine o próximo passo." : undefined} close={close} busy={busy} />
       <form onSubmit={submit} aria-busy={busy} aria-describedby={error ? errorId : undefined}>
-        {creating && <div className="hub-wizard-progress">
-          <FormSteps title="Etapas da oportunidade" steps={steps} current={step} />
-          <FormProgress current={step} count={steps.length} />
-        </div>}
-        {creating && <div className="hub-wizard-step">
-          <h3 ref={stepHeading} tabIndex={-1}>{step + 1}. {steps[step]}</h3>
-          <p>{descriptions[step]}</p>
-        </div>}
         <fieldset className="crm-fields" disabled={busy || conflict}>
-          {creating && step === 0 && <>
-            {companies}
-            {people}
-            <div className="cw">
-              {select("source", "Origem", [
-                { id: "", name: "Selecione a origem" },
-                ...["Indicação", "WhatsApp", "Prospecção", "Site", "Evento", "Ex-cliente", "Outra"].map((name) => ({ id: name, name })),
-              ])}
-            </div>
-          </>}
-          {creating && step === 1 && <>
-            <SelectionCards legend="Sugestões de serviço" items={templates} compact value={f.service}
-              onChange={(service) => change("service", service)} />
-            {input("service", "Serviço ou escopo", { wide: true })}
-            {input("goal", "Objetivo comercial", { wide: true, multiline: true })}
-          </>}
-          {creating && step === 2 && <>
-            {financial}
-            {input("proposalUrl", "Link da proposta (HTTPS)", { type: "url", wide: true })}
-            {input("next", "Próximo passo", { wide: true })}
-            {followDate}
-          </>}
-          {creating && step === 3 && <div className="cw hub-review">
-            {[
-              [f.company || contact?.name || f.name, [f.company && (contact?.name || f.name), f.source].filter(Boolean).join(" · ")],
-              [f.service, f.goal],
-              [[f.monthly && `${money(toCents(f.monthly))}/mês`, f.once && `${money(toCents(f.once))} pontual`].filter(Boolean).join(" · "),
-                [f.next, f.due && dateLabel(f.due), f.proposalUrl].filter(Boolean).join(" · ")],
-            ].map(([summary, extra], index) => <section key={steps[index]}>
-              <Check size={19} aria-hidden="true" />
-              <div><b>{steps[index]}</b><p>{summary || "Sem dados adicionais"}{extra && <> · {extra}</>}</p></div>
-              <button type="button" className="crm-secondary" onClick={() => go(index)} aria-label={`Editar ${steps[index].toLowerCase()}`}>Editar</button>
-            </section>)}
-          </div>}
           {action === "edit" && (
             <>
               {companies}
+              {input("title", "Título da oportunidade", { wide: true })}
               {people}
               {input("source", "Origem")}
               {input("service", "Serviço")}
@@ -516,33 +420,65 @@ export function CrmForm({
                 "Etapa",
                 stages.map((x) => ({ id: x, name: x })),
               )}
-              {select("owner", "Responsável", state.members)}
+              {f.stage !== deal?.stage && <div className="cw p06-panel p06-stack">
+                <p>{criteria[f.stage as keyof typeof criteria]}</p>
+                {input("proof", "Evidência da etapa e motivo de salto, quando houver", { required: true, multiline: true })}
+              </div>}
+              {select("owner", "Responsável", state.admin ? state.members : state.members.filter((item) => item.id === f.owner))}
               {input("goal", "Objetivo comercial", {
                 wide: true,
                 multiline: true,
               })}
               {financial}
+              {deal?.details && <details className="cw p06-disclosure"><summary>Diagnóstico e observações</summary>
+                {input("scenario", "Cenário atual", { wide: true, multiline: true })}
+                {input("outcome", "Resultado esperado", { wide: true, multiline: true })}
+                {input("salesNotes", "Observações", { wide: true, multiline: true })}
+              </details>}
               {input("next", "Próximo passo")}
               {followDate}
             </>
           )}
           {action === "contact" && people}
-          {action === "return" && (
-            <>
-              {select(
-                "kind",
-                "Tipo de interação",
-                kinds.map((x) => ({ id: x, name: x })),
-              )}
-              {input("note", "Último combinado", {
-                wide: true,
-                multiline: true,
-                required: true,
-              })}
-              {input("next", "Próximo passo")}
-              {followDate}
-            </>
-          )}
+          {action === "return" && <>
+            <div className="cw p06-panel">
+              <p><strong>{deal?.title || state.companies.find((item) => item.id === deal?.company)?.name || "Oportunidade"}</strong></p>
+              <p className="p06-help">{deal?.service} · {deal?.stage}</p>
+              <SelectionCards compact legend="Tipo de interação" items={interactionKinds} value={f.kind} onChange={(kind) => change("kind", kind)} />
+            </div>
+            <label>Data da interação <input type="date" max={today()} required value={interaction.happened}
+              onChange={(event) => setInteraction({ ...interaction, happened: event.target.value })} /></label>
+            <details className="p06-disclosure">
+              <summary>Participantes ({interaction.participants.length})</summary>
+              {state.contacts.filter(({ id }) => id === deal?.contact || state.people.some((person) => person.deal === deal?.id && person.contact === id)).map(({ id, name }) =>
+                <label key={id} className="p06-checkbox"><input type="checkbox" checked={interaction.participants.includes(id)} onChange={(event) => {
+                  setInteraction({ ...interaction, participants: event.target.checked ? [...interaction.participants, id].slice(0, 12) : interaction.participants.filter((person) => person !== id) });
+                }} />{name}</label>)}
+            </details>
+            {input("note", "Resumo da conversa", { wide: true, multiline: true, required: true })}
+            <label>Resultado <select value={interaction.result} onChange={(event) => setInteraction({ ...interaction, result: event.target.value as Interaction["result"] })}>
+              <option>Avançou</option><option>Neutro</option><option>Recusou</option><option>Pendente</option>
+            </select></label>
+            <label>Objeção {interaction.result === "Recusou" ? "(obrigatória)" : "(opcional)"}
+              <input maxLength={500} required={interaction.result === "Recusou"} value={interaction.objection} onChange={(event) => setInteraction({ ...interaction, objection: event.target.value })} /></label>
+            {input("next", "Próxima ação", { required: true })}
+            {followDate}
+            {deal?.company && <details className="cw p06-disclosure">
+              <summary>Vincular projeto à interação (opcional)</summary>
+              <label>Pesquisar projeto <input type="search" value={projectQuery} placeholder="Digite pelo menos duas letras" maxLength={120}
+                onChange={(event) => { setProjectQuery(event.target.value); setInteraction({ ...interaction, project: "" }); setProjectLabel(""); }} /></label>
+              <label>Projeto da conta <select aria-label="Projeto da conta" value={interaction.project} onChange={(event) => {
+                setProjectLabel(event.target.selectedOptions[0]?.textContent ?? "");
+                setInteraction({ ...interaction, project: event.target.value });
+              }}><option value="">Sem projeto</option>
+                {interaction.project && !projectOptions.some((item) => item.id === interaction.project) && <option value={interaction.project}>{projectLabel}</option>}
+                {projectOptions.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+              </select></label>
+            </details>}
+            {deal?.company && state.accounts.some((row) => row.company === deal.company) && <label className="cw p06-checkbox">
+              <input type="checkbox" checked={interaction.task} onChange={(event) => setInteraction({ ...interaction, task: event.target.checked })} /> Criar tarefa de follow-up em Execução
+            </label>}
+          </>}
           {action === "schedule" && (
             <>
               {input("next", "Próximo passo", { required: true, wide: true })}
@@ -557,6 +493,7 @@ export function CrmForm({
             })}
           {action === "won" && (
             <>
+              <label className="cw p06-checkbox"><input type="checkbox" required checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} /> Contratação formalmente confirmada</label>
               {companies}
               {people}
               {input("scope", "Escopo vendido", {
@@ -597,9 +534,8 @@ export function CrmForm({
               {error}
             </p>
           )}
-          {(creating || draftSaved) && <p className="hub-draft-note" role="status">{draftSaved ? "Rascunho salvo nesta aba" : "O CRM só recebe os dados ao confirmar."}</p>}
+          {draftSaved && <p className="hub-draft-note" role="status">Rascunho salvo nesta aba</p>}
           <div>
-            {creating && step > 0 && !conflict && <button type="button" className="crm-secondary" onClick={() => go(step - 1)} disabled={busy}><ArrowLeft size={15} /> Voltar</button>}
             <button
               type="button"
               className="crm-secondary"
@@ -615,11 +551,9 @@ export function CrmForm({
             <button className="crm-primary" disabled={busy || conflict}>
               {busy
                 ? "Salvando…"
-                : action === "create"
-                  ? step < steps.length - 1 ? "Avançar" : "Criar oportunidade"
-                  : action === "won"
+                : action === "won"
                     ? "Confirmar venda ganha"
-                    : "Salvar"}
+                    : action === "return" ? "Registrar interação" : "Salvar"}
               <ArrowRight size={15} />
             </button>
           </div>
