@@ -9,12 +9,20 @@ import { amount, dealName, queueGroup } from "./views";
 
 export type QueueFilter = "" | "Vencidos" | "Hoje" | "Sem próximo passo" | "Pendentes";
 
+const shortCommercialDay = new Intl.DateTimeFormat("pt-BR", {
+  weekday: "short", day: "numeric", month: "short", timeZone: "UTC",
+});
 export function CommercialDay({ day, change }: { day: string; change: (day: string) => void }) {
   return <div className="p06-day" data-eba-surface="soft-light">
     <button className="p06-icon" type="button" aria-label="Dia anterior" onClick={() => change(offsetDay(day, -1))}><ChevronLeft size={19} /></button>
-    <label><CalendarDays size={17} aria-hidden="true" /><input type="date" value={day} aria-label="Dia da agenda comercial" onChange={(event) => {
-      if (event.target.value) change(event.target.value);
-    }} /></label>
+    <label className="p06-day-value"><CalendarDays size={17} aria-hidden="true" />
+      <time dateTime={day}>{shortCommercialDay.format(new Date(day + "T12:00:00Z"))}</time>
+      <input type="date" value={day} aria-label="Dia da agenda comercial" onClick={(event) => {
+        try { event.currentTarget.showPicker?.(); } catch { /* The focused native field supports direct entry. */ }
+      }} onChange={(event) => {
+        if (event.target.value) change(event.target.value);
+      }} />
+    </label>
     <button className="p06-icon" type="button" aria-label="Próximo dia" onClick={() => change(offsetDay(day, 1))}><ChevronRight size={19} /></button>
     {day !== today() && <button type="button" className="operation-action p06-day-reset" onClick={() => change(today())}>Hoje</button>}
   </div>;

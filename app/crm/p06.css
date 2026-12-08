@@ -189,8 +189,12 @@
 .p06-mobile-views { display: none; }
 .p06-day { display: flex; align-items: center; flex-wrap: wrap; gap: .12rem; padding: .15rem .22rem; }
 .p06-day .p06-icon { border: 0; background: transparent; }
-.p06-day label { display: flex; align-items: center; gap: .3rem; padding-inline: .2rem; color: var(--eba-color-muted); }
-.p06-day input { border: 0; min-height: 2.65rem; font-size: .82rem; background: transparent; color: var(--eba-color-text); }
+.p06-day-value { position: relative; display: flex; align-items: center; justify-content: center; gap: .42rem; min-height: 2.65rem; padding-inline: .45rem; color: var(--eba-color-muted); }
+.p06-day-value time { font-size: .85rem; color: var(--eba-color-text); white-space: nowrap; }
+.p06-day-value input { position: absolute; inset: 0; width: 100%; min-height: 2.65rem; border: 0; font-size: .82rem; opacity: 0; cursor: pointer; color: var(--eba-color-text); }
+.p06-day-value input:focus-visible { opacity: 1; background: var(--eba-color-background); outline: var(--eba-focus-ring); border-radius: .35rem; }
+.p06-day-value input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: auto; height: auto; }
+.p06-day-value input:focus-visible::-webkit-calendar-picker-indicator { inset: auto; position: static; }
 .p06-day-reset { padding-inline: .4rem; }
 .p06-today-grid {
   display: grid;
