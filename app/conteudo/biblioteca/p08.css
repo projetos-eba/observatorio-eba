@@ -818,13 +818,18 @@
   z-index: -1;
 }
 .bc[data-record-focus="true"]
-  .bc-detail-rail:has(.p08-source-card[data-document="true"]) {
+  .bc-detail-rail:has(
+    > :is(.p08-video-panel, .p08-source-card[data-document="true"])
+  ) {
   display: contents;
 }
 .bc[data-record-focus="true"]
   .bc-detail-rail
-  > :not(.p08-source-card[data-document="true"]) {
+  > :not(.p08-video-panel, .p08-source-card[data-document="true"]) {
   display: none;
+}
+.bc[data-record-focus="true"] .p08-video-panel {
+  order: -1;
 }
 .p08-map-viewport > div {
   overflow: hidden;

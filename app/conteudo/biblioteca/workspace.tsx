@@ -598,53 +598,6 @@ export function CreativeLibrary({
               )}
               <div className="bc-detail-grid">
                 <div className="bc-detail-content">
-                  {hasVideo && (
-                    <section className="p08-panel p08-video-panel" aria-label={attachedVideo || sourceVideo ? "Vídeo do material" : "Vídeo de referência"}>
-                      <h2><span className="p08-small-icon"><Play size={21}/></span>{attachedVideo || sourceVideo ? "Vídeo do material" : "Vídeo de referência"}</h2>
-                      {attachedVideo && (
-                        <video
-                          key={item.id + ":" + item.version}
-                          aria-label={item.title}
-                          ref={player}
-                          onTimeUpdate={event => {
-                            const {currentTime,duration}=event.currentTarget;
-                            positions.current.set(item.id+":"+item.version,currentTime);
-                            if (currentTime>=5 && Number.isFinite(duration) && duration>0)
-                              readState.capture({kind:"video",value:Math.floor(currentTime/5)*5},Math.min(99,Math.floor(currentTime/duration*100)));
-                          }}
-                          controls
-                          playsInline
-                          preload="metadata"
-                          poster={
-                            item.cover ? mediaUrl(brand, item, true) : undefined
-                          }
-                          src={mediaUrl(brand, item)}
-                          onLoadedMetadata={(e) => {
-                            e.currentTarget.currentTime =
-                              safeTime(
-                                focus.second,
-                                e.currentTarget.duration,
-                              ) ??
-                              positions.current.get(
-                                item.id + ":" + item.version,
-                              ) ??
-                              0;
-                          }}
-                        />
-                      )}
-                      {!attachedVideo && remoteVideo && <ExternalPlayback key={remoteVideo.src} source={remoteVideo} title={sourceVideo ? item.title : blockVideoUrl ? "Vídeo do exemplo" : relatedVideo?.title ?? "Vídeo de referência"} />}
-                      {!attachedVideo && linkedFile && (
-                        <video key={linkedFile.id + ":" + linkedFile.version} aria-label={linkedFile.title} controls playsInline
-                          preload="metadata" src={mediaUrl(brand, linkedFile)} poster={linkedFile.cover ? mediaUrl(brand, linkedFile, true) : undefined} />
-                      )}
-                      {linkedFile && !attachedVideo && (
-                        <button type="button" className="link-action" onClick={() => visit(linkedFile.id, linkedFile.version)}>
-                          {linkedFile.title} <ArrowRight size={16} />
-                        </button>
-                      )}
-                      {videoUrl && (!attachedVideo || sourceVideo) && <a className="link-action" href={videoUrl} target="_blank" rel="noreferrer">Abrir vídeo original ↗</a>}
-                    </section>
-                  )}
                   {study && <>
                     <StudyBlocks blocks={readBlocks} checks={readState.checks} kind={item.kind}
                       onCheck={materialReadOnly ? undefined : (id,on) => void readState.write({action:"check",check:id,on},{checks:{[id]:on}})}
@@ -652,25 +605,12 @@ export function CreativeLibrary({
                     {!materialReadOnly && mode==="view" && <ObserveReading blocks={readBlocks} capture={readState.capture}/>}
                     {study.map.nodes.length>0 && <MindMapPanel study={study} brand={brand} titles={relatedTitles}/>}
                   </>}
-                  {detail.data && capturing(detail.data) && (
-                    <p role="status">
-                      {detail.data.capture === "queued"
-                        ? "Fonte disponível. A extração de texto está pendente."
-                        : "Extraindo trechos para a busca."}
-                    </p>
-                  )}
-                  {detail.data?.capture === "failed" && (
-                    <p>
-                      Texto indisponível para extração. Você pode anotar um
-                      trecho em Editar material.
-                    </p>
-                  )}
                   {!study && item.note && (
                     <section className="hub-panel bc-detail-block">
                       <h2>
                         {item.kind === "Formato"
                           ? "Resumo do formato"
-                          : item.knowledge || item.topic || item.note.length > 850
+                          : item.kind === "Estudo"
                             ? "Resumo rápido"
                             : "Sobre este material"}
                       </h2>
@@ -698,6 +638,19 @@ export function CreativeLibrary({
                     </section>
                   )}
 
+                  {detail.data && capturing(detail.data) && (
+                    <p role="status">
+                      {detail.data.capture === "queued"
+                        ? "Fonte disponível. A extração de texto está pendente."
+                        : "Extraindo trechos para a busca."}
+                    </p>
+                  )}
+                  {detail.data?.capture === "failed" && (
+                    <p>
+                      Texto indisponível para extração. Você pode anotar um
+                      trecho em Editar material.
+                    </p>
+                  )}
                   {!!item.segments.length && (
                     <section className="hub-panel bc-detail-block">
                       <h2>
@@ -815,8 +768,55 @@ export function CreativeLibrary({
                 </div>
                 <aside
                   className="bc-detail-rail"
-                  aria-label="Exemplo e referências relacionadas"
+                  aria-label="Mídia, progresso e referências"
                 >
+                  {hasVideo && (
+                    <section className="p08-panel p08-video-panel" aria-label={attachedVideo || sourceVideo ? "Vídeo do material" : "Vídeo de referência"}>
+                      <h2><span className="p08-small-icon"><Play size={21}/></span>{attachedVideo || sourceVideo ? "Vídeo do material" : "Vídeo de referência"}</h2>
+                      {attachedVideo && (
+                        <video
+                          key={item.id + ":" + item.version}
+                          aria-label={item.title}
+                          ref={player}
+                          onTimeUpdate={event => {
+                            const {currentTime,duration}=event.currentTarget;
+                            positions.current.set(item.id+":"+item.version,currentTime);
+                            if (currentTime>=5 && Number.isFinite(duration) && duration>0)
+                              readState.capture({kind:"video",value:Math.floor(currentTime/5)*5},Math.min(99,Math.floor(currentTime/duration*100)));
+                          }}
+                          controls
+                          playsInline
+                          preload="metadata"
+                          poster={
+                            item.cover ? mediaUrl(brand, item, true) : undefined
+                          }
+                          src={mediaUrl(brand, item)}
+                          onLoadedMetadata={(e) => {
+                            e.currentTarget.currentTime =
+                              safeTime(
+                                focus.second,
+                                e.currentTarget.duration,
+                              ) ??
+                              positions.current.get(
+                                item.id + ":" + item.version,
+                              ) ??
+                              0;
+                          }}
+                        />
+                      )}
+                      {!attachedVideo && remoteVideo && <ExternalPlayback key={remoteVideo.src} source={remoteVideo} title={sourceVideo ? item.title : blockVideoUrl ? "Vídeo do exemplo" : relatedVideo?.title ?? "Vídeo de referência"} />}
+                      {!attachedVideo && linkedFile && (
+                        <video key={linkedFile.id + ":" + linkedFile.version} aria-label={linkedFile.title} controls playsInline
+                          preload="metadata" src={mediaUrl(brand, linkedFile)} poster={linkedFile.cover ? mediaUrl(brand, linkedFile, true) : undefined} />
+                      )}
+                      {linkedFile && !attachedVideo && (
+                        <button type="button" className="link-action" onClick={() => visit(linkedFile.id, linkedFile.version)}>
+                          {linkedFile.title} <ArrowRight size={16} />
+                        </button>
+                      )}
+                      {videoUrl && (!attachedVideo || sourceVideo) && <a className="link-action" href={videoUrl} target="_blank" rel="noreferrer">Abrir vídeo original ↗</a>}
+                    </section>
+                  )}
                   {!materialReadOnly && <ReadingPanel value={readState}
                     progress={!!readBlocks.length || !!item.media} sections={readBlocks.length}
                     resume={() => resume(item.id,readState.position ?? undefined,focus.version)} after={null}/>}
