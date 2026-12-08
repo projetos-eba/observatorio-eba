@@ -6,6 +6,6 @@ Os blocos e o mapa do estudo ficam na versão do material. O rascunho é privado
 
 ## Verificação e publicação
 
-- `node scripts/test-crm.mjs` usa D1 descartável e inclui a jornada da Biblioteca e as regressões do HUB.
+- `node scripts/check-pages.mjs dist/pages-upload` verifica a jornada da Biblioteca com Access simulado e D1 descartável. `node scripts/test-crm.mjs` cobre o CRM e a Biblioteca legada.
 - Após aprovação, registrar o ponto de recuperação, aplicar e conferir `0024_biblioteca_didatica` e atualizar o fingerprint antes do merge. Publicar pelo Pages. Se necessário, voltar ao deploy anterior mantendo o esquema aditivo e os registros. [Runbook do Pages](cloudflare-pages.md)
 - Registrar o aceite após verificar a versão de produção. [Ficha do P08](https://www.figma.com/design/CfVPLoIGf52epkXPHdg8ea/HUB-EBA-Projeto?node-id=13-640)

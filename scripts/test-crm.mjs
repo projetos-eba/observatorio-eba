@@ -1,6 +1,5 @@
 // Run against an isolated local Worker. Only the disposable test database receives writes.
 import assert from "node:assert/strict";
-import { checkBibliotecaP08 } from "./check-biblioteca-p08.mjs";
 import { checkBiblioteca } from "./check-biblioteca.mjs";
 import { checkCrmP07 } from "./check-crm-p07.mjs";
 import { checkCrmP06 } from "./check-crm-p06.mjs";
@@ -81,8 +80,6 @@ try {
       String(port),
       "--inspector-port",
       "0",
-      "--var",
-      "EBA_TRASH_ENABLED:1",
     ],
     { stdio: "ignore" },
   );
@@ -358,7 +355,6 @@ try {
   await checkPortfolio(base, read, write);
   await checkHub(base);
   await checkBiblioteca(base);
-  await checkBibliotecaP08({base,identity});
 
   await checkCrmP06({ base, identity, day: due });
   await checkCrmP07({ base, identity, day: due, company: "empresa piloto", priorDeals: [first, second], openDeal: scheduled });

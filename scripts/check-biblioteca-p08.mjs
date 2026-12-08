@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 
-export async function checkBibliotecaP08({ base, identity }) {
+export async function checkBibliotecaP08({
+  call,
+  origin,
+  headers,
+  reader,
+  unscoped,
+}) {
   const catalog = "/api/conteudo/biblioteca";
   const studies = catalog + "/estudo";
   const id = crypto.randomUUID(),
@@ -10,13 +16,18 @@ export async function checkBibliotecaP08({ base, identity }) {
     path + "?" + new URLSearchParams({ marca: "eba", ...params });
   async function request(
     path,
-    { body, person = "ana", method = body ? "POST" : "GET", status = 200 } = {},
+    {
+      body,
+      person = headers,
+      method = body ? "POST" : "GET",
+      status = 200,
+    } = {},
   ) {
-    const response = await fetch(base + path, {
+    const response = await call(path, {
       method,
       headers: {
-        ...identity(person),
-        origin: base,
+        ...person,
+        origin,
         "content-type": "application/json",
       },
       body: JSON.stringify(body),
@@ -35,7 +46,7 @@ export async function checkBibliotecaP08({ base, identity }) {
     );
   const published = async (version = 1) =>
     (await request(query(catalog, { id, versao: version }))).item;
-  const read = (version = 1, person = "ana") =>
+  const read = (version = 1, person = headers) =>
     request(query(studies, { id, versao: version }), { person });
   const draft = (data, revision = 0, base = 0, params) =>
     study({ action: "draft", id, base, revision, data }, params);
@@ -54,7 +65,7 @@ export async function checkBibliotecaP08({ base, identity }) {
         objective: "Usar os estudos publicados",
         category: "Conteúdo",
         company: "",
-        owner: "ana",
+        owner: "cf-access:editor",
         due: "",
         step: 0,
         members: [],
@@ -114,13 +125,10 @@ export async function checkBibliotecaP08({ base, identity }) {
   await draft({ ...data, title: "" });
   const draftUrl = query(studies, { id, rascunho: 1 });
   assert.equal((await request(draftUrl)).draft.revision, 1);
-  assert.equal(
-    (await request(draftUrl, { person: "atendimento" })).draft,
-    null,
-  );
+  assert.equal((await request(draftUrl, { person: reader })).draft, null);
   assert.equal((await listing({ q: id })).length, 0);
   await request(query(studies, { id, rascunho: 1 }), {
-    person: "sem-marca",
+    person: unscoped,
     status: 404,
   });
   await draft(
@@ -150,7 +158,7 @@ export async function checkBibliotecaP08({ base, identity }) {
   assert.equal((await listing({ tema: "Planejamento editorial" })).length, 1);
   assert.equal((await listing({ projeto: project })).length, 1);
   await request(query(catalog, { projeto: project }), {
-    person: "atendimento",
+    person: reader,
     status: 404,
   });
 
@@ -172,13 +180,13 @@ export async function checkBibliotecaP08({ base, identity }) {
   await study({ action: "collect", id, collection, on: true });
   await study(
     { action: "collect", id, collection, on: false },
-    { person: "atendimento", status: 404 },
+    { person: reader, status: 404 },
   );
   assert.equal((await listing({ colecao: collection })).length, 1);
   assert.equal(
     (
       await request(query(catalog, { colecao: collection }), {
-        person: "atendimento",
+        person: reader,
       })
     ).total,
     0,
@@ -206,7 +214,7 @@ export async function checkBibliotecaP08({ base, identity }) {
     ),
   );
   assert.deepEqual((await read()).checks, { gather: true, group: true });
-  assert.equal((await read(1, "atendimento")).later, false);
+  assert.equal((await read(1, reader)).later, false);
   assert.deepEqual((await listing({ acesso: "continuar" }))[0].position, {
     kind: "section",
     value: "explanation",
