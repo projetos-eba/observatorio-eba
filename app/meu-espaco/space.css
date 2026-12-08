@@ -133,9 +133,25 @@ button.space-pill:hover, .space-icon-action:hover { background: var(--hub-select
 .space-editor-meta { justify-content: start; }
 .space-editor-meta .space-save { display: flex; align-items: center; gap: 6px; color: var(--hub-muted); margin-right: auto; font-size: .85rem; }
 .space-save svg { color: var(--hub-accent); }
-.space-editor-header input.space-note-title { font-size: clamp(1.6rem,3.1vw,2.8rem); font-weight: 800; letter-spacing: -.045em; line-height: 1.15; }
-.space-editor-header :is(input.space-note-title, textarea) { background: transparent; border-color: transparent; padding-inline: 5px; }
-.space-editor-header :is(input.space-note-title,textarea):hover { border-color: var(--hub-control-line); }
+.space-note-title { display: grid; grid-template-columns: minmax(0,1fr); min-inline-size: 0; }
+.space-page .space-note-title :is(span,textarea) {
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  padding: 8px 5px;
+  border: 1px solid transparent;
+  font: inherit;
+  font-size: clamp(1.6rem,3.1vw,2.8rem);
+  font-weight: 800;
+  letter-spacing: -.045em;
+  line-height: 1.15;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.space-note-title > span { visibility: hidden; }
+.space-page .space-note-title > textarea { block-size: 100%; resize: none; overflow: hidden; }
+.space-editor-header textarea { background: transparent; border-color: transparent; padding-inline: 5px; }
+.space-editor-header textarea:hover { border-color: var(--hub-control-line); }
 .space-note-section { display: grid; gap: var(--space-inline); padding: var(--space-panel); }
 .space-note-section[data-first="true"] { background: linear-gradient(140deg,var(--hub-surface) 70%,var(--hub-selected)); }
 .space-section-head { display: flex; gap: var(--space-8); align-items: center; }

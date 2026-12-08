@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Plus, Trash2 } from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Info, Plus, Trash2 } from "lucide-react";
+import { Popover } from "radix-ui";
 import { workspaceError, writeWorkspace } from "../workspace/http";
 import { ProjectDialog } from "./context-panel";
 import { categories, projectHref, templates, type ProjectDetail, type ProjectDocument, type ProjectList, type Template } from "./model";
@@ -9,13 +10,14 @@ import { categories, projectHref, templates, type ProjectDetail, type ProjectDoc
 const steps=["Objetivo","Tipo e modelo","Entregas","Organização"];
 const failure="Não foi possível salvar o projeto.";
 
-export function ProjectWizard({ options, project, initial, returnQuery, close, saved }:{
-  options:ProjectList;project?:ProjectDetail;initial:Template;returnQuery:string;close:()=>void;saved:()=>void;
+export function ProjectWizard({ options, project, returnQuery, close, saved }:{
+  options:ProjectList;project?:ProjectDetail;returnQuery:string;close:()=>void;saved:()=>void;
 }) {
   const [id]=useState(()=>project?.id ?? crypto.randomUUID());
   const [revision,setRevision]=useState(project?.revision ?? 0);
   const [step,setStep]=useState(project?.status==="Rascunho" ? project.document.step : 0);
-  const [template,setTemplate]=useState(initial);
+  const objectiveId=useId();
+  const [template,setTemplate]=useState<Template>("Em branco");
   const [delivery,setDelivery]=useState("");
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
@@ -23,8 +25,8 @@ export function ProjectWizard({ options, project, initial, returnQuery, close, s
   const heading=useRef<HTMLHeadingElement>(null);
   const pending=useRef<{command:string;signature:string} | undefined>(undefined);
   const [draft,setDraft]=useState<ProjectDocument>(()=>project?.document ?? {
-    title:"",objective:"",type:"interno",category:initial==="Em branco" ? "Outro" : initial,company:"",owner:options.me,due:"",
-    step:0,members:[],deliveries:templates[initial].map(title=>({id:crypto.randomUUID(),title,due:"",done:false})),
+    title:"",objective:"",type:"interno",category:"Outro",company:"",owner:options.me,due:"",
+    step:0,members:[],deliveries:[],
   });
   const editing=!!project && project.status!=="Rascunho";
   const patch=(next:Partial<ProjectDocument>)=>setDraft(prior=>({...prior,...next}));
@@ -68,7 +70,23 @@ export function ProjectWizard({ options, project, initial, returnQuery, close, s
       <h3 tabIndex={-1} ref={heading}>{steps[step]}</h3>
       {step===0 && <>
         <label>Nome do projeto<input maxLength={240} value={draft.title} onChange={event=>patch({title:event.target.value})}/></label>
-        <label>Objetivo<textarea rows={4} maxLength={6000} value={draft.objective} onChange={event=>patch({objective:event.target.value})}/></label>
+        <div className="project-objective-field">
+          <div className="project-objective-label">
+            <label htmlFor={objectiveId}>Objetivo</label>
+            <Popover.Root>
+              <Popover.Trigger type="button" className="project-info-button" aria-label="Como definir o objetivo do projeto">
+                <Info size={17} aria-hidden="true"/>
+              </Popover.Trigger>
+              <Popover.Content className="project-info-popover" aria-label="Sobre o objetivo do projeto"
+                side="top" sideOffset={6} collisionPadding={12} onOpenAutoFocus={event=>event.preventDefault()}>
+                Descreva o resultado que o projeto deve alcançar, para quem e em que prazo. Use uma meta mensurável quando fizer sentido.
+              </Popover.Content>
+            </Popover.Root>
+          </div>
+          <textarea id={objectiveId} rows={4} maxLength={6000}
+            placeholder="Ex.: Lançar a nova página de serviços até 30 de abril para aumentar os pedidos de orçamento."
+            value={draft.objective} onChange={event=>patch({objective:event.target.value})}/>
+        </div>
       </>}
       {step===1 && <>
         <div className="project-form-grid">

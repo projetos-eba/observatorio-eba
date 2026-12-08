@@ -28,11 +28,11 @@
 }
 .project-list-hero, .project-detail-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(18rem, 37%);
   align-items: center;
   gap: clamp(1rem, 3vw, 2.5rem);
   padding: clamp(1.1rem, 3vw, 2rem);
 }
+.project-detail-hero { grid-template-columns: minmax(0, 1fr) minmax(18rem, 37%); }
 .project-list-hero > :not(.eba-accent-art), .project-detail-hero > :not(.eba-accent-art) {
   position: relative;
   z-index: 1;
@@ -40,23 +40,11 @@
 .projects-root h1, .projects-root h2, .projects-root h3, .projects-root p { margin: 0; }
 .projects-root h1 { font-size: clamp(2.05rem, 4vw, 3.4rem); line-height: 1.06; letter-spacing: -.043em; overflow-wrap: anywhere; }
 .project-list-hero > div > p { max-inline-size: 35ch; margin-block-start: .6rem; color: var(--hub-muted); font-size: 1.06rem; }
-.project-template-panel, .project-panel, .project-card {
+.project-panel, .project-card {
   border: 1px solid var(--hub-line);
   border-radius: var(--hub-radius);
   background: linear-gradient(145deg,color-mix(in srgb,var(--hub-raised) 65%,var(--hub-bg)),var(--hub-surface) 80%);
 }
-.project-template-panel {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-  padding: 1rem;
-  background: linear-gradient(125deg,var(--hub-surface),color-mix(in srgb,var(--hub-accent) 12%,var(--hub-surface)));
-}
-.project-template-panel > .project-inline { grid-column: 1/-1; gap: 6px; }
-.project-template-panel h2 { font-size: 1.15rem; }
-.project-template-panel p { font-size: .9rem; color: var(--hub-muted); margin-block-start: 3px; }
-.project-template-panel .crm-secondary { padding-inline: 8px; min-height: 40px; }
 .project-icon, .project-avatar {
   display: inline-grid;
   place-items: center;
@@ -226,15 +214,15 @@ dialog.hub-dialog.project-dialog {
 @media (max-width: 680px) {
   .projects-root { gap: 14px; }
   .project-list-hero, .project-detail-hero, .project-detail-grid, .project-list, .project-list[data-view="lista"] .project-card { grid-template-columns: minmax(0,1fr); }
-  .project-list-hero { gap: 16px; }
   .project-hero-art { display: none; }
   .project-toolbar { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
   .project-toolbar > .project-search { grid-column: 1/-1; }
-  .project-toolbar > .crm-primary { grid-column: 1/-1; justify-self: stretch; }
+  .project-toolbar > .project-switch { display: none; }
+  .project-toolbar > .crm-primary { justify-self: stretch; }
   .project-progress-panel { grid-template-columns: auto minmax(0,1fr); }
   .project-milestones { grid-column: 2; border: 0; padding-inline-start: 0; }
   .project-card-meta { justify-content: space-between; }
-  .project-list[data-view="lista"] .project-card { gap: 8px; padding: 12px; }
+  .project-list[data-view="lista"] :is(.project-card-meta,.project-counts) { border-block-start: 1px solid var(--hub-line); }
   .project-form-grid { grid-template-columns: minmax(0,1fr); }
   .project-steps { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .project-wizard-deliveries li { grid-template-columns: minmax(0,1fr) auto; }
@@ -259,3 +247,33 @@ dialog.hub-dialog.project-dialog[data-drawer] {
     border-radius: 17px 17px 0 0;
   }
 }
+
+.project-objective-field { display: grid; gap: 5px; }
+.project-objective-label { display: flex; align-items: center; gap: 4px; }
+.project-info-button {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 36px;
+  block-size: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--hub-muted);
+  cursor: pointer;
+}
+.project-info-button:is(:hover,[data-state="open"]) { background: var(--hub-selected); color: var(--hub-accent); }
+.project-info-popover {
+  inline-size: min(19rem, var(--radix-popover-content-available-width, calc(100vw - 24px)));
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid var(--hub-control-line);
+  border-radius: 10px;
+  background: var(--hub-raised);
+  color: var(--hub-ink);
+  box-shadow: var(--eba-shadow-soft);
+  font-size: .875rem;
+  line-height: 1.5;
+}
+.project-objective-field textarea::placeholder { color: var(--hub-muted); opacity: .78; }
+.project-objective-field textarea:focus::placeholder { opacity: 0; }

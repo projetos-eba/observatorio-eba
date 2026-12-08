@@ -170,8 +170,12 @@ export function NoteEditor({id,existing,me,companies,tags,template,personalTempl
         </div>
         {lock ? <><h1>{noteTitle(doc.title)}</h1><p className="space-body-text">{doc.summary}</p></> :
           <><label className="sr-only" htmlFor="space-note-title">Título da anotação</label>
-            <input id="space-note-title" className="space-note-title" placeholder="Título da anotação" value={doc.title} maxLength={240}
-              onChange={e=>update({...doc,title:e.target.value})}/>
+            <div className="space-note-title">
+              <span aria-hidden="true">{doc.title || "Título da anotação"}</span>
+              <textarea id="space-note-title" rows={1} placeholder="Título da anotação" value={doc.title} maxLength={240}
+                onChange={event=>update({...doc,title:event.target.value.replace(/\r?\n/g," ")})}
+                onKeyDown={event=>{if(event.key==="Enter"&&!event.nativeEvent.isComposing)event.preventDefault();}}/>
+            </div>
             <label className="sr-only" htmlFor="space-note-summary">Resumo da anotação</label>
             <textarea id="space-note-summary" rows={2} placeholder="Resumo, se quiser" value={doc.summary} maxLength={1200}
               onChange={e=>update({...doc,summary:e.target.value})}/></>}

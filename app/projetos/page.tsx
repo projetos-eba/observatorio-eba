@@ -14,7 +14,7 @@ import { recordKey, recordLabels, type WorkspaceRecord } from "../workspace/reco
 import { WorkspaceShell } from "../workspace/shell";
 import { useWorkspaceQuery } from "../workspace/use-query";
 import { ActionDialog, ContextPanel, ProjectDialog, type ActionKind } from "./context-panel";
-import { categories, nextDelivery, percent, projectHref, projectRef, statuses, type ProjectCard, type ProjectDetail, type ProjectList, type ProjectStatus, type Template } from "./model";
+import { categories, nextDelivery, percent, projectHref, projectRef, statuses, type ProjectCard, type ProjectDetail, type ProjectList, type ProjectStatus } from "./model";
 import { ProjectWizard } from "./wizard";
 import "../crm/workspace.css";
 import "../workspace/operation.css";
@@ -23,7 +23,6 @@ import "./projects.css";
 const failure = "Não foi possível carregar os projetos.";
 const timestamp = new Intl.DateTimeFormat("pt-BR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"America/Sao_Paulo"});
 const categoryIcon = {Campanha:Rocket,Conteúdo:Megaphone,Planejamento:CalendarDays,Outro:Layers3};
-const categoryTemplates = ["Campanha","Conteúdo","Planejamento"] as const;
 const initialParams = ()=>new URLSearchParams(typeof window==="undefined" ? "" : window.location.search);
 const initialFilters = () => {
   const params = new URLSearchParams(initialParams().get("retorno") ?? initialParams().toString());
@@ -304,7 +303,7 @@ function ProjectsScreen() {
   const [id]=useState(()=>initialParams().get("id") ?? "");
   const [filters,setFilters]=useState(initialFilters);
   const [focus,setFocus]=useState(false);
-  const [wizard,setWizard]=useState<Template>();
+  const [wizard,setWizard]=useState(false);
   const q=useDeferredValue(filters.q);
   const filterParams=new URLSearchParams(filters).toString();
   const returnQuery="&"+new URLSearchParams({retorno:filterParams.toString()});
@@ -315,8 +314,8 @@ function ProjectsScreen() {
   useEffect(()=>{
     if (!id) window.history.replaceState(null,"","/projetos?"+filterParams);
   },[id,filterParams]);
-  const edit=()=>setWizard("Em branco");
-  const close=()=>setWizard(undefined);
+  const edit=()=>setWizard(true);
+  const close=()=>setWizard(false);
 
   return <WorkspaceShell current="/projetos" title="Projetos" recordFocus={focus}>
     {id ? <>
@@ -328,15 +327,6 @@ function ProjectsScreen() {
       <nav className="project-breadcrumb" aria-label="Localização"><span>Meu espaço</span><span aria-current="page">Projetos</span></nav>
       <AccentSurface variant="wave" className="project-list-hero">
         <div><h1>Projetos</h1><p>Reúna o trabalho, as entregas e o conhecimento de cada iniciativa.</p></div>
-        <div className="project-template-panel">
-          <span className="project-icon"><Layers3 size={25} aria-hidden="true"/></span>
-          <div><h2>Modelos de projeto</h2><p>Comece com uma estrutura pronta para editar.</p></div>
-          <div className="project-inline">
-            {categoryTemplates.map(value=><button className="crm-secondary" type="button" key={value} onClick={()=>setWizard(value)}>
-              <FileText size={15} aria-hidden="true"/>{value}
-            </button>)}
-          </div>
-        </div>
       </AccentSurface>
       <div className="project-toolbar" aria-label="Filtros de projetos">
         <label className="project-search"><Search size={17} aria-hidden="true"/>
@@ -373,7 +363,7 @@ function ProjectsScreen() {
           onClick={()=>update({pagina:String(Number(filters.pagina)+1)})}>Próxima <ArrowRight size={16} aria-hidden="true"/></button>
       </div>}
     </div>}
-    {wizard && (options.data ? <ProjectWizard options={options.data} project={project.data} initial={wizard} close={close}
+    {wizard && (options.data ? <ProjectWizard options={options.data} project={project.data} close={close}
       saved={project.refresh} returnQuery={returnQuery}/> : <ProjectDialog title="Projeto" close={close}>
       {options.error ? <p role="alert">{options.error.message} <button type="button" className="crm-secondary" onClick={options.refresh}>Tentar novamente</button></p> :
         <p role="status">Carregando opções…</p>}
