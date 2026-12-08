@@ -3,6 +3,8 @@
 import { ArrowRight, BarChart3, CalendarDays, ChevronLeft, ChevronRight, CircleAlert, Handshake, History, Plus, Target, Wallet } from "lucide-react";
 import { AccentSurface } from "../workspace/accent-surface";
 import { dateLabel, money, offsetDay, stages, today, type Deal, type DealStage, type State } from "./model";
+import { ReactivationAgenda } from "./p07-page";
+import type { ReactivationAgendaItem } from "./p07-model";
 import { originGroup } from "./p06-model";
 import { monthBounds, useCommercialReport } from "./p06-report";
 import { amount, dealName, queueGroup } from "./views";
@@ -56,10 +58,11 @@ function plural(count: number, singular: string, multiple: string) {
   return count + " " + (count === 1 ? singular : multiple);
 }
 
-export function CommercialToday({ state, day, deals, portfolio, mine, open, openRecord, schedule, showQueue, openFunnel, revision }: {
+export function CommercialToday({ state, day, deals, portfolio, mine, open, openRecord, schedule, showQueue, openFunnel, revision, reactivation }: {
   state: State; day: string; deals: Deal[]; portfolio: Deal[]; mine: boolean; open: (deal: Deal) => void;
   openRecord: (id: string) => void; schedule: () => void; showQueue: (filter: QueueFilter) => void;
   openFunnel: (stage?: DealStage) => void; revision: string;
+  reactivation: { items:ReactivationAgendaItem[]; error:string };
 }) {
   const reportQuery = useCommercialReport(monthBounds(day), revision);
   const { report } = reportQuery;
@@ -71,12 +74,12 @@ export function CommercialToday({ state, day, deals, portfolio, mine, open, open
   const regularCount = due.length - reactivations.length;
   const focus = [
     regularCount ? "Acompanhar " + plural(regularCount, "retorno", "retornos") : "",
-    reactivations.length ? "retomar " + plural(reactivations.length, "ex-cliente", "ex-clientes") : "",
+    reactivations.length + reactivation.items.length ? "acompanhar " + plural(reactivations.length + reactivation.items.length, "reativação", "reativações") : "",
   ].filter(Boolean).join(" e ");
   const handoffs = state.handoffs.filter((handoff) => handoff.date === day && (!mine || handoff.lead === state.me) &&
     state.deals.some((deal) => deal.id === handoff.deal && !deal.archivedAt));
   const cards = [
-    { icon: Target, label: "Ações do dia", value: appointments.length + handoffs.length },
+    { icon: Target, label: "Ações do dia", value: appointments.length + handoffs.length + reactivation.items.filter(item=>item.due===day).length },
     { icon: Handshake, label: "Oportunidades ativas", value: deals.length },
     { icon: History, label: "Follow-ups do dia", value: appointments.length },
     { icon: CircleAlert, label: "Retornos vencidos", value: late.length },
@@ -91,7 +94,7 @@ export function CommercialToday({ state, day, deals, portfolio, mine, open, open
     <AccentSurface variant="wave" className="p06-focus">
       <Target size={42} aria-hidden="true" />
       <div><p className="eyebrow">Foco do dia</p><h2>{focus ? focus[0].toUpperCase() + focus.slice(1) + "." : "Nenhum retorno pendente nesta data."}</h2>
-        {due.length > 0 && <button type="button" className="operation-action" onClick={() => showQueue("Pendentes")}>Abrir fila de retornos <ArrowRight size={16} /></button>}
+        {(due.length > 0 || reactivation.items.length>0) && <button type="button" className="operation-action" onClick={() => showQueue("Pendentes")}>Abrir fila de retornos <ArrowRight size={16} /></button>}
       </div>
     </AccentSurface>
     <section className="p06-agenda p06-panel" data-eba-surface="soft-light">
@@ -102,7 +105,8 @@ export function CommercialToday({ state, day, deals, portfolio, mine, open, open
           <button type="button" className="p06-list-button" onClick={() => open(deal)}><strong>{dealName(state, deal)}</strong><span>{deal.next}</span></button></li>)}
         {handoffs.map((handoff) => <li key={handoff.deal}><small>Sem horário</small>
           <button type="button" className="p06-list-button" onClick={() => openRecord(handoff.deal)}><strong>{handoff.first}</strong><span>Passagem para atendimento</span></button></li>)}
-      </ul> : <p>Nenhum compromisso para este dia.</p>}
+      </ul> : !reactivation.items.length && <p>Nenhum compromisso para este dia.</p>}
+      <ReactivationAgenda {...reactivation} day={day} />
     </section>
     <div className="p06-today-metrics p06-metrics">
       {cards.map(({ icon: Icon, label, value }) => <article className="p06-panel p06-metric" data-eba-surface="soft-light" key={label}>

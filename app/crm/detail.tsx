@@ -1,3 +1,4 @@
+import { ReactivationLinks } from "./p07-page";
 import { ContextPanel } from "../projetos/context-panel";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ArrowUpRight, Building2, CalendarDays, ChevronDown, Pencil, Phone } from "lucide-react";
@@ -221,6 +222,7 @@ export function Detail({
             <p>Nenhum contato vinculado.</p>
           )}
         </section>
+        {!d.archivedAt && <ReactivationLinks key={d.id} deal={d.id} />}
         {!d.archivedAt && <ContextPanel record={{kind:"deal",id:d.id,scope:""}}/>}
         <ActivityHistory key={d.id + (event || "")} deal={d} state={s} event={event} />
         {canEdit && (

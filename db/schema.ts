@@ -706,3 +706,66 @@ export const projectActionOrigins = sqliteTable("project_action_origins", {
   index("project_action_origins_source").on(t.sourceKind, t.sourceScope, t.source),
   index("project_action_origins_experiment").on(t.kind, t.id),
 ]);
+
+export const reactivationProfiles = sqliteTable("crm_reactivation_profiles", {
+  company: text().primaryKey().notNull().references(() => crmAccounts.company),
+  previousDeal: text().notNull().references(() => crmDeals.id),
+  contact: text().notNull().references(() => crmContacts.id),
+  ended: text().notNull(),
+  reason: text().notNull(),
+  priority: text().notNull(),
+  channels: text().notNull(),
+  permission: text().notNull(),
+  evidence: text().notNull(),
+  author: text().notNull().references(() => crmMembers.id),
+  updated: text().notNull(),
+  revision: integer().notNull(),
+});
+
+export const reactivationDrafts = sqliteTable("crm_reactivation_drafts", {
+  id: text().primaryKey().notNull(),
+  owner: text().notNull().references(() => crmMembers.id),
+  document: text().notNull(),
+  revision: integer().notNull(),
+});
+
+export const reactivationRuns = sqliteTable("crm_reactivation_runs", {
+  id: text().primaryKey().notNull(),
+  company: text().notNull().references(() => crmAccounts.company),
+  contact: text().notNull().references(() => crmContacts.id),
+  owner: text().notNull().references(() => crmMembers.id),
+  program: text().notNull(),
+  status: text().notNull(),
+  step: integer().notNull(),
+  revision: integer().notNull(),
+  started: text().notNull(),
+  updated: text().notNull(),
+}, (t) => [uniqueIndex("crm_reactivation_live").on(t.company).where(sql`status IN ('active','paused')`),
+  index("crm_reactivation_company").on(t.company, t.updated, t.id)]);
+
+export const reactivationOccurrences = sqliteTable("crm_reactivation_occurrences", {
+  run: text().notNull().references(() => reactivationRuns.id),
+  step: integer().notNull(),
+  due: text().notNull(),
+  status: text().notNull(),
+}, (t) => [primaryKey({ columns: [t.run, t.step] }),
+  uniqueIndex("crm_reactivation_current_step").on(t.run).where(sql`status='pending'`),
+  index("crm_reactivation_due").on(t.status, t.due)]);
+
+export const reactivationEvents = sqliteTable("crm_reactivation_events", {
+  id: text().primaryKey().notNull(),
+  company: text().notNull().references(() => crmAccounts.company),
+  run: text().references(() => reactivationRuns.id),
+  author: text().notNull().references(() => crmMembers.id),
+  at: text().notNull(),
+  kind: text().notNull(),
+  document: text().notNull(),
+  fingerprint: text().notNull(),
+}, (t) => [index("crm_reactivation_history").on(t.run, t.at, t.id)]);
+
+export const reactivationLinks = sqliteTable("crm_reactivation_links", {
+  run: text().primaryKey().notNull().references(() => reactivationRuns.id),
+  deal: text().notNull().references(() => crmDeals.id),
+  author: text().notNull().references(() => crmMembers.id),
+  at: text().notNull(),
+}, (t) => [index("crm_reactivation_deal").on(t.deal)]);
