@@ -31,7 +31,7 @@ function JourneyCard({ deal, state, day, busy, open, schedule, move, drag, endDr
   const initials = owner.split(/\s+/).map((word) => word[0]).slice(0, 2).join("").toUpperCase();
   const estimate = toMoneyCents(deal.estimate || "");
   const limit = state.idleDays?.[originGroup(deal.source)] ?? state.idleDays?.[""] ?? 14;
-  return <article className="journey-card" data-eba-surface="soft-light" aria-busy={busy || undefined}>
+  return <article className="journey-card" data-eba-surface="standard" aria-busy={busy || undefined}>
     <header>
       <h4><button className="deal-link" id={"journey-deal-" + deal.id} onClick={() => open(deal)}>{name}</button></h4>
       <span className="journey-grip" title="Arraste para mover" aria-hidden="true" draggable={!busy}

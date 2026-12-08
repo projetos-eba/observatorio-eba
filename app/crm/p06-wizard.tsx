@@ -7,7 +7,7 @@ import { readFormDraft, storeFormDraft } from "../workspace/drafts";
 import { type State, dateLabel, money, stages } from "./model";
 import { PhoneField } from "./phone-field";
 import { normalizePhone } from "./phone";
-import { blankDetails, criteria, defaultNeeds, objectives, starterTemplates, toMoneyCents, type CommercialDetails, type CommercialDraft, type CommercialItem, type CommercialTemplate, type DraftListItem } from "./p06-model";
+import { blankDetails, criteria, defaultNeeds, deliverableSuggestions, objectives, starterTemplates, toMoneyCents, type CommercialDetails, type CommercialDraft, type CommercialItem, type CommercialTemplate, type DraftListItem } from "./p06-model";
 
 export type CommercialMenu = { drafts: DraftListItem[]; templates: CommercialTemplate[]; canManage: boolean; canva: boolean };
 const steps = ["Oportunidade", "Necessidade", "Proposta", "Próximos passos"] as const;
@@ -85,19 +85,21 @@ function validate(phase: number, d: CommercialDraft, state: State) {
   return null;
 }
 
-function ListEditor({ items, update, checklist = false }: {
-  items: CommercialItem[]; update: (items: CommercialItem[]) => void; checklist?: boolean;
+function ListEditor({ items, update, checklist = false, suggestions = [] }: {
+  items: CommercialItem[]; update: (items: CommercialItem[]) => void; checklist?: boolean; suggestions?: string[];
 }) {
   const [editable, setEditable] = useState(false);
   const editRef = useRef<HTMLInputElement>(null);
+  const lastCheck = useRef<HTMLInputElement>(null);
   const edit = (id: string, change: Partial<CommercialItem>) => update(items.map((item) => item.id === id ? { ...item, ...change } : item));
   return <section className="p06-panel" data-eba-surface="soft-light">
     <header className="p06-panel-heading"><h3>{checklist ? <ListChecks /> : <Layers3 />} {checklist ? "Checklist de próximos passos" : "Entregáveis do serviço"}</h3>
       <button className="crm-secondary p06-small" type="button" aria-pressed={editable} onClick={() => setEditable(!editable)}><Pencil size={15} />{editable ? "Concluir edição" : "Editar itens"}</button>
     </header>
+    {!checklist && <p className="p06-deliverable-help">Marque os entregáveis que entrarão na proposta.</p>}
     <ul className="p06-checklist">
       {items.map((item, i) => <li key={item.id}>
-        <input type="checkbox" aria-label={item.label || "Selecionar item " + (i + 1)} checked={item.checked}
+        <input type="checkbox" ref={i === items.length - 1 ? lastCheck : undefined} aria-label={item.label || "Selecionar item " + (i + 1)} checked={item.checked}
           onChange={(event) => edit(item.id, { checked: event.target.checked })} />
         {editable ? <input ref={i === items.length - 1 ? editRef : undefined} type="text" maxLength={240} aria-label={"Nome do item " + (i + 1)}
           value={item.label} onChange={(event) => edit(item.id, { label: event.target.value, customized: true })} /> :
@@ -107,11 +109,20 @@ function ListEditor({ items, update, checklist = false }: {
       </li>)}
     </ul>
     {!items.length && <p>Adicione {checklist ? "um próximo passo" : "um entregável"} para este escopo.</p>}
+    {!checklist && items.length < 32 && suggestions.length > 0 && <details className="p06-disclosure p06-deliverable-suggestions">
+      <summary>Sugestões deste escopo <ChevronDown size={17} /></summary>
+      <ul>{suggestions.map((label) => <li key={label}>
+        <button type="button" className="crm-secondary" aria-label={"Adicionar " + label} onClick={() => {
+          update([...items, freshItem(label, true, true)]);
+          requestAnimationFrame(() => lastCheck.current?.focus());
+        }}><Plus size={16} /> {label}</button>
+      </li>)}</ul>
+    </details>}
     {items.length < 32 && (!checklist || editable) && <button type="button" className="crm-secondary p06-add" onClick={() => {
       update([...items, freshItem("", !checklist, true)]);
       setEditable(true);
       requestAnimationFrame(() => editRef.current?.focus());
-    }}><Plus size={16} /> {checklist ? "Adicionar passo" : "Adicionar entregável"}</button>}
+    }}><Plus size={16} /> {checklist ? "Adicionar passo" : "Adicionar entregável personalizado"}</button>}
   </section>;
 }
 
@@ -318,6 +329,7 @@ export function OpportunityWizard({ state, resume, menu, close, saved }: {
   const scopeOptions = templates.map((item, i) => ({ value: item.scope, label: item.scope, icon: scopeIcons[i % scopeIcons.length] }));
 
   const deliveries = b.deliveries[f.service];
+  const serviceTemplate = templateFor(templates, f.service);
   const estimate = toMoneyCents(b.estimate);
   const contact = state.contacts.find((item) => item.id === f.contact);
   const currentStepLabel = descriptions[d.step];
@@ -406,7 +418,11 @@ export function OpportunityWizard({ state, resume, menu, close, saved }: {
               </div>}
             </section>
             <div className="p06-split">
-              <ListEditor items={deliveries?.items ?? []} update={(items) => detail("deliveries", { ...b.deliveries, [f.service]: { ...deliveries, version: deliveries?.version ?? 0, items } })} />
+              <ListEditor key={f.service} items={deliveries?.items ?? []} suggestions={deliverableSuggestions(f.service, serviceTemplate, deliveries)}
+                update={(items) => detail("deliveries", { ...b.deliveries, [f.service]: {
+                  ...(deliveries ?? { version: serviceTemplate?.version ?? 0, model: serviceTemplate?.model, preview: serviceTemplate?.preview }),
+                  items,
+                } })} />
               <section className="p06-panel p06-template" data-eba-surface="soft-light"><h3><FileText /> Template da proposta</h3>
                 <div className="p06-cover" style={deliveries?.preview ? { backgroundImage: `url(${JSON.stringify(deliveries.preview)})` } : undefined}><span>HUB EBA</span><strong>Proposta comercial</strong><small>{f.service}</small></div>
                 {deliveries?.model ? <a href={deliveries.model} target="_blank" rel="noreferrer" className="crm-secondary"><Link2 size={16} /> Abrir modelo no Canva</a> : <p>Configure um modelo para este escopo em Templates e critérios.</p>}

@@ -81,6 +81,11 @@
 .p06-checklist li, .p06-evidence li { display: flex; align-items: center; gap: .55rem; padding: .4rem 0; border-top: 1px solid var(--eba-color-border); }
 .p06-checklist li > span { overflow-wrap: anywhere; }
 .p06-checklist li > input:not([type=checkbox]) { flex: 1; }
+.p06-deliverable-help { font-size: .85rem; }
+.p06-deliverable-suggestions { margin-top: .6rem; }
+.p06-deliverable-suggestions ul { display: grid; gap: .35rem; list-style: none; padding: 0; margin: 0; }
+.p06-deliverable-suggestions .crm-secondary { width: 100%; text-align: start; justify-content: flex-start; overflow-wrap: anywhere; }
+.p06-deliverable-suggestions button svg { flex: none; }
 .p06-done { text-decoration: line-through; color: var(--eba-color-muted); }
 .p06-evidence li { justify-content: space-between; }
 .p06-evidence small { display: block; font-size: .8rem; overflow-wrap: anywhere; }

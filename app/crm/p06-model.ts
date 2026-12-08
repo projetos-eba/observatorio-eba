@@ -61,6 +61,29 @@ export const starterTemplates: CommercialTemplate[] = [
   ["Projeto completo", ["Diagnóstico inicial", "Planejamento da execução", "Produção e implantação", "Acompanhamento de resultados"]],
 ].map(([scope, labels]) => ({ scope: scope as string, labels: labels as string[], version: 0, model: "", preview: "" }));
 
+const optionalDeliverables = new Map([
+  ["conteudo", ["Guia de tom de voz", "Roteiros para vídeos curtos", "Biblioteca de pautas"]],
+  ["performance", ["Plano de testes A/B", "Painel de indicadores", "Revisão do rastreamento de conversões"]],
+  ["estrategia", ["Análise de concorrentes", "Oficina de posicionamento", "Plano de indicadores"]],
+  ["estrutura digital", ["Mapa de navegação", "Configuração de mensuração", "Checklist de publicação"]],
+  ["projeto completo", ["Cronograma de marcos", "Guia de operação para a equipe", "Sessão de treinamento e repasse"]],
+]);
+
+export function deliverableSuggestions(
+  scope: string,
+  template: CommercialTemplate | undefined,
+  edition: CommercialDetails["deliveries"][string] | undefined,
+) {
+  const standard = !edition || edition.version === template?.version ? template?.labels ?? [] : [];
+  const known = new Set(edition?.items.map((item) => normalize(item.label)));
+  return [...standard, ...(optionalDeliverables.get(normalize(scope)) ?? [])].filter((label) => {
+    const key = normalize(label);
+    if (known.has(key)) return false;
+    known.add(key);
+    return true;
+  });
+}
+
 export const interactionSchema = z.object({
   happened: crmDay, participants: z.array(text(240)).max(12),
   result: z.enum(["Avançou", "Neutro", "Recusou", "Pendente"]),
