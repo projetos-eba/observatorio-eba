@@ -52,6 +52,7 @@ function formatCents(v: number | null | undefined) {
 export function CrmForm({
   action,
   deal,
+  scheduleDate,
   state,
   close,
   saved,
@@ -59,6 +60,7 @@ export function CrmForm({
 }: {
   action: FormKind;
   deal?: Deal;
+  scheduleDate?: string;
   state: State;
   close: () => void;
   saved: (id: string) => Promise<void>;
@@ -94,7 +96,7 @@ export function CrmForm({
     monthly: formatCents(deal?.monthly),
     once: formatCents(deal?.once),
     next: action === "return" ? "" : deal?.next || "",
-    due: action === "return" ? "" : deal?.due || "",
+    due: action === "return" ? "" : scheduleDate || deal?.due || "",
     kind: "Reunião",
     proof: "",
     title: deal?.details?.title || "",
@@ -420,7 +422,7 @@ export function CrmForm({
                 "Etapa",
                 stages.map((x) => ({ id: x, name: x })),
               )}
-              {f.stage !== deal?.stage && <div className="cw p06-panel p06-stack">
+              {f.stage !== deal?.stage && <div className="cw p06-panel p06-stack" data-eba-surface="soft-light">
                 <p>{criteria[f.stage as keyof typeof criteria]}</p>
                 {input("proof", "Evidência da etapa e motivo de salto, quando houver", { required: true, multiline: true })}
               </div>}
@@ -441,7 +443,7 @@ export function CrmForm({
           )}
           {action === "contact" && people}
           {action === "return" && <>
-            <div className="cw p06-panel">
+            <div className="cw p06-panel" data-eba-surface="soft-light">
               <p><strong>{deal?.title || state.companies.find((item) => item.id === deal?.company)?.name || "Oportunidade"}</strong></p>
               <p className="p06-help">{deal?.service} · {deal?.stage}</p>
               <SelectionCards compact legend="Tipo de interação" items={interactionKinds} value={f.kind} onChange={(kind) => change("kind", kind)} />

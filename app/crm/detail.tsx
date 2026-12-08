@@ -148,19 +148,19 @@ export function Detail({
           {facts([["Data do retorno", dateLabel(d.due)], ["Responsável", memberName(s, d.owner)]])}
         </section>
         {d.details && <>
-          <section className="p06-panel p06-stack"><h3>Checklist de próximos passos</h3>
+          <section className="p06-panel p06-stack" data-eba-surface="soft-light"><h3>Checklist de próximos passos</h3>
             <ul className="p06-checklist">{d.details.checklist.map((item) => <li key={item.id}><label className="p06-checkbox">
               <input type="checkbox" checked={item.checked} disabled={!canEdit || savingChecklist} onChange={(event) => void toggleChecklist(item.id, event.target.checked)} />
               <span className={item.checked ? "p06-done" : ""}>{item.label || "Item sem título"}</span></label></li>)}</ul>
             {d.details.notes && <p>{d.details.notes}</p>}
             {checklistError && <p role="alert">{checklistError}</p>}
           </section>
-          <section className="p06-panel"><h3>Diagnóstico comercial</h3>
+          <section className="p06-panel" data-eba-surface="soft-light"><h3>Diagnóstico comercial</h3>
             <div className="p06-tags">{d.details.needs.map((value) => <span className="p06-tag" key={value}>{value}</span>)}</div>
             {facts([["Objetivo", d.details.objective], ["Cenário atual", d.details.scenario], ["Resultado esperado", d.details.outcome]])}
             {d.details.extra && <details className="p06-disclosure"><summary>Informações complementares</summary><p>{d.details.extra}</p></details>}
           </section>
-          <section className="p06-panel"><h3>Proposta</h3>
+          <section className="p06-panel" data-eba-surface="soft-light"><h3>Proposta</h3>
             {d.details.summary && <p>{d.details.summary}</p>}
             {(d.details.deliveries[d.service]?.items ?? []).filter((item) => item.checked).map((item) => <p key={item.id}>• {item.label}</p>)}
             {facts([["Recorrência", d.details.recurrence], ["Prazo inicial", d.details.deliveryTime], ["Condições", d.details.payment]])}

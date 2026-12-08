@@ -2,6 +2,12 @@
 
 O CRM mantém o cadastro e os vínculos existentes. Nova oportunidade usa as etapas Oportunidade, Necessidade, Proposta e Próximos passos. Um rascunho pertence ao autor. A publicação usa o mesmo ID e grava ficha, detalhes e histórico na mesma transação. A revisão de cada gravação impede que uma edição mais antiga sobrescreva a nova.
 
+## Rotina e navegação
+
+Hoje apresenta agenda, prioridades, follow-ups e receita recorrente em aberto. O seletor de dia recorta os compromissos. A receita em aberto soma mensalidades das oportunidades vigentes visíveis e apresenta os valores pontuais em separado.
+
+O Funil Comercial reúne o Kanban atual e a leitura histórica. Origem operacional, busca, responsável, próximo passo e mensalidade filtram o quadro e a lista. Período e origem histórica recortam a saúde do funil. Os links legados de Jornada continuam abrindo o mesmo quadro ou registro.
+
 ## Funil e evidências
 
 - Cada transição usa a primeira entrada comprovada de cada oportunidade na etapa, com a janela inclusiva em America/Sao_Paulo. O relatório considera os eventos até o fim da janela e atribui a origem registrada no evento. Para eventos anteriores à migração, usa a origem disponível na ficha.

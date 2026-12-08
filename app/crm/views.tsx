@@ -67,11 +67,12 @@ export function Queue({
   open,
   follow,
   filtered,
+  day = today(),
 }: {
   follow: (d: Deal) => void;
   filtered: boolean;
+  day?: string;
 } & ViewProps) {
-  const day = today();
   if (!list.length)
     return (
       <div className="crm-empty">

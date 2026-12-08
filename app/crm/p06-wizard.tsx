@@ -2,10 +2,9 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, BarChart3, Building2, CalendarDays, Check, ChevronDown, CircleHelp, ClipboardList, Coins, FileText, Handshake, Layers3, Link2, ListChecks, Megaphone, Pencil, Plus, Rocket, Target, Trash2 } from "lucide-react";
-import { AccentSurface } from "../workspace/accent-surface";
 import { FormHeading, FormSteps, SelectionCards, useWorkspaceDialog } from "../workspace/form-patterns";
 import { readFormDraft, storeFormDraft } from "../workspace/drafts";
-import { type State, money, stages } from "./model";
+import { type State, dateLabel, money, stages } from "./model";
 import { PhoneField } from "./phone-field";
 import { normalizePhone } from "./phone";
 import { blankDetails, criteria, defaultNeeds, objectives, starterTemplates, toMoneyCents, type CommercialDetails, type CommercialDraft, type CommercialItem, type CommercialTemplate, type DraftListItem } from "./p06-model";
@@ -60,6 +59,7 @@ function validate(phase: number, d: CommercialDraft, state: State) {
     if (!f.service.trim()) return ["service", "Selecione um serviço ou escopo."];
     if (!f.source) return ["source", "Selecione a origem da oportunidade."];
     if (!f.contact && (f.phone || f.email) && !f.name.trim()) return ["name", "Informe o nome do contato."];
+    if (!f.contact && f.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email)) return ["email", "Confira o e-mail do contato."];
     if (!f.contact && normalizePhone(f.phone) === null) return ["phone", "Confira o telefone e o DDI."];
     const reachable = state.contacts.some((item) => item.id === f.contact && (item.email || item.phone));
     const knownCompany = !!state.companies.find((company) => company.name === f.company);
@@ -91,7 +91,7 @@ function ListEditor({ items, update, checklist = false }: {
   const [editable, setEditable] = useState(false);
   const editRef = useRef<HTMLInputElement>(null);
   const edit = (id: string, change: Partial<CommercialItem>) => update(items.map((item) => item.id === id ? { ...item, ...change } : item));
-  return <section className="p06-panel">
+  return <section className="p06-panel" data-eba-surface="soft-light">
     <header className="p06-panel-heading"><h3>{checklist ? <ListChecks /> : <Layers3 />} {checklist ? "Checklist de próximos passos" : "Entregáveis do serviço"}</h3>
       <button className="crm-secondary p06-small" type="button" aria-pressed={editable} onClick={() => setEditable(!editable)}><Pencil size={15} />{editable ? "Concluir edição" : "Editar itens"}</button>
     </header>
@@ -130,6 +130,7 @@ export function OpportunityWizard({ state, resume, menu, close, saved }: {
   const [unavailable, setUnavailable] = useState(false);
   const [customNeed, setCustomNeed] = useState("");
   const [changing, setChanging] = useState("");
+  const [changingScope, setChangingScope] = useState(false);
   const [includeEdits, setIncludeEdits] = useState(true);
   const [canvaConfirm, setCanvaConfirm] = useState(false);
   const [canvaMessage, setCanvaMessage] = useState("");
@@ -213,17 +214,23 @@ export function OpportunityWizard({ state, resume, menu, close, saved }: {
     if (await flush()) close();
     else setBusy(false);
   }
+  function focusIssue(field: string) {
+    const input = dialog.current?.querySelector<HTMLElement>('[data-crm-field="' + field + '"]');
+    for (let parent = input?.parentElement; parent && parent !== dialog.current; parent = parent.parentElement) {
+      if (parent instanceof HTMLDetailsElement) parent.open = true;
+    }
+    input?.focus();
+  }
   async function go(step: number, check = true) {
     const problem = check && validate(snapshot.current.step, snapshot.current, state);
     if (problem) {
       setError(problem[1]);
-      const input = dialog.current?.querySelector<HTMLElement>('[data-crm-field="' + problem[0] + '"]');
-      const fold = input?.closest("details");
-      if (fold) fold.open = true;
-      input?.focus();
+      focusIssue(problem[0]);
       return;
     }
     const previous = snapshot.current.step;
+    setChanging("");
+    setChangingScope(false);
     replace({ ...snapshot.current, step });
     setBusy(true);
     if (!(await flush())) {
@@ -241,7 +248,7 @@ export function OpportunityWizard({ state, resume, menu, close, saved }: {
       if (!problem) continue;
       if (d.step !== i) await go(i, false);
       setError(problem[1]);
-      requestAnimationFrame(() => dialog.current?.querySelector<HTMLElement>('[data-crm-field="' + problem[0] + '"]')?.focus());
+      requestAnimationFrame(() => focusIssue(problem[0]));
       return;
     }
     setBusy(true);
@@ -314,17 +321,22 @@ export function OpportunityWizard({ state, resume, menu, close, saved }: {
   const estimate = toMoneyCents(b.estimate);
   const contact = state.contacts.find((item) => item.id === f.contact);
   const currentStepLabel = descriptions[d.step];
-  const closeAction = () => { if (canvaConfirm) setCanvaConfirm(false); else if (changing) setChanging(""); else void exit(); };
+  const commercialSummary = [
+    estimate != null && !Number.isNaN(estimate) ? money(estimate) : "",
+    b.closing ? dateLabel(b.closing) : "",
+    b.priority !== "Média" ? "Prioridade " + b.priority.toLowerCase() : "",
+  ].filter(Boolean).join(" · ");
+  const closeAction = () => { if (canvaConfirm) setCanvaConfirm(false); else if (changing) setChanging(""); else if (changingScope) setChangingScope(false); else void exit(); };
 
   return <dialog className="crm-modal p06-wizard" ref={dialog} aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); closeAction(); }}>
-    <AccentSurface variant="wave" className="p06-wizard-top">
+    <div className="p06-wizard-top" data-eba-surface="soft-light">
       <FormHeading id={titleId} icon={Handshake} title="Nova oportunidade" description="Registre uma oportunidade e acompanhe sua jornada comercial." close={closeAction} busy={busy} />
       <span className={"p06-save-status " + status} role="status">
         {status === "saved" ? <><Check size={15} /> Rascunho salvo</> : status === "saving" ? "Salvando rascunho…" : status === "error" ? "Gravação pendente" : ""}
       </span>
-    </AccentSurface>
+    </div>
     {loading ? <p className="p06-wizard-main" role="status">Reabrindo rascunho…</p> : unavailable ?
-      <p className="p06-wizard-main" role="alert">{error}</p> : <form onSubmit={publish} aria-busy={busy}>
+      <p className="p06-wizard-main" role="alert">{error}</p> : <form onSubmit={publish} aria-busy={busy} noValidate>
       <div className="p06-wizard-main">
         <FormSteps title="Progresso do formulário" steps={steps} current={d.step} />
         {d.step > 0 && <div className="p06-summary">
@@ -333,30 +345,35 @@ export function OpportunityWizard({ state, resume, menu, close, saved }: {
         <h2 ref={heading} tabIndex={-1}>{d.step + 1}. {steps[d.step]}</h2>
         <p className="p06-help">{currentStepLabel}</p>
         <fieldset className="p06-step" disabled={busy}>
-          {d.step === 0 && <section className="p06-panel p06-grid">
+          {d.step === 0 && <section className="p06-panel p06-grid" data-eba-surface="soft-light">
             <label className="p06-wide">Cliente <input data-crm-field="company" list={listId} value={f.company} maxLength={240} placeholder="Selecione ou digite o nome da empresa" onChange={(event) => field("company", event.target.value)} />
               <datalist id={listId}>{state.companies.map((item) => <option key={item.id} value={item.name} />)}</datalist>
             </label>
             <label>Título da oportunidade <input data-crm-field="title" required value={b.title} maxLength={160} placeholder="Ex. Campanha de lançamento" onChange={(event) => detail("title", event.target.value)} /></label>
-            <label>Valor estimado (R$) <input data-crm-field="estimate" inputMode="decimal" maxLength={16} value={b.estimate} placeholder="Ex. 12.000,00" onChange={(event) => detail("estimate", event.target.value)} /></label>
             <div className="p06-wide" tabIndex={-1} data-crm-field="service"><SelectionCards legend="Serviço ou escopo" items={scopeOptions} value={f.service} onChange={scopeUpdate} /></div>
             <label>Origem <select aria-label="Origem" data-crm-field="source" required value={f.source} onChange={(event) => field("source", event.target.value)}><option value="">Selecione</option>
               {[...new Set([...(f.source ? [f.source] : []), ...sources])].map((source) => <option key={source}>{source}</option>)}</select></label>
-            <label>Previsão de fechamento <input type="date" value={b.closing} onChange={(event) => detail("closing", event.target.value)} /></label>
-            <div className="p06-wide"><SelectionCards compact legend="Prioridade" items={[{ value: "Baixa", label: "Baixa", icon: BarChart3 }, { value: "Média", label: "Média", icon: BarChart3 }, { value: "Alta", label: "Alta", icon: BarChart3 }]} value={b.priority} onChange={(value) => detail("priority", value as CommercialDetails["priority"])} /></div>
             <details className="p06-wide p06-disclosure"><summary>Contato e canal de entrada <ChevronDown size={17} /></summary>
               <div className="p06-grid">
                 {state.contacts.length > 0 && <label className="p06-wide">Contato principal <select value={f.contact} onChange={(event) => field("contact", event.target.value)}><option value="">Informar contato novo</option>
                   {state.contacts.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.email || item.phone || "Canal a definir"}</option>)}</select></label>}
                 {!f.contact && <><label>Nome do contato <input data-crm-field="name" value={f.name} onChange={(event) => field("name", event.target.value)} maxLength={240} /></label>
-                  <label>E-mail <input type="email" value={f.email} onChange={(event) => field("email", event.target.value)} maxLength={254} /></label>
+                  <label>E-mail <input data-crm-field="email" type="email" value={f.email} onChange={(event) => field("email", event.target.value)} maxLength={254} /></label>
                   <div data-crm-field="phone" tabIndex={-1}><PhoneField initial={f.phone} onChange={(value) => field("phone", value)} /></div></>}
                 <label className="p06-wide">Como entrar em contato <input data-crm-field="channel" value={f.channel} maxLength={800} placeholder="Ex. Indicação com retorno pelo formulário do site" onChange={(event) => field("channel", event.target.value)} /></label>
               </div>
             </details>
+            <details className="p06-wide p06-disclosure">
+              <summary><span>Dados comerciais {commercialSummary && <small>{commercialSummary}</small>}</span><ChevronDown size={17} /></summary>
+              <div className="p06-grid">
+            <label>Valor estimado (R$) <input data-crm-field="estimate" inputMode="decimal" maxLength={16} value={b.estimate} placeholder="Ex. 12.000,00" onChange={(event) => detail("estimate", event.target.value)} /></label>
+            <label>Previsão de fechamento <input type="date" value={b.closing} onChange={(event) => detail("closing", event.target.value)} /></label>
+                <div className="p06-wide"><SelectionCards compact legend="Prioridade" items={[{ value: "Baixa", label: "Baixa", icon: BarChart3 }, { value: "Média", label: "Média", icon: BarChart3 }, { value: "Alta", label: "Alta", icon: BarChart3 }]} value={b.priority} onChange={(value) => detail("priority", value as CommercialDetails["priority"])} /></div>
+              </div>
+            </details>
           </section>}
           {d.step === 1 && <>
-            <section className="p06-panel p06-grid">
+            <section className="p06-panel p06-grid" data-eba-surface="soft-light">
               <h3 className="p06-wide"><Target /> Diagnóstico comercial</h3>
               <div className="p06-wide" data-crm-field="needs" tabIndex={-1}>
                 <p>Principais necessidades</p>
@@ -372,22 +389,25 @@ export function OpportunityWizard({ state, resume, menu, close, saved }: {
               <label>Cenário ou problema atual <textarea data-crm-field="scenario" required rows={4} maxLength={2500} value={b.scenario} onChange={(event) => detail("scenario", event.target.value)} /></label>
               <label>Resultado esperado <textarea data-crm-field="outcome" required rows={4} value={b.outcome} maxLength={2500} onChange={(event) => detail("outcome", event.target.value)} /></label>
             </section>
-            <details className="p06-panel p06-disclosure"><summary><CircleHelp size={17} /> Informações complementares <ChevronDown size={17} /></summary>
+            <details className="p06-panel p06-disclosure" data-eba-surface="soft-light"><summary><CircleHelp size={17} /> Informações complementares <ChevronDown size={17} /></summary>
               <label>Observações do diagnóstico <textarea rows={3} maxLength={2500} value={b.extra} onChange={(event) => detail("extra", event.target.value)} /></label></details>
           </>}
           {d.step === 2 && <>
-            <section className="p06-panel"><h3><Layers3 /> Escopo da proposta</h3>
-              <SelectionCards legend="Confirme o escopo" items={scopeOptions} value={f.service} onChange={scopeUpdate} />
+            <section className="p06-panel" data-eba-surface="soft-light"><div className="p06-panel-heading"><h3><Layers3 /> {f.service || "Escopo da proposta"}</h3>
+                <button className="crm-secondary" type="button" aria-expanded={changingScope} onClick={() => {
+                  setChangingScope(!changingScope); setChanging("");
+                }}>{changingScope ? "Fechar seleção" : "Alterar escopo"}</button></div>
+              {(changingScope || !f.service) && <SelectionCards legend="Escolha o escopo" items={scopeOptions} value={f.service} onChange={scopeUpdate} />}
               {changing && <div className="p06-confirm" role="group" aria-label="Confirmar troca de escopo">
                 <p>Trocar para <strong>{changing}</strong> e carregar os entregáveis desse escopo?</p>
                 <label className="p06-checkbox"><input type="checkbox" checked={includeEdits} onChange={(event) => setIncludeEdits(event.target.checked)} /> Levar itens editados e complementares</label>
                 <div className="p06-inline"><button type="button" className="crm-secondary" onClick={() => setChanging("")}>Cancelar troca</button>
-                  <button type="button" className="crm-primary" onClick={() => { replace(applyScope(snapshot.current, changing, templateFor(templates, changing), includeEdits)); setChanging(""); }}>Confirmar escopo</button></div>
+                  <button type="button" className="crm-primary" onClick={() => { replace(applyScope(snapshot.current, changing, templateFor(templates, changing), includeEdits)); setChanging(""); setChangingScope(false); }}>Confirmar escopo</button></div>
               </div>}
             </section>
             <div className="p06-split">
               <ListEditor items={deliveries?.items ?? []} update={(items) => detail("deliveries", { ...b.deliveries, [f.service]: { ...deliveries, version: deliveries?.version ?? 0, items } })} />
-              <section className="p06-panel p06-template"><h3><FileText /> Template da proposta</h3>
+              <section className="p06-panel p06-template" data-eba-surface="soft-light"><h3><FileText /> Template da proposta</h3>
                 <div className="p06-cover" style={deliveries?.preview ? { backgroundImage: `url(${JSON.stringify(deliveries.preview)})` } : undefined}><span>HUB EBA</span><strong>Proposta comercial</strong><small>{f.service}</small></div>
                 {deliveries?.model ? <a href={deliveries.model} target="_blank" rel="noreferrer" className="crm-secondary"><Link2 size={16} /> Abrir modelo no Canva</a> : <p>Configure um modelo para este escopo em Templates e critérios.</p>}
                 {menu?.canva && deliveries?.model?.includes("/brand/brand-templates/") ? <>
@@ -404,7 +424,7 @@ export function OpportunityWizard({ state, resume, menu, close, saved }: {
                 {b.pdf && <a href={"/api/crm/p06?" + new URLSearchParams({ id, arquivo: b.pdf })} className="operation-action">{b.pdfName}{b.pdfScope !== f.service ? " · Revisar após troca de escopo" : ""}</a>}
               </section>
             </div>
-            <section className="p06-panel p06-grid p06-terms"><h3 className="p06-wide"><Coins /> Condições comerciais</h3>
+            <section className="p06-panel p06-grid p06-terms" data-eba-surface="soft-light"><h3 className="p06-wide"><Coins /> Condições comerciais</h3>
               <label>Valor pontual (R$) <input data-crm-field="once" inputMode="decimal" maxLength={16} value={f.once} onChange={(event) => field("once", event.target.value)} /></label>
               <label>Mensalidade (R$) <input data-crm-field="monthly" inputMode="decimal" maxLength={16} value={f.monthly} onChange={(event) => field("monthly", event.target.value)} /></label>
               <label>Recorrência <select value={b.recurrence} onChange={(event) => detail("recurrence", event.target.value)}><option value="">A definir</option><option>Pontual</option><option>Mensal</option><option>Trimestral</option><option>Anual</option><option>Híbrida</option></select></label>
@@ -412,25 +432,29 @@ export function OpportunityWizard({ state, resume, menu, close, saved }: {
               {b.estimate && <button type="button" className="crm-secondary" onClick={() => field(b.recurrence === "Mensal" ? "monthly" : "once", b.estimate)}>Usar valor estimado</button>}
               <label className="p06-wide">Condições de pagamento <textarea rows={2} value={b.payment} maxLength={800} onChange={(event) => detail("payment", event.target.value)} /></label>
             </section>
-            <details className="p06-panel p06-disclosure" open={!!b.summary}><summary><ClipboardList size={17} /> Resumo da proposta <ChevronDown size={17} /></summary>
+            <details className="p06-panel p06-disclosure" data-eba-surface="soft-light" open={!!b.summary}><summary><ClipboardList size={17} /> Resumo da proposta <ChevronDown size={17} /></summary>
               <label>Resumo <textarea rows={3} value={b.summary} maxLength={500} onChange={(event) => detail("summary", event.target.value)} /></label><small>{b.summary.length} / 500</small></details>
-            <details className="p06-panel p06-disclosure"><summary>Link de uma proposta pronta <ChevronDown size={17} /></summary>
+            <details className="p06-panel p06-disclosure" data-eba-surface="soft-light"><summary>Link de uma proposta pronta <ChevronDown size={17} /></summary>
               <label>Link HTTPS <input data-crm-field="proposalUrl" type="url" maxLength={2048} value={f.proposalUrl} onChange={(event) => field("proposalUrl", event.target.value)} /></label></details>
           </>}
           {d.step === 3 && <>
-            <div className="p06-split">
-              <div className="p06-stack"><ListEditor items={b.checklist} update={(items) => detail("checklist", items)} checklist />
-                <section className="p06-panel"><label>Observações (opcional) <textarea rows={3} value={b.notes} maxLength={2500} onChange={(event) => detail("notes", event.target.value)} /></label></section></div>
-              <section className="p06-panel p06-stack">
+            <section className="p06-panel p06-grid" data-eba-surface="soft-light">
+              <h3 className="p06-wide"><CalendarDays /> Acompanhamento da oportunidade</h3>
                 <label>Responsável <select aria-label="Responsável" data-crm-field="owner" value={f.owner} onChange={(event) => field("owner", event.target.value)}>{state.members.filter((item) => state.admin || item.id === state.me).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+                <label>Próxima ação <input data-crm-field="next" required value={f.next} maxLength={2500} onChange={(event) => field("next", event.target.value)} /></label>
+                <label>Data do retorno <input type="date" value={f.due} onChange={(event) => field("due", event.target.value)} /></label>
+              <details className="p06-disclosure p06-wide" open={f.stage !== "Entrada"}>
+                <summary>Etapa comercial · {f.stage}<ChevronDown size={17} /></summary>
                 <label>Etapa comercial <select aria-label="Etapa comercial" value={f.stage} onChange={(event) => field("stage", event.target.value as CommercialDraft["fields"]["stage"])}>{stages.map((stage) => <option key={stage}>{stage}</option>)}</select></label>
                 {f.stage !== "Entrada" && <label>Evidência da etapa <small>{stageProof(f.stage)} Inclua o motivo se for entrar direto nesta etapa.</small>
                   <textarea data-crm-field="proof" maxLength={800} rows={3} value={f.proof} onChange={(event) => field("proof", event.target.value)} /></label>}
-                <label>Próxima ação <input data-crm-field="next" required value={f.next} maxLength={2500} onChange={(event) => field("next", event.target.value)} /></label>
-                <label>Data do retorno <input type="date" value={f.due} onChange={(event) => field("due", event.target.value)} /></label>
-              </section>
-            </div>
-            <section className="p06-panel"><h3><CalendarDays /> Histórico</h3><p className="p06-empty">As interações registradas na oportunidade aparecerão aqui.</p></section>
+              </details>
+            </section>
+            <ListEditor items={b.checklist} update={(items) => detail("checklist", items)} checklist />
+            <details className="p06-panel p06-disclosure" data-eba-surface="soft-light"><summary>Observações e histórico <ChevronDown size={17} /></summary>
+              <label>Observações (opcional) <textarea rows={3} value={b.notes} maxLength={2500} onChange={(event) => detail("notes", event.target.value)} /></label>
+              <p>As interações registradas na oportunidade aparecerão aqui.</p>
+            </details>
           </>}
         </fieldset>
       </div>
