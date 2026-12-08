@@ -32,7 +32,7 @@ export const limits = {
 const text = (limit: number) => z.string().trim().min(1).max(limit);
 const details = z.array(text(limits.entry)).max(limits.entries).default([]);
 const nodeId = z.string().min(1).max(limits.nodeId).regex(/^[\w.-]+$/);
-const mindMap = z.object({
+export const mindMapSchema = z.object({
   nodes: z.array(z.object({ id: nodeId, label: text(limits.nodeLabel) }).strict()).max(limits.nodes),
   edges: z.array(z.object({ from: nodeId, to: nodeId, label: text(limits.edgeLabel).optional() }).strict()).max(limits.edges),
 }).strict().superRefine(({ nodes, edges }, context) => {
@@ -59,7 +59,7 @@ export const knowledgeInput = z.object({
   originalSource: text(limits.source).url().regex(/^https:\/\//i, "Use uma URL HTTPS."),
   quickSummary: text(limits.summary),
   didacticExplanation: text(limits.explanation),
-  mindMap: mindMap.default({ nodes: [], edges: [] }),
+  mindMap: mindMapSchema.default({ nodes: [], edges: [] }),
   steps: details,
   examples: details,
   practicalApplications: details,

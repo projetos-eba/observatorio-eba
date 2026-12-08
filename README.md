@@ -16,6 +16,7 @@ Workspace privado da EBA Aceleradora Digital. A equipe acompanha mídia paga e p
 | Contrato e fundação do segundo cérebro | [P01 · mapa de arquitetura e baseline](docs/p01-fundacao.md) |
 | Design system e formulários | [P02 · decisões e verificação](docs/p02-design-system.md) |
 | Captura, Caixa de entrada e Anotações | [P03 · decisões e verificação](docs/p03-meu-espaco.md) |
+| Biblioteca Visual, estudos e mapa mental | [P08 · Biblioteca Visual](docs/p08-biblioteca.md) |
 | Tipografia, cores e componentes | [Identidade visual](docs/identidade-visual.md) |
 | Revisão de mudanças e merge | [Fluxo no GitHub](docs/publicar-no-github.md) |
 | Migrações, build e deploy de produção | [Cloudflare Pages](docs/cloudflare-pages.md) |

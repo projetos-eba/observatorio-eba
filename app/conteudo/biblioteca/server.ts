@@ -89,7 +89,7 @@ export async function saveMaterial(
   s: Summary,
   data: MaterialData,
   expected: number,
-  claim?: { id: string; updated: string },
+  claim?: { id: string; updated: string } | { draft: { revision: number } },
 ) {
   const searchable = materialSearchText(s, data);
   const serialized = JSON.stringify(data);
@@ -103,10 +103,14 @@ export async function saveMaterial(
       "O texto deste material atingiu o limite. Salve os novos trechos em outro material relacionado.",
       413,
     );
+  const claimSql = !claim ? "" : "draft" in claim
+    ? " AND EXISTS(SELECT 1 FROM library_drafts WHERE member=? AND brand=? AND id=? AND revision=? AND published=0)"
+    : " AND EXISTS(SELECT 1 FROM creative_jobs WHERE id=? AND updated=? AND state='preparing')";
+  const claimArgs = !claim ? [] : "draft" in claim
+    ? [author,brand,s.id,claim.draft.revision] : [claim.id,claim.updated];
   const result = await db
     .prepare(
-      "INSERT OR IGNORE INTO creative_materials(brand,id,version,title,kind,profile,search,data,author,created) SELECT ?,?,?,?,?,?,?,?,?,? WHERE COALESCE((SELECT MAX(version) FROM creative_materials WHERE brand=? AND id=?),0)=?" + (claim ?
-        " AND EXISTS(SELECT 1 FROM creative_jobs WHERE id=? AND updated=? AND state='preparing')" : ""),
+      "INSERT OR IGNORE INTO creative_materials(brand,id,version,title,kind,profile,search,data,author,created) SELECT ?,?,?,?,?,?,?,?,?,? WHERE COALESCE((SELECT MAX(version) FROM creative_materials WHERE brand=? AND id=?),0)=?" + claimSql,
     )
     .bind(
       brand,
@@ -122,13 +126,13 @@ export async function saveMaterial(
       brand,
       s.id,
       expected,
-      ...(claim ? [claim.id, claim.updated] : []),
+      ...claimArgs,
     )
     .run();
   if (!result.meta.changes) {
-    const saved = await material(db, brand, s.id, expected + 1);
+    const saved = await material(db, brand, s.id, expected + 1).catch(() => null);
     if (
-      saved.title !== s.title ||
+      !saved || saved.title !== s.title ||
       saved.kind !== s.kind ||
       saved.profile !== s.profile ||
       Object.entries(data).some(

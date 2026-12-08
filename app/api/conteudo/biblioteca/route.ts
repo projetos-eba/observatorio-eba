@@ -5,7 +5,6 @@ import {
   fold,
   kinds,
   profiles,
-  studyTopics,
   type CatalogItem,
   type MaterialData,
   type Script,
@@ -28,11 +27,25 @@ import {
 import type { Asset } from "../../../conteudo/model";
 import { activeItem, itemArchived, trashEnabled } from "../../../lixeira/server";
 
+import { externalVideo, type RelatedVideo } from "../../../conteudo/biblioteca/video-source";
+import { readProject } from "../../../projetos/server";
+
 export const dynamic = "force-dynamic";
-const catalogColumns = `id,title,kind,profile,version,${reviewStatusColumn} reviewStatus,
+const catalogColumns = `m.id,m.title,m.kind,m.profile,m.version,json_extract(data,'$.topic') topic,
+  coalesce(json_extract(data,'$.study.tags'),json_extract(data,'$.tags'),json_extract(data,'$.knowledge.tags'),'[]') tagJson,${reviewStatusColumn} reviewStatus,
   substr(coalesce(nullif(json_extract(data,'$.note'),''),json_extract(data,'$.segments[0].text'),''),1,720) excerpt,
   CASE WHEN json_type(data,'$.cover')='object' THEN 'cover'
     WHEN json_extract(data,'$.media.mime') LIKE 'image/%' THEN 'image' ELSE '' END preview`;
+type CatalogRow = Omit<CatalogItem,"tags" | "position"> & { tagJson:string; positionJson?:string };
+type RelatedRow = CatalogRow & { sourceUrl: string | null; mime: string | null };
+function catalogItem(row: CatalogRow): CatalogItem {
+  return {
+    id: row.id, title: row.title, kind: row.kind, profile: row.profile, version: row.version,
+    topic: row.topic, reviewStatus: row.reviewStatus, excerpt: row.excerpt, preview: row.preview,
+    tags: JSON.parse(row.tagJson),
+    ...(row.positionJson ? { position: JSON.parse(row.positionJson), readingVersion: row.readingVersion } : {}),
+  };
+}
 export async function GET(req: Request) {
   try {
     const { db, brand, query, session } = await access(req);
@@ -50,16 +63,29 @@ export async function GET(req: Request) {
         idSchema.parse(query.get("id")),
         Number(query.get("versao")) || undefined,
       );
-      const related = await db
-        .prepare(
-          "SELECT " +
-            catalogColumns +
-            " FROM creative_materials m WHERE brand=? AND " +
-            latestRows +
-            " AND (m.id IN (SELECT value FROM json_each(?)) OR EXISTS(SELECT 1 FROM json_each(m.data,'$.related') WHERE value=?)) AND m.id<>? ORDER BY (kind='Estudo'),title LIMIT 40",
-        )
-        .bind(brand, JSON.stringify(item.related), item.id, item.id)
-        .all<CatalogItem>();
+      const directLinks = [...new Set([...item.related,
+        ...Object.values(item.study?.nodeDetails ?? {}).flatMap(node => node.material ? [node.material] : []),
+      ])];
+      const { results: related } = await db.prepare(
+        `SELECT ${catalogColumns}, json_extract(m.data,'$.url') sourceUrl,
+          json_extract(m.data,'$.media.mime') mime
+          FROM creative_materials m WHERE m.brand=? AND ${latestRows} AND ${activeItem("material","m.id","m.brand")}
+          AND (m.id IN (SELECT value FROM json_each(?)) OR EXISTS(SELECT 1 FROM json_each(m.data,'$.related') WHERE value=?))
+          AND m.id<>? ORDER BY (kind='Estudo'),title LIMIT 40`,
+      ).bind(brand, JSON.stringify(directLinks), item.id, item.id)
+        .all<RelatedRow>();
+      let relatedVideo: RelatedVideo | undefined;
+      for (const id of [...directLinks, ...related.filter(row => row.kind === "Vídeo").map(row => row.id)]) {
+        const candidate = related.find(row => row.id === id);
+        if (!candidate || candidate.reviewStatus === "pending_review") continue;
+        const ref = { id, version: candidate.version, title: candidate.title };
+        if (candidate.mime?.startsWith("video/")) {
+          relatedVideo = { ...ref, kind: "stored", cover: candidate.preview === "cover" };
+        } else if (candidate.sourceUrl && externalVideo(candidate.sourceUrl)) {
+          relatedVideo = { ...ref, kind: "external", url: candidate.sourceUrl };
+        }
+        if (relatedVideo) break;
+      }
       const uses = await db
         .prepare(
           "SELECT e.id,e.version,json_extract(e.data,'$.title') title FROM hub_entries e WHERE e.brand=? AND e.kind='edition' AND EXISTS(SELECT 1 FROM json_each(e.data,'$.library') r WHERE json_extract(r.value,'$.id')=? AND json_extract(r.value,'$.version')=?) ORDER BY e.version DESC LIMIT 30",
@@ -76,8 +102,10 @@ export async function GET(req: Request) {
         item,
         archived: await itemArchived(db, { kind: "material", scope: brand, target: item.id }),
         canTrash: session.admin && trashEnabled(),
+        canEditKnowledge: session.admin,
         canReview: session.admin && item.knowledge?.status === "pending_review" && !query.has("versao"),
-        related: related.results,
+        related: related.map(catalogItem),
+        relatedVideo,
         uses: uses.results,
         capture: capture?.state,
       });
@@ -92,25 +120,49 @@ export async function GET(req: Request) {
       .min(1)
       .max(10000)
       .parse(query.get("pagina") || 1);
+    const shelf = query.get("acesso") || "";
+    const collection = idSchema.optional().parse(query.get("colecao") || undefined);
+    const project = idSchema.optional().parse(query.get("projeto") || undefined);
+    if (project) {
+      try { await readProject(session,project,"active"); }
+      catch { throw new LibraryError("Projeto indisponível.",404); }
+    }
+    const bookJoin = shelf === "favoritos" || shelf === "recentes"
+      ? " JOIN workspace_bookmarks b ON b.member=? AND b.kind='material' AND b.scope=m.brand AND b.target=m.id"
+      : "";
+    const readingJoin = shelf === "continuar" || shelf === "depois"
+      ? " JOIN library_reading r ON r.member=? AND r.brand=m.brand AND r.id=m.id"
+      : "";
+    const shelfFilter = {
+      favoritos:" AND b.favorite=1", recentes:" AND b.opened<>''", depois:" AND r.version=0 AND r.later=1",
+      continuar:` AND r.version>0 AND r.completed=0 AND r.position<>'' AND NOT EXISTS(
+        SELECT 1 FROM library_reading newer WHERE newer.member=r.member AND newer.brand=r.brand AND newer.id=r.id AND newer.version>0
+          AND (newer.position<>'' OR newer.completed=1) AND (newer.updated>r.updated OR newer.updated=r.updated AND newer.version>r.version))`,
+    }[shelf] ?? "";
     const filter =
-      " FROM creative_materials m WHERE brand=? AND " +
+      " FROM creative_materials m" + bookJoin + readingJoin + " WHERE m.brand=? AND " +
       latestRows + " AND " + activeItem("material", "m.id", "m.brand") +
-      " AND instr(search,?)>0 AND (?='' OR kind=?) AND (?='' OR profile=? OR profile='Antonio e EBA Web') AND (?='' OR json_extract(data,'$.topic')=?)" +
+      " AND instr(m.search,?)>0 AND (?='' OR m.kind=?) AND (?='' OR m.profile=? OR m.profile='Antonio e EBA Web') AND (?='' OR json_extract(m.data,'$.topic')=?)" +
+      shelfFilter + (collection ? ` AND EXISTS(SELECT 1 FROM library_collection_entries ce JOIN library_collections c ON c.id=ce.collection
+        WHERE c.id=? AND c.member=? AND c.brand=m.brand AND c.archived=0 AND ce.target=m.id)` : "") +
+      (project ? ` AND EXISTS(SELECT 1 FROM project_links pl WHERE pl.project=? AND pl.kind='material' AND pl.scope=m.brand AND pl.target=m.id AND pl.linked=1)` : "") +
       (query.get("disponiveis") === "1" ? ` AND coalesce(${reviewStatusColumn},'')<>'pending_review'` : "");
-    const params = [brand, term, kind, kind, profile, profile, topic, topic];
-    const sort =
+    const params = [...(bookJoin || readingJoin ? [session.id] : []),brand,term,kind,kind,profile,profile,topic,topic,
+      ...(collection ? [collection,session.id] : []),...(project ? [project] : [])];
+    const shelfSort = shelf === "recentes" ? "b.opened DESC,m.id" : readingJoin ? "r.updated DESC,m.id" : "";
+    const sort = shelfSort || (
       query.get("ordem") === "novos"
-        ? "created DESC,title,id"
+        ? "m.created DESC,m.title,m.id"
         : query.get("ordem") === "titulo"
-          ? "title COLLATE NOCASE,id"
+          ? "m.title COLLATE NOCASE,m.id"
           : kind === "Pauta" && !term
-            ? "id,title"
-            : "(lower(id)=?) DESC,(kind IN ('Vídeo','PDF') AND ?='') DESC,(instr(lower(title),?)>0) DESC,title,id";
+            ? "m.id,m.title"
+            : "(lower(m.id)=?) DESC,(m.kind IN ('Vídeo','PDF') AND ?='') DESC,(instr(lower(m.title),?)>0) DESC,m.title,m.id");
     const [rows, count] = await Promise.all([
       db
         .prepare(
           "SELECT " +
-            catalogColumns +
+            catalogColumns + (shelf==="continuar" ? ",r.position positionJson,r.version readingVersion" : "") +
             filter +
             " ORDER BY " +
             sort +
@@ -121,14 +173,14 @@ export async function GET(req: Request) {
           ...(sort.startsWith("(") ? [term, term, term] : []),
           (page - 1) * 24,
         )
-        .all<CatalogItem>(),
+        .all<CatalogRow>(),
       db
         .prepare("SELECT count(*) total" + filter)
         .bind(...params)
         .first<{ total: number }>(),
     ]);
     return reply({
-      items: rows.results,
+      items: rows.results.map(catalogItem),
       total: count?.total || 0,
       next: page * 24 < (count?.total || 0),
     });
@@ -143,7 +195,8 @@ const edit = z.object({
   kind: z.enum(kinds),
   profile: z.union([z.enum(profiles), z.literal("")]),
   byline: z.string().trim().max(240),
-  topic: z.enum(studyTopics).optional(),
+  topic: z.string().trim().max(100).optional(),
+  tags: z.array(z.string().trim().min(1).max(64)).max(30).optional(),
   note: z.string().max(64000),
   url: urlSchema,
   segments: z.array(segmentSchema).max(300).optional(),
@@ -352,7 +405,8 @@ export async function POST(req: Request) {
       note: input.note,
       url: input.url,
       byline: input.byline,
-      topic: input.topic || prior?.topic,
+      topic: input.topic ?? prior?.topic,
+      tags: input.tags ?? prior?.tags,
       segments: input.segments || prior?.segments || [],
       related: input.related || prior?.related || [],
     };
@@ -367,6 +421,7 @@ export async function POST(req: Request) {
         "sourceHash",
         "legacyStatus",
         "knowledge",
+        "study",
       ] as const)
         if (prior[key]) Object.assign(data, { [key]: prior[key] });
     }
