@@ -14,6 +14,8 @@ type Listing = { entries: TrashEntry[]; brands: { id: string; name: string }[]; 
 const timestamp = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
 
 export default function TrashPage() {
+  const [view,setView] = useState("lixeira");
+  const [term,setTerm] = useState("");
   const [kind, setKind] = useState("");
   const [brand, setBrand] = useState("");
   const [page, setPage] = useState(1);
@@ -23,7 +25,7 @@ export default function TrashPage() {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const retry = useRef<{ key: string; command: string } | undefined>(undefined);
-  const query = useWorkspaceQuery<Listing>("/api/lixeira?" + new URLSearchParams({ tipo: kind, marca: brand, pagina: String(page) }), "Não foi possível carregar a Lixeira.");
+  const query = useWorkspaceQuery<Listing>("/api/lixeira?" + new URLSearchParams({ tipo: kind, marca: brand, pagina: String(page), vista:view, q:term }), "Não foi possível carregar a Lixeira.");
 
   const confirm = useWorkspaceQuery<TrashPreview>(selected ? "/api/lixeira?" + new URLSearchParams({
     tipo:selected.kind,marca:selected.scope,id:selected.target,
@@ -73,7 +75,14 @@ export default function TrashPage() {
     {notice && <p role="status">{notice}</p>}
     {query.loading && <p role="status">Carregando a Lixeira…</p>}
     {query.data && <>
+      <div className="trash-actions" role="group" aria-label="Visualização da Lixeira">
+        {(["lixeira","arquivados"] as const).map(option=><button type="button" className="crm-secondary" key={option}
+          aria-pressed={view===option} onClick={()=>{setView(option);setPage(1);setNotice("");setError("");}}>
+          {option==="lixeira" ? "Lixeira" : "Arquivados"}
+        </button>)}
+      </div>
       <div className="delivery-form">
+        <label>Buscar pelo título<input type="search" maxLength={100} value={term} onChange={event=>{setTerm(event.target.value);setPage(1);}}/></label>
         <label>Tipo<select value={kind} onChange={event => { setKind(event.target.value); setPage(1); }}>
           <option value="">Todos os tipos</option>
           {trashKinds.filter(key=>query.data?.admin || personalTrash(key)).map(key => <option key={key} value={key}>{trashLabels[key]}</option>)}
@@ -99,7 +108,7 @@ export default function TrashPage() {
               onClick={()=>void apply(entry,"resume")}>Retomar limpeza</button> : <>
               <button type="button" className="crm-secondary" aria-label={"Restaurar " + entry.title}
                 disabled={!!busy || entry.parentArchived || !query.data?.enabled} onClick={() => void apply(entry,"restore")}>Restaurar</button>
-              {canPurgeKind(entry.kind)&&<button type="button" className="crm-secondary" disabled={!!busy||entry.parentArchived||!query.data?.enabled} onClick={()=>{
+              {view==="lixeira"&&canPurgeKind(entry.kind)&&<button type="button" className="crm-secondary" disabled={!!busy||entry.parentArchived||!query.data?.enabled} onClick={()=>{
                 setError("");confirm.reset();setSelected(entry);dialog.current?.showModal();
               }}>Excluir definitivamente</button>}
             </>}

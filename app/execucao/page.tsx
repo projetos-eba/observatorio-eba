@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { dateLabel, money, today } from "../crm/model";
 import { accessDenied, workspaceError, writeWorkspace, type WorkspaceRequestError } from "../workspace/http";
 import { taskCapturedEvent } from "../workspace/capture";
+import { useRecordOpened } from "../workspace/record-actions";
 import { useWorkspaceQuery } from "../workspace/use-query";
 import { WorkspaceShell } from "../workspace/shell";
 import { taskKinds, taskStatuses, type Delivery, type Option, type Task } from "./model";
@@ -43,6 +44,8 @@ function TaskEditor({ task, data, submit, saving, close }: {
 export default function DeliveryPage() {
   const [month, setMonth] = useState(() => today().slice(0, 7));
   const [client, setClient] = useState(() => typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("cliente") || "");
+  const [overdue] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("vista")==="vencidas");
+  const [directTask] = useState(() => typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("tarefa") || "");
   const [page, setPage] = useState(1);
   const [selected, select] = useState("");
   const [saving, setSaving] = useState(false);
@@ -50,10 +53,17 @@ export default function DeliveryPage() {
   const [notice, setNotice] = useState("");
   const pending = useRef<{ signature: string; id: string } | null>(null);
   const returnToTask = useRef("");
-  const url = "/api/execucao?" + new URLSearchParams({ mes: month, pagina: String(page), ...(client ? { cliente: client } : {}) });
+  const url = "/api/execucao?" + new URLSearchParams({ mes: month, pagina: String(page), ...(overdue ? { vista:"vencidas" } : {}), ...(directTask ? { tarefa: directTask } : client ? { cliente: client } : {}) });
   const query = useWorkspaceQuery<Delivery>(url, "Execução indisponível.");
   const error = writeError || query.error;
   const data = accessDenied(writeError) ? undefined : query.data;
+  const openedTask = directTask && data?.tasks.some(task=>task.id===directTask);
+  useRecordOpened(openedTask ? {kind:"task",scope:"",id:directTask} : undefined);
+  useEffect(()=>{
+    if (!openedTask) return;
+    const target = document.getElementById("tarefa-"+directTask);
+    target?.focus();
+  },[openedTask,directTask]);
   const options = accessDenied(error) ? [] : query.previous?.accounts || [];
   const { loading, refresh } = query;
   useEffect(() => {
@@ -99,6 +109,7 @@ export default function DeliveryPage() {
   const availability = data?.capacity.find((item) => item.owner === data.me)?.available ?? null;
   return <WorkspaceShell current="/execucao" title="Execução">
     <header className="delivery-heading"><h1>Execução</h1><p>Produção, capacidade da equipe e margem dos clientes.</p></header>
+    {(directTask||overdue) && <a className="crm-secondary" href="/execucao">Ver todas as tarefas</a>}
     {error && <p className="crm-error" role="alert">{error.message} {error.status === 401 ?
       <a href="/signin-with-chatgpt?return_to=%2Fexecucao">Entrar</a> :
       <button type="button" onClick={() => { setWriteError(undefined); if (accessDenied(writeError)) query.reset(); else refresh(); }}>Recarregar</button>}</p>}
@@ -123,7 +134,7 @@ export default function DeliveryPage() {
       </details> : <p className="operation-empty">Registre uma venda ganha para iniciar a produção. <a href="/crm?vista=funil">Abrir funil</a></p>}
       <AccentSurface tone="quiet" aria-label="Kanban de produção" className="delivery-kanban" tabIndex={0}>
         {taskStatuses.map((status) => <section className="delivery-panel" key={status}><h2>{status}</h2>
-          {data.tasks.filter((task) => task.status === status).map((task) => <article key={task.id} id={`tarefa-${task.id}`} className="delivery-card">
+          {data.tasks.filter((task) => task.status === status).map((task) => <article key={task.id} id={`tarefa-${task.id}`} tabIndex={directTask===task.id ? -1 : undefined} className="delivery-card">
             <h3>{task.title}</h3><p>{account.get(task.company)} · {task.kind}</p>
             <p>{member.get(task.owner)} · {dateLabel(task.due)}{task.estimate !== null && " · " + hours(task.estimate)}</p>
             {task.deal && <a href={"/crm?" + new URLSearchParams({ ficha: task.deal, vista: "contas" })}>Ver passagem</a>}

@@ -20,6 +20,8 @@ import {
   materialExcerpt,
 } from "./catalog";
 import { useSavedMaterials } from "./board";
+import { RecordActions, useRecordOpened } from "../../workspace/record-actions";
+import { RecordFocusButton } from "../../workspace/record-focus";
 import { SavedMaterialButton } from "./saved-material-button";
 import { AiPanel } from "./ai-panel";
 import { path, useData, type List, type Detail } from "./client";
@@ -253,6 +255,7 @@ export function CreativeLibrary({
     const link = "/conteudo?" + q;
     if (window.location.pathname + window.location.search !== link)
       window.history.pushState(null, "", link);
+    if (id !== focus.id) setFocusedId("");
     setFocus({ id, version, second, page: p, anchor });
     setMode("view");
     combine(false);
@@ -311,6 +314,7 @@ export function CreativeLibrary({
     open({ type: "edition", edit: p ? editionFor(hub, p) : undefined, seed });
   }
   function saved(id: string) {
+    setFocusedId("");
     refresh((n) => n + 1);
     visit(id);
   }
@@ -320,10 +324,13 @@ export function CreativeLibrary({
       (x) => x.kind === "Vídeo" || x.kind === "PDF",
     ) || [];
   const materialReadOnly = brandArchived || !!detail.data?.archived;
+  const [focusedId,setFocusedId] = useState("");
+  const reading = !!item && mode==="view" && focusedId===item.id;
+  useRecordOpened(item && !materialReadOnly ? {kind:"material",id:item.id,scope:brand} : undefined);
   const example =
     examples.find((x) => item?.related.includes(x.id)) || examples[0];
   return (
-    <div className="bc" data-detail={Boolean(focus.id)}>
+    <div className="bc" data-detail={Boolean(focus.id)} data-focus-record data-record-focus={reading || undefined}>
       {message && <p role="alert">{message}</p>}
       {focus.id && (
         <div className="bc-detail-nav">
@@ -567,6 +574,10 @@ export function CreativeLibrary({
                   {item.knowledge && " · " + reviewLabels[item.knowledge.status] + " · " + item.knowledge.category}
                 </p>
                 <div className="bc-actions">
+                  {mode==="view" && <RecordFocusButton active={reading} onChange={active=>setFocusedId(active?item.id:"")}/>}
+                  {!materialReadOnly && !reading && <RecordActions key={item.id} item={{kind:"material",id:item.id,scope:brand}} href={nameUrl(brand,"biblioteca",item.id)}/>}
+                </div>
+                <div className="bc-actions workspace-secondary-actions">
                   {!materialReadOnly && detail.data?.canReview && mode === "view" && (
                     <button className="crm-primary" disabled={reviewing} onClick={() => void approve(item.id, item.version)}>
                       Aprovar material

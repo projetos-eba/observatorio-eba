@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 const commands = z.discriminatedUnion("action", [
   z.object({ action:z.literal("save"), id:uuid, revision:z.number().int().min(0).max(Number.MAX_SAFE_INTEGER-1), document:noteDocument }),
   z.object({ action:z.literal("share"), id:uuid, readers:z.array(z.string().min(1).max(240)).max(30) }),
-  z.object({ action:z.literal("preference"), id:uuid, pinned:z.boolean(), favorite:z.boolean() }),
+  z.object({ action:z.literal("preference"), id:uuid, pinned:z.boolean().optional(), favorite:z.boolean().optional() }),
 ]);
 
 export async function GET(request: Request) {
@@ -79,9 +79,9 @@ export async function POST(request: Request) {
     const { id } = command;
     if (command.action === "preference") {
       await visibleNote(session,id);
-      await db.prepare(`INSERT INTO space_note_preferences(note,member,pinned,favorite) VALUES(?,?,?,?)
-        ON CONFLICT(note,member) DO UPDATE SET pinned=excluded.pinned,favorite=excluded.favorite`)
-        .bind(id,viewer,Number(command.pinned),Number(command.favorite)).run();
+      await db.prepare(`INSERT INTO space_note_preferences(note,member,pinned,favorite) VALUES(?,?,coalesce(?,0),coalesce(?,0))
+        ON CONFLICT(note,member) DO UPDATE SET pinned=coalesce(?,space_note_preferences.pinned),favorite=coalesce(?,space_note_preferences.favorite)`)
+        .bind(id,viewer,...[command.pinned,command.favorite,command.pinned,command.favorite].map(value=>value===undefined?null:Number(value))).run();
       return reply({ok:true});
     }
     if (command.action === "share") {

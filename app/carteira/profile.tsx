@@ -1,6 +1,7 @@
 "use client";
 
 import { ArchiveAction } from "../lixeira/archive-action";
+import { useRecordOpened } from "../workspace/record-actions";
 import { AccentSurface } from "../workspace/accent-surface";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { ArrowRight, ArrowUpRight, Plus } from "lucide-react";
@@ -190,6 +191,9 @@ export function CustomerProfile({ account, data, show, link, afterArchive }: {
     .sort((a, b) => a.due.localeCompare(b.due))[0];
   const selectedMeasurement = measurements.find((m) => m.week === week);
   const selectedDecision = decisions.find((d) => "decisao-" + d.id === location.anchor);
+  useRecordOpened(!readOnly ? selectedDecision
+    ? {kind:"decision",id:selectedDecision.id,scope:""}
+    : {kind:"client",id:account.company,scope:""} : undefined);
   const historicalMeasurement = location.tab === "resultados" && location.version && selectedMeasurement?.version !== location.version;
   const historicalDecision = location.tab === "plano" && location.version && selectedDecision && selectedDecision.version !== location.version;
   const snapshot = useSource<Measurement | Decision>(historicalMeasurement || historicalDecision ? "/api/carteira?" + new URLSearchParams({

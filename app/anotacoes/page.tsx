@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-location-assign-relative-destination -- Pages requires full document navigation. */
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, CalendarDays, ChevronDown, FileText, Grid2X2, List, LockKeyhole, Pin, Plus, Search, Star, UsersRound } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AccentSurface } from "../workspace/accent-surface";
@@ -11,6 +11,9 @@ import { workspaceError,writeWorkspace } from "../workspace/http";
 import { notesApi,RequestState,TagChips,timestamp,useSpaceSearch } from "../meu-espaco/client";
 import { noteHref,templates,type Note,type NoteCard,type Option } from "../meu-espaco/model";
 import { ArchiveAction } from "../lixeira/archive-action";
+import { recordFavoriteChanged } from "../workspace/record-actions";
+import { templatesApi, type NoteTemplate } from "../meu-espaco/note-templates";
+import { PersonalTemplates } from "./template-dialogs";
 import { NoteEditor } from "./editor";
 import "../crm/workspace.css";
 import "../workspace/operation.css";
@@ -21,12 +24,22 @@ const errorText="Não foi possível salvar sua preferência.";
 
 export default function NotesPage() {
   const query = new URLSearchParams(useSpaceSearch());
+  const [focusedNote,setFocusedNote]=useState("");
   const id=query.get("id")||"";
   const fresh=query.get("nova")||"";
+  const personalId=fresh ? query.get("pessoal") || "" : "";
+  const [models,setModels]=useState(false);
+  const personal=useWorkspaceQuery<{items:NoteTemplate[]}>(personalId?templatesApi:"","Não foi possível carregar o modelo pessoal.");
+  const personalTemplate=personal.data?.items.find(item=>item.id===personalId);
   const template=query.get("modelo")||"Em branco";
   const [filters,setFilters]=useState({q:"",tag:"",favoritas:"0",pagina:"1"});
   const [view,setView]=useState<"grid"|"list">("grid");
   const list=useWorkspaceQuery<Listing>(notesApi+"?"+new URLSearchParams(filters),"Não foi possível carregar as anotações.");
+  const {refresh:refreshNotes}=list;
+  useEffect(()=>{
+    window.addEventListener(recordFavoriteChanged,refreshNotes);
+    return ()=>window.removeEventListener(recordFavoriteChanged,refreshNotes);
+  },[refreshNotes]);
   const note=useWorkspaceQuery<Note>(id?notesApi+"?"+new URLSearchParams({id}):"","Não foi possível abrir esta anotação.");
   const [error,setError]=useState("");
   const [busy,setBusy]=useState("");
@@ -39,7 +52,7 @@ export default function NotesPage() {
   function filter(patch:Partial<typeof filters>){setFilters(prev=>({...prev,pagina:"1",...patch}));}
   async function preference(item:NoteCard,change:Partial<Pick<NoteCard,"favorite"|"pinned">>){
     setBusy(item.id);setError("");
-    try {await writeWorkspace(notesApi,{action:"preference",id:item.id,pinned:item.pinned,favorite:item.favorite,...change},errorText);list.refresh();}
+    try {await writeWorkspace(notesApi,{action:"preference",id:item.id,...change},errorText);window.dispatchEvent(new Event(recordFavoriteChanged));}
     catch(problem){setError(workspaceError(problem,errorText).message);}
     finally{setBusy("");}
   }
@@ -64,12 +77,14 @@ export default function NotesPage() {
           <span>{item.shared ? <UsersRound size={15} aria-hidden="true"/> : <LockKeyhole size={15} aria-hidden="true"/>}{item.shared?"Compartilhada":"Privada"}</span></div>
       </li>)}</ul>;
   }
-  return <WorkspaceShell current="/anotacoes" canTrash={list.data?.canTrash} title={editor?"Editor de anotação":"Anotações"}>
+  return <WorkspaceShell current="/anotacoes" recordFocus={!!(id||fresh) && focusedNote===(id||fresh)} canTrash={list.data?.canTrash} title={editor?"Editor de anotação":"Anotações"}>
     <div className="space-page">
+      {models&&<PersonalTemplates close={()=>setModels(false)} openTemplate={personalId=>location.assign("/anotacoes?"+new URLSearchParams({nova:crypto.randomUUID(),pessoal:personalId}))}/>}
       {editor ? <>
         <a className="space-back" href="/anotacoes"><ArrowLeft size={18} aria-hidden="true"/> Todas as anotações</a>
-        <RequestState loading={list.loading&&!list.data || !!id&&note.loading&&!note.data} error={list.error||note.error} retry={()=>{list.refresh();note.refresh();}}>
-          {list.data && (fresh || note.data) && <NoteEditor key={id||fresh} id={id||fresh} existing={note.data} readOnly={query.get("ler")==="1"}
+        <RequestState loading={list.loading&&!list.data || !!id&&note.loading&&!note.data || !!personalId&&personal.loading} error={list.error||note.error||personal.error} retry={()=>{list.refresh();note.refresh();personal.refresh();}}>
+          {personalId && personal.data && !personalTemplate && <p role="alert">Modelo indisponível.</p>}
+          {list.data && (!personalId || personalTemplate) && (fresh || note.data) && <NoteEditor personalTemplate={personalTemplate} key={id||fresh} id={id||fresh} existing={note.data} focusMode={focusedNote===(id||fresh)} onFocusMode={active=>setFocusedNote(active?(id||fresh):"")} readOnly={query.get("ler")==="1"}
             me={list.data.me} canTrash={list.data.canTrash} companies={list.data.companies} tags={list.data.tags} template={Object.hasOwn(templates,template)?template as keyof typeof templates:"Em branco"}/>}
         </RequestState>
       </> : <>
@@ -84,6 +99,7 @@ export default function NotesPage() {
             <DropdownMenuContent className="space-menu" align="end" sideOffset={8} collisionPadding={12}>
               {(Object.keys(templates) as (keyof typeof templates)[]).map(model=><DropdownMenuItem key={model}
                 className="space-menu-item" onSelect={()=>start(model)}>{model}</DropdownMenuItem>)}
+              <DropdownMenuItem className="space-menu-item" onSelect={()=>setModels(true)}>Meus modelos</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </AccentSurface>

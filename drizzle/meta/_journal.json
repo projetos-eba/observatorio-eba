@@ -141,6 +141,13 @@
       "when": 1796667548912,
       "tag": "0019_exclusao_definitiva",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1796678243760,
+      "tag": "0020_recuperacao_workspace",
+      "breakpoints": true
     }
   ]
 }

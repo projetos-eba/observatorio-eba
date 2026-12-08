@@ -2,6 +2,8 @@ import { latestRows } from "../../conteudo/biblioteca/server";
 import { accountScope, dealScope, getCrmMember } from "../../crm/session";
 import { normalize } from "../../crm/model";
 import { brandsFor, fail, reply } from "../../conteudo/server";
+import { recordKinds, type RecordKind } from "../../workspace/records";
+import { globalSearch } from "../../workspace/records.server";
 import { folded } from "../../../lib/sql-search";
 
 import { activeClient, activeItem } from "../../lixeira/server";
@@ -16,6 +18,11 @@ export async function GET(request: Request) {
     if (!session) return fail("Entre para pesquisar no workspace.", 401);
     const query = new URL(request.url).searchParams;
     const term = normalize((query.get("q") || "").trim().slice(0, 100));
+    if (query.get("modo") === "global") {
+      const type = query.get("tipo");
+      if (type && !(recordKinds as readonly string[]).includes(type)) return fail("Confira o tipo da busca.");
+      return reply({ groups: term.length >= 2 ? await globalSearch(session,term,type ? type as RecordKind : undefined) : [] });
+    }
     const accountsOnly = query.get("tipo") === "clientes";
     if (term.length < 2 && !accountsOnly) return reply({ results: [] });
     const { db } = session;

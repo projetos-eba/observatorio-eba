@@ -543,3 +543,29 @@ export const workspacePurgeFiles = sqliteTable("workspace_purge_files", {
   command: text().notNull().references(() => workspacePurges.command),
   size: integer().notNull(),
 }, (t) => [index("workspace_purge_files_command").on(t.command)]);
+
+export const workspaceBookmarks = sqliteTable("workspace_bookmarks", {
+  member: text().notNull().references(() => crmMembers.id),
+  kind: text().notNull(),
+  scope: text().notNull(),
+  target: text().notNull(),
+  favorite: integer().notNull().default(0),
+  opened: text().notNull().default(""),
+}, (t) => [
+  primaryKey({ columns: [t.member, t.kind, t.scope, t.target] }),
+  index("workspace_bookmarks_recent").on(t.member, t.opened),
+]);
+
+export const workspaceWeeklyReviews = sqliteTable("workspace_weekly_reviews", {
+  member: text().notNull().references(() => crmMembers.id),
+  week: text().notNull(),
+  section: text().notNull(),
+  reviewed: integer().notNull(),
+}, (t) => [primaryKey({ columns: [t.member, t.week, t.section] })]);
+
+export const spaceNoteTemplates = sqliteTable("space_note_templates", {
+  id: text().primaryKey(),
+  member: text().notNull().references(() => crmMembers.id),
+  name: text().notNull(),
+  structure: text().notNull(),
+}, (t) => [index("space_note_templates_member").on(t.member, t.name)]);

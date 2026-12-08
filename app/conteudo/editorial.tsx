@@ -1,3 +1,4 @@
+import { useRecordOpened } from "../workspace/record-actions";
 import { HubHistory } from "./history";
 import { useState } from "react";
 import {
@@ -243,6 +244,8 @@ export function Editorial({
   const pieces = latest(data.pieces);
   const piece = pieces.find((p) => p.id === selected),
     edition = piece && editionFor(data, piece);
+  useRecordOpened(piece && edition && activePieces(data).some(entry=>entry.id===piece.id) && !data.brand.archivedAt
+    ? {kind:"piece",id:piece.id,scope:data.brand.id} : undefined);
   if (piece && edition)
     return (
       <PieceDetail data={data} piece={piece} edition={edition} open={open} />
