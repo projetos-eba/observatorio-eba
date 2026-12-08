@@ -126,14 +126,22 @@ function ListEditor({ items, update, checklist = false, suggestions = [] }: {
   </section>;
 }
 
-export function OpportunityWizard({ state, resume, menu, close, saved }: {
-  state: State; resume?: string; menu?: CommercialMenu; close: () => void; saved: (id: string) => Promise<void>;
+export type ReactivationSeed = { run: string; company: string; contact: string; service: string; next?: string; due?: string };
+
+export function OpportunityWizard({ state, resume, menu, close, saved, reactivation }: {
+  state: State; resume?: string; menu?: CommercialMenu; reactivation?: ReactivationSeed; close: () => void; saved: (id: string) => Promise<void>;
 }) {
   const titleId = useId(), listId = useId();
   const dialog = useWorkspaceDialog("h2");
   const heading = useRef<HTMLHeadingElement>(null);
-  const [d, setDraft] = useState(() => initial(state));
-  const [id] = useState(() => resume || readFormDraft(draftKey(state.me))?.id || crypto.randomUUID());
+  const [d, setDraft] = useState(() => {
+    const draft = initial(state);
+    if (!reactivation) return draft;
+    draft.fields = { ...draft.fields, company: reactivation.company, contact: reactivation.contact, source: "Ex-cliente", next:reactivation.next??"", due:reactivation.due??"" };
+    draft.details = { ...draft.details, title: "Retomada · " + reactivation.company, reactivation: reactivation.run };
+    return applyScope(draft,reactivation.service,templateFor(menu?.templates ?? starterTemplates,reactivation.service));
+  });
+  const [id] = useState(() => resume || (!reactivation && readFormDraft(draftKey(state.me))?.id) || crypto.randomUUID());
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [loading, setLoading] = useState(!!resume);
   const [busy, setBusy] = useState(false);
@@ -148,7 +156,7 @@ export function OpportunityWizard({ state, resume, menu, close, saved }: {
   const snapshot = useRef(d);
   const revision = useRef(0);
   const publishRequest = useRef(crypto.randomUUID());
-  const pending = useRef(false);
+  const pending = useRef(!!reactivation);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const chain = useRef<Promise<boolean>>(Promise.resolve(true));
   const templates = menu?.templates ?? starterTemplates;
@@ -326,7 +334,8 @@ export function OpportunityWizard({ state, resume, menu, close, saved }: {
     if (d.step === 2 && f.service) { setIncludeEdits(true); setChanging(scope); }
     else replace(applyScope(snapshot.current, scope, templateFor(templates, scope)));
   };
-  const scopeOptions = templates.map((item, i) => ({ value: item.scope, label: item.scope, icon: scopeIcons[i % scopeIcons.length] }));
+  const scopes = f.service && !templateFor(templates,f.service) ? [...templates,{scope:f.service}] : templates;
+  const scopeOptions = scopes.map((item, i) => ({ value: item.scope, label: item.scope, icon: scopeIcons[i % scopeIcons.length] }));
 
   const deliveries = b.deliveries[f.service];
   const serviceTemplate = templateFor(templates, f.service);
@@ -358,16 +367,16 @@ export function OpportunityWizard({ state, resume, menu, close, saved }: {
         <p className="p06-help">{currentStepLabel}</p>
         <fieldset className="p06-step" disabled={busy}>
           {d.step === 0 && <section className="p06-panel p06-grid" data-eba-surface="soft-light">
-            <label className="p06-wide">Cliente <input data-crm-field="company" list={listId} value={f.company} maxLength={240} placeholder="Selecione ou digite o nome da empresa" onChange={(event) => field("company", event.target.value)} />
+            <label className="p06-wide">Cliente <input data-crm-field="company" disabled={!!b.reactivation} list={listId} value={f.company} maxLength={240} placeholder="Selecione ou digite o nome da empresa" onChange={(event) => field("company", event.target.value)} />
               <datalist id={listId}>{state.companies.map((item) => <option key={item.id} value={item.name} />)}</datalist>
             </label>
             <label>Título da oportunidade <input data-crm-field="title" required value={b.title} maxLength={160} placeholder="Ex. Campanha de lançamento" onChange={(event) => detail("title", event.target.value)} /></label>
             <div className="p06-wide" tabIndex={-1} data-crm-field="service"><SelectionCards legend="Serviço ou escopo" items={scopeOptions} value={f.service} onChange={scopeUpdate} /></div>
-            <label>Origem <select aria-label="Origem" data-crm-field="source" required value={f.source} onChange={(event) => field("source", event.target.value)}><option value="">Selecione</option>
+            <label>Origem <select aria-label="Origem" data-crm-field="source" disabled={!!b.reactivation} required value={f.source} onChange={(event) => field("source", event.target.value)}><option value="">Selecione</option>
               {[...new Set([...(f.source ? [f.source] : []), ...sources])].map((source) => <option key={source}>{source}</option>)}</select></label>
             <details className="p06-wide p06-disclosure"><summary>Contato e canal de entrada <ChevronDown size={17} /></summary>
               <div className="p06-grid">
-                {state.contacts.length > 0 && <label className="p06-wide">Contato principal <select value={f.contact} onChange={(event) => field("contact", event.target.value)}><option value="">Informar contato novo</option>
+                {state.contacts.length > 0 && <label className="p06-wide">Contato principal <select disabled={!!b.reactivation} value={f.contact} onChange={(event) => field("contact", event.target.value)}><option value="">Informar contato novo</option>
                   {state.contacts.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.email || item.phone || "Canal a definir"}</option>)}</select></label>}
                 {!f.contact && <><label>Nome do contato <input data-crm-field="name" value={f.name} onChange={(event) => field("name", event.target.value)} maxLength={240} /></label>
                   <label>E-mail <input data-crm-field="email" type="email" value={f.email} onChange={(event) => field("email", event.target.value)} maxLength={254} /></label>

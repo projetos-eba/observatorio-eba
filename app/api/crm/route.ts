@@ -1,3 +1,4 @@
+import { linkCreatedOpportunity, reactivationOrigin } from "../../crm/p07-server";
 import { env } from "cloudflare:workers";
 import { criteria, detailsSchema, draftSchema, interactionSchema, toMoneyCents } from "../../crm/p06-model";
 import { readProject } from "../../projetos/server";
@@ -292,6 +293,18 @@ export async function POST(req: Request) {
       return reply({ error: "Vincule novamente o PDF da proposta." }, 400);
     if (commercial && (!commercial.title || Number.isNaN(toMoneyCents(commercial.estimate))))
       return reply({ error: "Confira o título e o valor estimado." }, 400);
+    let reactivationCompany: string | undefined;
+    const reactivation = isNew ? commercial?.reactivation : undefined;
+    if (reactivation) {
+      const origin = await reactivationOrigin(ctx, reactivation);
+      if (!origin) return reply({ error: "Reativação indisponível." }, 404);
+      if (origin.deal) return reply({ id: origin.deal });
+      const sameCompany = await q("SELECT 1 FROM crm_companies WHERE id=? AND name=?",origin.company,v.company??"").first();
+      if (!sameCompany || origin.contact !== v.contact || origin.permission !== "authorized" ||
+          origin.authorizedContact !== v.contact || v.source !== "Ex-cliente")
+        return reply({ error: "Confira a conta, o contato autorizado e a origem da reativação." }, 409);
+      reactivationCompany = origin.company;
+    }
     const hasP06 = commercial || (old && await q("SELECT 1 FROM crm_opportunity_details WHERE deal=?", deal).first());
     const statements: D1PreparedStatement[] = [];
     const d: Deal = old
@@ -325,7 +338,7 @@ export async function POST(req: Request) {
     let eventData: string | null = null;
     if (isNew || action === "edit" || action === "won") {
       if (v.company && (action !== "won" || !old?.company)) {
-        d.company = normalize(v.company);
+        d.company = reactivationCompany ?? normalize(v.company);
         if (!d.company) return reply({ error: "Informe um nome válido para a empresa." }, 400);
         const existing = await q("SELECT 1 FROM crm_companies WHERE id=?", d.company).first();
         if (existing && !(await canAccessAccount(ctx, d.company)))
@@ -593,6 +606,7 @@ export async function POST(req: Request) {
           ON CONFLICT(deal) DO UPDATE SET document=excluded.document`, deal, document));
       }
     }
+    if (reactivation && d.company && d.contact) statements.push(linkCreatedOpportunity(ctx,reactivation,deal,d.company,d.contact,now));
     const enteredStage = old?.stage !== d.stage ? d.stage : null;
     const scheduledFor = d.due && (action === "schedule" || old?.due !== d.due || old?.next !== d.next)
       ? d.due : null;
@@ -618,6 +632,10 @@ export async function POST(req: Request) {
       await db.batch(statements);
     } catch (error) {
       const done = await receipt();
+      if (reactivation) {
+        const linked = await reactivationOrigin(ctx, reactivation);
+        if (linked?.deal) return reply({ id: linked.deal });
+      }
       if (done) return done;
       if (/unique|constraint/i.test(String(error)))
         return reply(

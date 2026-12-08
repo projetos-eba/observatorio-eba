@@ -20,7 +20,7 @@ export const detailsSchema = z.object({
   objective: text(120), scenario: text(2500), outcome: text(2500), extra: text(2500),
   deliveries: z.record(text(120), proposalEdition).refine((entries) => Object.keys(entries).length <= 24),
   payment: text(800), recurrence: text(80), deliveryTime: text(100), summary: text(500),
-  notes: text(2500), checklist: items,
+  notes: text(2500), checklist: items, reactivation: z.string().min(3).max(278).optional(),
   pdf: crmId.or(z.literal("")), pdfName: text(240), pdfScope: text(120),
 }).strict();
 

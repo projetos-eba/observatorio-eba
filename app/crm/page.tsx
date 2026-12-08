@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, ArrowUpRight, BriefcaseBusiness, CalendarDays, Layers3, Plus, Search } from "lucide-react";
-import { OpportunityWizard, type CommercialMenu } from "./p06-wizard";
+import { OpportunityWizard, type CommercialMenu, type ReactivationSeed } from "./p06-wizard";
 import { CommercialSettings, FunnelAnalysis } from "./p06-report";
 import { CommercialDay, CommercialToday, NextReturns, type QueueFilter } from "./p06-today";
 import { criteria, crmDay, originGroup } from "./p06-model";
@@ -14,7 +14,8 @@ import { Detail } from "./detail";
 import { Pipeline, Queue, dealName, matches, queueGroup } from "./views";
 import { CompletedSales, JourneyBoard } from "./journey";
 import { type Deal, type DealStage, type State, stageDays, stages, today } from "./model";
-import { Reactivation } from "./reactivation";
+import { ReactivationAgenda, ReactivationWorkspace, useReactivationAgenda } from "./p07-page";
+import { reactivationUrl } from "./p07-model";
 import "./workspace.css";
 import "../workspace/operation.css";
 import "./funnel.css";
@@ -70,6 +71,7 @@ export default function CrmPage() {
     [selected, select] = useState(""),
     [eventId, setEventId] = useState(""),
     [form, setForm] = useState<FormKind | null>(null);
+  const [reactivationSeed, setReactivationSeed] = useState<ReactivationSeed>();
   const [wizard, setWizard] = useState<string | null>(null);
   const [menu, setMenu] = useState<CommercialMenu>();
   const [menuError, setMenuError] = useState("");
@@ -297,7 +299,8 @@ export default function CrmPage() {
     return matches(s, deal, query) && (!queueFilter || queueFilter === group ||
       (queueFilter === "Pendentes" && (group === "Hoje" || group === "Vencidos")));
   }) : [];
-  function openWizard(id = "") {
+  function openWizard(id = "", seed?: ReactivationSeed) {
+    setReactivationSeed(seed);
     const url = new URL(location.href);
     url.searchParams.set("acao", "nova");
     if (id) url.searchParams.set("rascunho", id);
@@ -315,12 +318,16 @@ export default function CrmPage() {
     }
     setForm(null);
     setWizard(null);
+    setReactivationSeed(undefined);
     void loadMenu();
   }
   const subsections = Object.entries(views).map(([id, label]) =>
-    <a key={id} href={id === "hoje" ? "/crm" : "/crm?vista=" + id} aria-current={view === id ? "page" : undefined}>{label}</a>
+    <a key={id} href={id === "hoje" ? "/crm" : "/crm?vista=" + id} aria-current={view === id && (id!=="funil" || funnelSection!=="reativacao") ? "page" : undefined}>{label}</a>
   );
   const revision = s?.deals.map(({ id, revision }) => id + ":" + revision).join(",") ?? "";
+  const showingReactivation = view === "funil" && funnelSection === "reativacao";
+  const agenda = useReactivationAgenda(day,mine,view==="hoje" && !!s,revision);
+  subsections.splice(2,0,<a key="reativacao" href={reactivationUrl} aria-current={showingReactivation?"page":undefined}>Reativação</a>);
   const sortedDelayed = boardList.flatMap((deal) => {
     const age = stageDays(deal.stageSince, today());
     const limit = s?.idleDays?.[originGroup(deal.source)] ?? s?.idleDays?.[""] ?? 14;
@@ -332,7 +339,7 @@ export default function CrmPage() {
   ];
   return (
     <WorkspaceShell current="/crm" subsections={subsections} name={s?.members.find((member) => member.id === s.me)?.name}>
-      <header className="p06-hero">
+      {!showingReactivation && <header className="p06-hero">
         <div><p className="eyebrow">Comercial</p>
           <h1>{view === "hoje" ? "Hoje — Rotina comercial" : views[view]}</h1>
           <p>{view === "hoje" ? "Organize, execute e avance nas oportunidades do dia." : view === "funil" ? "Acompanhe as oportunidades e identifique gargalos de conversão." : "Gerencie os modelos de proposta, as metas e os critérios de avanço."}</p>
@@ -361,7 +368,7 @@ export default function CrmPage() {
           </details>}
           {s && <button className="crm-primary" onClick={() => openWizard()}><Plus size={18} /> Nova oportunidade</button>}
         </div>
-      </header>
+      </header>}
       <nav aria-label="Navegação comercial" className="p06-mobile-views">{subsections}</nav>
       {auth ? (
         <section className="crm-access" aria-labelledby="crm-access-title">
@@ -381,7 +388,7 @@ export default function CrmPage() {
             <button type="button" className="operation-action" onClick={() => showQueue("")}>Fila de retornos <ArrowRight size={16} /></button>
           </div>
           <CommercialToday state={s} day={day} deals={owned} portfolio={openDeals} mine={mine} open={open} openRecord={(id) => change(view, id)}
-            schedule={() => setSchedulePicker(true)} showQueue={showQueue} revision={revision}
+            schedule={() => setSchedulePicker(true)} showQueue={showQueue} revision={revision} reactivation={agenda}
             openFunnel={(target) => change("funil", "", false, target ?? "", "", target ? "lista" : "kanban", true)} />
           {queueVisible && <section id="crm-results" tabIndex={-1} className="p06-panel p06-queue-section" data-eba-surface="soft-light">
             <h2>Fila de retornos</h2>
@@ -394,12 +401,17 @@ export default function CrmPage() {
                   aria-pressed={queueFilter === group} onClick={() => showQueue(queueFilter === group ? "" : group, false)}>{group === "Hoje" ? "No dia" : group}</button>)}
               </div>
             </div>
+            {agenda.items.length>0 && <section aria-label="Retornos de reativação"><h3>Retornos de reativação</h3>
+              <ReactivationAgenda items={agenda.items.filter(item=>(queueFilter==="Vencidos"?item.due<day:queueFilter==="Hoje"?item.due===day:queueFilter!=="Sem próximo passo") &&
+                (!query || item.name.toLowerCase().includes(query.toLowerCase())))} day={day} error={agenda.error} /></section>}
             <Queue state={s} list={queueList} day={day} open={open} filtered={!!query || !!queueFilter}
               follow={(deal) => { open(deal); setForm("return"); }} />
           </section>}
         </>}
         {view === "metas" && <CommercialSettings menu={menu} revision={revision} refresh={() => void loadMenu()} />}
-        {view === "funil" && <div className="p06-stack">
+        {showingReactivation && <ReactivationWorkspace state={s} revision={revision}
+          open={(id,event)=>change("funil",id,false,"",event??"","reativacao")} create={(seed)=>openWizard("",seed)} />}
+        {view === "funil" && !showingReactivation && <div className="p06-stack">
           <div className="p06-funnel-toolbar">
             <div className="crm-switch" role="group" aria-label="Seções do Funil comercial">
               {sections.map(({ id, label }) => <button key={id} type="button" aria-pressed={funnelSection === id}
@@ -455,7 +467,6 @@ export default function CrmPage() {
               <Pipeline state={s} list={funnelList} open={open} showStage={!stage} schedule={schedule} />
             </section>}
             {funnelSection === "concluidas" && <CompletedSales state={s} list={operationalDeals.filter((deal) => deal.status !== "Aberto" && matches(s, deal, query))} open={open} />}
-            {funnelSection === "reativacao" && <Reactivation revision={revision} open={(id, event) => change("funil", id, false, stage, event)} />}
           </section>
         </div>}
         {schedulePicker && <SchedulePicker state={s} deals={owned} close={() => setSchedulePicker(false)} confirm={(deal) => {
@@ -469,7 +480,7 @@ export default function CrmPage() {
           setRequestedMove(undefined);
           void sendMove(request).then(requestedMove.resolve);
         }} />}
-        {wizard !== null && <OpportunityWizard key={wizard || "new"} state={s} menu={menu} resume={wizard || undefined} close={closeForm} saved={async (id) => {
+        {wizard !== null && <OpportunityWizard key={wizard || "new"} state={s} menu={menu} resume={wizard || undefined} reactivation={reactivationSeed} close={closeForm} saved={async (id) => {
           change(view, id, true);
           await Promise.all([load(), loadMenu()]);
           setMessage("Oportunidade registrada.");

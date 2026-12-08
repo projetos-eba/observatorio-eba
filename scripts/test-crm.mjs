@@ -1,6 +1,7 @@
 // Run against an isolated local Worker. Only the disposable test database receives writes.
 import assert from "node:assert/strict";
 import { checkBiblioteca } from "./check-biblioteca.mjs";
+import { checkCrmP07 } from "./check-crm-p07.mjs";
 import { checkCrmP06 } from "./check-crm-p06.mjs";
 import { checkHub } from "./check-hub.mjs";
 import { execFileSync, spawn } from "node:child_process";
@@ -356,6 +357,7 @@ try {
   await checkBiblioteca(base);
 
   await checkCrmP06({ base, identity, day: due });
+  await checkCrmP07({ base, identity, day: due, company: "empresa piloto", priorDeals: [first, second], openDeal: scheduled });
   console.log(
     "CRM e Visão geral validados: Proposta, retorno, reativação com evidência, ganho e agenda semanal por escopo.",
   );
