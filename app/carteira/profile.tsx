@@ -1,5 +1,7 @@
 "use client";
 
+import { ContextPanel } from "../projetos/context-panel";
+
 import { ArchiveAction } from "../lixeira/archive-action";
 import { useRecordOpened } from "../workspace/record-actions";
 import { AccentSurface } from "../workspace/accent-surface";
@@ -282,6 +284,7 @@ export function CustomerProfile({ account, data, show, link, afterArchive }: {
       </section>}
       <AccountPlan account={account} data={data} show={readOnly ? undefined : show} link={readOnly ? undefined : link} />
     </div>}
+    {!account.archivedAt && <ContextPanel record={{kind:"client",id:account.company,scope:""}}/>}
     {location.tab === "resultados" && <section className="customer-panel customer-tab-body" id="indicadores" tabIndex={-1}>
       <header className="customer-panel-head"><h2>Indicadores da conta</h2>
         {profile && <label>Semana <select value={week} onChange={(event) => openCustomerTab(measureUrl(event.target.value))}>

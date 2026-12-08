@@ -1,3 +1,4 @@
+import { experimentAccess } from "../../projetos/access";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "../../../db";
@@ -28,7 +29,10 @@ export async function GET(request: Request) {
     if (!(await canAccessBrand(session, "eba"))) return reply({ error: "Radar indisponível para esta marca." }, 403);
     const query = new URL(request.url).searchParams;
     if (query.has("historico")) return reply(await radarHistory(session.db, query));
-    const entries = await getDb().select().from(storeEntries);
+    const allowed=experimentAccess(session,"s.id");
+    const rows = await session.db.prepare(`SELECT collection,id,data,revision FROM store_entries s WHERE s.collection<>'tests' OR ${allowed.sql}`)
+      .bind(...allowed.args).all<{collection:string;id:string;revision:number;data:string}>();
+    const entries = rows.results.map(row=>({...row,data:JSON.parse(row.data)}));
     return reply({ entries });
   } catch {
     return reply({ error: "Não foi possível carregar os registros." }, 503);
@@ -74,6 +78,12 @@ export async function PUT(request: Request) {
     const db = getDb();
     const find = (group: typeof collection, key: string) => db.select().from(storeEntries)
       .where(and(eq(storeEntries.collection, group), eq(storeEntries.id, key))).get();
+    if (collection==="tests") {
+      const allowed=experimentAccess(session,"s.id");
+      const hidden=await session.db.prepare(`SELECT 1 FROM store_entries s WHERE s.collection='tests' AND s.id=? AND NOT (${allowed.sql})`)
+        .bind(id,...allowed.args).first();
+      if (hidden) return reply({error:"Experimento indisponível."},404);
+    }
     let validData: Record<string, unknown> = { ...content.data, id };
     if (collection === "records") {
       const prior = await find(collection, id);

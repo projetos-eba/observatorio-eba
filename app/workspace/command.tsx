@@ -1,20 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, BookOpen, ClipboardList, FileText, Handshake, Inbox, Layers, Search, UsersRound, Video, X, Zap } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, ClipboardList, FileText, Handshake, Inbox, Layers, FlaskConical, Paperclip, Search, UsersRound, Video, X, Zap } from "lucide-react";
 import { normalize } from "../crm/model";
 import { UniversalCapture } from "../meu-espaco/universal-capture";
 import { requestWorkspace, workspaceError } from "./http";
 import { RecordActions, recordFavoriteChanged } from "./record-actions";
-import { recordKey, recordKinds, recordLabels, type RecordGroup, type RecordKind, type RecoveryLists, type WorkspaceRecord } from "./records";
+import { recordKey, globalRecordKinds, recordLabels, type RecordGroup, type RecordKind, type RecoveryLists, type WorkspaceRecord } from "./records";
 import "./command.css";
 
 type LegacyResult = { id: string; title: string; detail: string | null; kind: string; href: string };
 type SearchData = { groups?: RecordGroup[]; clients?: LegacyResult[]; recovery?: RecoveryLists };
-const icons = { note:FileText,capture:Inbox,client:UsersRound,deal:Handshake,decision:Layers,piece:Video,material:BookOpen,task:ClipboardList };
+const icons = { note:FileText,capture:Inbox,client:UsersRound,deal:Handshake,decision:Layers,piece:Video,material:BookOpen,task:ClipboardList,project:Layers,file:Paperclip,plan:ClipboardList,pico:ClipboardList,experiment:FlaskConical };
 const links = [
   ["Criar oportunidade", "/crm?acao=nova"], ["Registrar decisão", ""], ["Hoje", "/"],
-  ["Caixa de entrada", "/caixa-de-entrada"], ["Anotações", "/anotacoes"], ["CRM comercial", "/crm"],
+  ["Caixa de entrada", "/caixa-de-entrada"], ["Anotações", "/anotacoes"], ["Projetos", "/projetos"], ["CRM comercial", "/crm"],
   ["Clientes", "/carteira?vista=contas"], ["Hub de Conteúdo", "/conteudo"], ["Biblioteca Criativa", "/conteudo?vista=biblioteca"],
   ["Radar de novidades", "/radar/fontes"], ["Integrações", "/integracoes"], ["Execução", "/execucao"],
   ["Performance", "/performance"], ["Memória de experimentos", "/experimentos"],
@@ -184,7 +184,7 @@ export function WorkspaceCommand() {
         {!choosing && <kbd>⌘ / Ctrl K</kbd>}
       </label>
       {!choosing && !!search && <div className="workspace-search-filters" role="group" aria-label="Tipo de registro">
-        {(["",...recordKinds] as const).map(kind=><button type="button" key={kind} className="space-pill" aria-pressed={type===kind}
+        {(["",...globalRecordKinds] as const).map(kind=><button type="button" key={kind} className="space-pill" aria-pressed={type===kind}
           onClick={()=>{setType(kind);resetSelection();}}>{kind ? recordLabels[kind] : "Tudo"}</button>)}
       </div>}
       <div className="workspace-search-body" data-preview={previewOpen && !!selected} data-detail={!!selected && !choosing}>

@@ -5,6 +5,11 @@ export type Task = {
   id: string;
   company: string;
   deal: string | null;
+  project?: string;
+  projectTitle?: string;
+  description?: string;
+  priority?: "Baixa" | "Média" | "Alta";
+  checklist?: { id: string; text: string; done: boolean }[];
   owner: string;
   title: string;
   kind: typeof taskKinds[number];

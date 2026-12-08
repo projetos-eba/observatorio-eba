@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { WorkspaceShell } from "../workspace/shell";
 import { useWorkspaceQuery } from "../workspace/use-query";
 import { workspaceError, writeWorkspace } from "../workspace/http";
@@ -10,11 +10,20 @@ import "../workspace/operation.css";
 import "../execucao/workspace.css";
 import "./workspace.css";
 
-type Listing = { entries: TrashEntry[]; brands: { id: string; name: string }[]; next: boolean; enabled: boolean; admin: boolean };
+type ArchiveEntry = TrashEntry | (Omit<TrashEntry,"kind"> & {kind:"project";manageable:boolean});
+type Listing = { entries: ArchiveEntry[]; brands: { id: string; name: string }[]; next: boolean; enabled: boolean; admin: boolean };
 const timestamp = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
 
+const subscribeToLocation = (read:()=>void) => {
+  window.addEventListener("popstate",read);
+  return ()=>window.removeEventListener("popstate",read);
+};
+
 export default function TrashPage() {
-  const [view,setView] = useState("lixeira");
+  const initialView=useSyncExternalStore(subscribeToLocation,
+    ()=>new URLSearchParams(window.location.search).get("vista")==="arquivados" ? "arquivados" : "lixeira",()=>"lixeira");
+  const [selectedView,setView] = useState<string>();
+  const view=selectedView ?? initialView;
   const [term,setTerm] = useState("");
   const [kind, setKind] = useState("");
   const [brand, setBrand] = useState("");
@@ -36,7 +45,7 @@ export default function TrashPage() {
     setSelected(null);
   }
 
-  async function apply(entry: TrashEntry, action: "restore" | "purge" | "resume") {
+  async function apply(entry: ArchiveEntry, action: "restore" | "purge" | "resume") {
     if (busy) return;
     setBusy(entry.command);
     setError("");
@@ -44,6 +53,13 @@ export default function TrashPage() {
     const attemptKey = action + ":" + entry.command;
     if (retry.current?.key !== attemptKey) retry.current = { key: attemptKey, command: crypto.randomUUID() };
     try {
+      if (entry.kind==="project") {
+        await writeWorkspace("/api/projetos",{action:"status",status:"Restaurar",id:entry.target,revision:entry.revision,command:retry.current.command},
+          "Não foi possível restaurar o projeto.");
+        setNotice("Projeto restaurado.");
+        query.refresh();
+        return;
+      }
       const result = await writeWorkspace<{pending?:boolean;files?:number;bytes?:number}>("/api/lixeira", {
         command: retry.current.command, action, kind: entry.kind, scope: entry.scope,
         target: entry.target, revision: entry.revision, entityVersion: entry.entityVersion,
@@ -77,7 +93,7 @@ export default function TrashPage() {
     {query.data && <>
       <div className="trash-actions" role="group" aria-label="Visualização da Lixeira">
         {(["lixeira","arquivados"] as const).map(option=><button type="button" className="crm-secondary" key={option}
-          aria-pressed={view===option} onClick={()=>{setView(option);setPage(1);setNotice("");setError("");}}>
+          aria-pressed={view===option} onClick={()=>{setView(option);setPage(1);if(option==="lixeira" && kind==="project")setKind("");setNotice("");setError("");}}>
           {option==="lixeira" ? "Lixeira" : "Arquivados"}
         </button>)}
       </div>
@@ -85,6 +101,7 @@ export default function TrashPage() {
         <label>Buscar pelo título<input type="search" maxLength={100} value={term} onChange={event=>{setTerm(event.target.value);setPage(1);}}/></label>
         <label>Tipo<select value={kind} onChange={event => { setKind(event.target.value); setPage(1); }}>
           <option value="">Todos os tipos</option>
+          {view==="arquivados" && <option value="project">Projeto</option>}
           {trashKinds.filter(key=>query.data?.admin || personalTrash(key)).map(key => <option key={key} value={key}>{trashLabels[key]}</option>)}
         </select></label>
         <label>Marca<select value={brand} onChange={event => { setBrand(event.target.value); setPage(1); }}>
@@ -98,8 +115,8 @@ export default function TrashPage() {
       <ul className="trash-entries">
         {query.data.entries.map(entry => <li className="trash-entry" key={entry.command}>
           <div>
-            {personalTrash(entry.kind) || entry.purgePending ? <strong>{entry.title}</strong> : <a className="link-action" href={trashItemHref(entry)}>{entry.title}</a>}
-            <small>{trashLabels[entry.kind]} · {entry.brandName}</small>
+            {entry.kind==="project" ? <a className="link-action" href={"/projetos?"+new URLSearchParams({id:entry.target})}>{entry.title}</a> : personalTrash(entry.kind) || entry.purgePending ? <strong>{entry.title}</strong> : <a className="link-action" href={trashItemHref(entry)}>{entry.title}</a>}
+            <small>{entry.kind==="project" ? "Projeto" : trashLabels[entry.kind]} · {entry.brandName}</small>
             <small>{timestamp.format(new Date(entry.at))} · {entry.author}</small>
             {entry.parentArchived && <small>Restaure primeiro o cliente desta marca.</small>}
           </div>
@@ -107,8 +124,8 @@ export default function TrashPage() {
             {entry.purgePending ? <button type="button" className="crm-secondary" disabled={!!busy||!query.data?.enabled}
               onClick={()=>void apply(entry,"resume")}>Retomar limpeza</button> : <>
               <button type="button" className="crm-secondary" aria-label={"Restaurar " + entry.title}
-                disabled={!!busy || entry.parentArchived || !query.data?.enabled} onClick={() => void apply(entry,"restore")}>Restaurar</button>
-              {view==="lixeira"&&canPurgeKind(entry.kind)&&<button type="button" className="crm-secondary" disabled={!!busy||entry.parentArchived||!query.data?.enabled} onClick={()=>{
+                disabled={!!busy || entry.parentArchived || (entry.kind==="project" ? !entry.manageable : !query.data?.enabled)} onClick={() => void apply(entry,"restore")}>Restaurar</button>
+              {view==="lixeira"&&entry.kind!=="project"&&canPurgeKind(entry.kind)&&<button type="button" className="crm-secondary" disabled={!!busy||entry.parentArchived||!query.data?.enabled} onClick={()=>{
                 setError("");confirm.reset();setSelected(entry);dialog.current?.showModal();
               }}>Excluir definitivamente</button>}
             </>}

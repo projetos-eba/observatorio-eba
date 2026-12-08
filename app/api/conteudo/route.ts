@@ -192,7 +192,11 @@ export async function GET(request: Request) {
   }
 }
 
-export async function POST(request: Request) {
+export function POST(request: Request) {
+  return saveEditorial(request);
+}
+
+export async function saveEditorial(request: Request, context: D1PreparedStatement[] = []) {
   if (!sameOrigin(request)) return fail("Origem inválida.", 403);
   if (
     request.headers.get("content-type")?.split(";")[0].trim() !==
@@ -610,6 +614,7 @@ export async function POST(request: Request) {
           )
           .bind(seq, id, author, hash),
         ...statements,
+        ...context,
       ]);
     } catch (error) {
       const replay = await receipt();

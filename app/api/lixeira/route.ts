@@ -1,3 +1,4 @@
+import { projectAccess } from "../../projetos/access";
 import { folded } from "../../../lib/sql-search";
 import { normalize } from "../../crm/model";
 import { z } from "zod";
@@ -90,11 +91,12 @@ export async function GET(request: Request) {
     const kind = query.get("tipo") || "";
     const scope = query.get("marca") || "";
     const page = Number(query.get("pagina") || 1);
-    if (kind && !z.enum(trashKinds).safeParse(kind).success || scope.length > 246 ||
+    if (kind && kind!=="project" && !z.enum(trashKinds).safeParse(kind).success || scope.length > 246 ||
       !Number.isSafeInteger(page) || page < 1 || page > 100_000) return fail("Confira os filtros da Lixeira.");
 
     const archiveOnly = query.get("vista") === "arquivados";
     const term = normalize((query.get("q") || "").trim().slice(0,100));
+    const projectScope = projectAccess(session,"p");
     const [list, brands] = await db.batch<Record<string, unknown>>([
       db.prepare(`WITH entries AS (SELECT a.kind,a.scope,a.target,a.revision,a.command,a.at,a.action='purge' purgePending,
         COALESCE(member.name,a.author) author,
@@ -121,8 +123,18 @@ export async function GET(request: Request) {
         WHERE (a.action='archive' OR (?=0 AND purge.finished=0))
         AND ((a.kind IN ('note','capture') AND a.scope=?) OR (a.kind NOT IN ('note','capture') AND ?=1))
         AND (?='' OR a.kind=?) AND (?='' OR a.scope=? OR a.kind='client' AND 'conta:'||a.target=?)
-         ) SELECT * FROM entries WHERE instr(${folded("coalesce(title,'')")},?)>0
-        ORDER BY at DESC,command DESC LIMIT 21 OFFSET ?`).bind(Number(archiveOnly),session.id,Number(session.admin),kind,kind,scope,scope,scope,term,(page - 1) * 20),
+         ), projects_archived AS (
+          SELECT 'project' kind,coalesce('conta:'||p.company,'') scope,p.id target,
+            p.revision,p.command,p.updated at,0 purgePending,coalesce(m.name,p.owner) author,p.title,p.revision entityVersion,
+            coalesce(c.name,'Projeto interno') brandName,0 parentArchived,
+            (?=1 OR p.owner=?) manageable
+          FROM projects p LEFT JOIN project_events e ON e.command=p.command LEFT JOIN crm_members m ON m.id=e.author
+          LEFT JOIN crm_companies c ON c.id=p.company
+          WHERE ? AND (?='' OR ?='project') AND p.status='Arquivado' AND (?='' OR 'conta:'||p.company=?) AND ${projectScope.sql}
+         ), combined AS (
+          SELECT entries.*,1 manageable FROM entries UNION ALL SELECT * FROM projects_archived
+         ) SELECT * FROM combined WHERE instr(${folded("coalesce(title,'')")},?)>0
+        ORDER BY at DESC,command DESC LIMIT 21 OFFSET ?`).bind(Number(archiveOnly),session.id,Number(session.admin),kind,kind,scope,scope,scope,Number(session.admin),session.id,Number(archiveOnly),kind,kind,scope,scope,...projectScope.args,term,(page - 1) * 20),
       db.prepare(`SELECT DISTINCT filters.id,CASE filters.id WHEN 'eba' THEN 'EBA Growth' ELSE c.name END name
         FROM (SELECT CASE WHEN kind='client' THEN 'conta:'||target ELSE scope END id FROM workspace_archived WHERE kind NOT IN ('note','capture') AND action='archive' AND ?=1) filters
         LEFT JOIN crm_companies c ON filters.id='conta:'||c.id ORDER BY name,filters.id`).bind(Number(session.admin)),

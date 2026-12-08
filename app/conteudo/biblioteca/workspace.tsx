@@ -1,4 +1,6 @@
 "use client";
+
+import { ContextPanel } from "../../projetos/context-panel";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -618,6 +620,7 @@ export function CreativeLibrary({
               )}
               <div className="bc-detail-grid">
                 <div className="bc-detail-content">
+                  {!materialReadOnly && !reading && <ContextPanel record={{kind:"material",id:item.id,scope:brand}}/>}
                   {detail.data && capturing(detail.data) && (
                     <p role="status">
                       {detail.data.capture === "queued"

@@ -1,6 +1,8 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { ContextPanel } from "../projetos/context-panel";
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { dateLabel, normalize } from "../crm/model";
 import { accessDenied, workspaceError, writeWorkspace, type WorkspaceRequestError } from "../workspace/http";
@@ -108,6 +110,10 @@ export default function Experiments() {
       form.closest("details")?.removeAttribute("open");
     }
   }
+  useEffect(()=>{
+    if (!data || !window.location.hash.startsWith("#experimento-")) return;
+    document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+  },[data]);
   const term = normalize(search);
   const visible = data?.tests.filter((item) => normalize([item.title, item.hypothesis, item.metric, item.result, item.learning].join(" ")).includes(term)) || [];
   return <WorkspaceShell current="/experimentos" title="Memória de experimentos">
@@ -146,6 +152,7 @@ export default function Experiments() {
             <DecisionPicker linked={new Set(linked.map(({ id }) => id))} disabled={busy || loading}
               save={(decision) => send("/api/experimentos", "POST", { experiment: item.id, decision, linked: true })} />
           </div>}
+          <ContextPanel record={{kind:"experiment",id:item.id,scope:""}}/>
         </article>;
       })}
     </>}

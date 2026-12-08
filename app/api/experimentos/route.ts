@@ -1,3 +1,4 @@
+import { experimentAccess } from "../../projetos/access";
 import { readJsonRequest, RequestBodyError } from "../../../lib/http-body";
 import { z } from "zod";
 import { folded } from "../../../lib/sql-search";
@@ -33,11 +34,13 @@ export async function GET(request: Request) {
         ORDER BY p.version DESC,p.id LIMIT 21 OFFSET ?`).bind(...scope.args, term, (page - 1) * 20).all<DecisionLink>();
       return reply({ rows: rows.results.slice(0, 20), next: rows.results.length > 20 });
     }
+    const testsScope=experimentAccess(session,"s.id");
+    const linksScope=experimentAccess(session,"x.experiment");
     const [entries, links] = await db.batch<Record<string, unknown>>([
       db.prepare(`SELECT id,collection,revision,CASE WHEN collection='records' THEN json_object('title',json_extract(data,'$.title'))
-        ELSE data END data FROM store_entries WHERE collection IN ('tests','records')`),
+        ELSE data END data FROM store_entries s WHERE collection IN ('tests','records') AND (collection<>'tests' OR ${testsScope.sql})`).bind(...testsScope.args),
       db.prepare(`${readDecision},x.experiment,NOT (${activeClient("p.company")}) archived FROM experiment_decisions x JOIN carteira_decisions p ON x.decision=p.id AND p.company=x.company
-        JOIN crm_companies c ON c.id=p.company WHERE ${scope.sql} AND ${latest} ORDER BY x.linkedAt DESC`).bind(...scope.args),
+        JOIN crm_companies c ON c.id=p.company WHERE ${scope.sql} AND ${latest} AND ${linksScope.sql} ORDER BY x.linkedAt DESC`).bind(...scope.args,...linksScope.args),
     ]);
     const tests = new Map<string, Experiment>(radarSeed.tests.map((item) => [item.id, { ...item, revision: 0 } as Experiment]));
     const signals = new Map(radarSeed.records.map(({ id, title }) => [id, { id, title }]));
@@ -64,13 +67,16 @@ export async function POST(request: Request) {
     if (!input.success) return fail("Selecione um experimento e uma decisão válidos.");
     const { experiment, decision, linked } = input.data;
     const { db } = session;
+    const allowed=experimentAccess(session,"store_entries.id");
     if (!radarSeed.tests.some((item) => item.id === experiment) &&
-      !(await db.prepare("SELECT 1 FROM store_entries WHERE collection='tests' AND id=?").bind(experiment).first()))
+      !(await db.prepare(`SELECT 1 FROM store_entries WHERE collection='tests' AND id=? AND ${allowed.sql}`).bind(experiment,...allowed.args).first()))
       return fail("Experimento indisponível.", 404);
     const scope = accountScope(session, "p.company");
     const row = await db.prepare(`SELECT p.company FROM carteira_decisions p WHERE p.id=? AND ${scope.sql} LIMIT 1`)
       .bind(decision, ...scope.args).first<{ company: string }>();
-    if (!row) return fail("Decisão indisponível.", 404);
+    const anchored = await db.prepare(`SELECT p.company FROM project_action_origins a JOIN projects p ON p.id=a.project WHERE a.id=? AND a.kind='experiment'`)
+      .bind(experiment).first<{company:string|null}>();
+    if (!row || anchored && row.company!==anchored.company) return fail("Decisão indisponível.",404);
     if (linked) await db.prepare("INSERT OR IGNORE INTO experiment_decisions(experiment,decision,company,member,linkedAt) VALUES(?,?,?,?,?)")
       .bind(experiment, decision, row.company, session.id, new Date().toISOString()).run();
     else await db.prepare("DELETE FROM experiment_decisions WHERE experiment=? AND decision=? AND company=?")

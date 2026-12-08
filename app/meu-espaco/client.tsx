@@ -1,5 +1,7 @@
 "use client";
 
+import { ContextPanel } from "../projetos/context-panel";
+
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { FileText, Headphones, Link2, Zap, Lightbulb, SquareCheck, Layers3, X } from "lucide-react";
 import { attachmentHref, fold, spaceDate, type Attachment } from "./model";
@@ -41,12 +43,14 @@ export function CaptureIcon({kind}:{kind:keyof typeof icons | null}) {
   const Icon = kind ? icons[kind] : Zap;
   return <Icon aria-hidden="true" size={22} />;
 }
-export function Attachments({files}:{files:Attachment[]}) {
+export function Attachments({files,context}:{files:Attachment[];context?:string}) {
   if (!files.length) return null;
   return <ul className="space-files">{files.map(file=>{
     const Icon = file.mime.startsWith("audio") ? Headphones : FileText;
     return <li key={file.id}><a className="space-pill" href={attachmentHref(file.id)+"&baixar=1"}><Icon size={16} aria-hidden="true" />
-      {file.name}<small>{(file.size / 1024).toLocaleString("pt-BR",{maximumFractionDigits:0})} KB</small></a></li>;
+      {file.name}<small>{(file.size / 1024).toLocaleString("pt-BR",{maximumFractionDigits:0})} KB</small></a>
+      {context && <ContextPanel record={{kind:"file",id:file.id,scope:context}}/>}
+    </li>;
   })}</ul>;
 }
 export function TagChips({tags}:{tags:string[]}) {
