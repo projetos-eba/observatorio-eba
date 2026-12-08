@@ -71,6 +71,10 @@ export function purgeRecords(db: D1Database, item: TrashTarget, command: string,
       AND EXISTS(SELECT 1 FROM json_each(input,'$.refs') r WHERE json_extract(r.value,'$.id')=?2
         UNION ALL SELECT 1 FROM json_each(input,'$.neighbors') r WHERE json_extract(r.value,'$.id')=?2)
       AND ${guard}`).bind(scope,target,command),
+    db.prepare(`DELETE FROM library_drafts WHERE brand=? AND id=? AND ${guard}`).bind(scope,target,command),
+    db.prepare(`DELETE FROM library_reading WHERE brand=? AND id=? AND ${guard}`).bind(scope,target,command),
+    db.prepare(`DELETE FROM library_collection_entries WHERE target=? AND collection IN
+      (SELECT id FROM library_collections WHERE brand=?) AND ${guard}`).bind(target,scope,command),
     db.prepare(`DELETE FROM creative_materials WHERE brand=? AND id=? AND ${guard}`).bind(scope,target,command),
     db.prepare(`DELETE FROM creative_uploads WHERE objectKey IN (${files})`).bind(command),
   );

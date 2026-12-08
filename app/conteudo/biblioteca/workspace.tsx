@@ -1,6 +1,6 @@
 "use client";
 
-import { ContextPanel } from "../../projetos/context-panel";
+import { ContextPanel, ProjectDialog } from "../../projetos/context-panel";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -10,6 +10,7 @@ import {
   CircleHelp,
   Clapperboard,
   Play,
+  Layers,
   Sparkles,
 } from "lucide-react";
 import { ArchiveAction } from "../../lixeira/archive-action";
@@ -30,13 +31,18 @@ import { path, useData, type List, type Detail } from "./client";
 import { Recording, StartScript } from "./recording";
 import { LegacyProgress } from "./legacy-progress";
 import { MaterialForm } from "./material-form";
-import { KnowledgeDetail } from "./knowledge-detail";
+import { StudyEditor } from "./study-editor";
+import { MindMapPanel } from "./mind-map";
+import { Shelf, emptyShelf, quickLinks, type ShelfFilter } from "./library-shelf";
+import { ObserveReading, ReadingPanel, readingBlocks, StudyBlocks, studyPath, useReading } from "./study-reader";
+import { contentFor, draftFor, type DraftRecord, type LibraryShelf, type ReadingPosition } from "./study";
 import { reviewLabels } from "./knowledge-contract";
 import { json, mediaUrl, timeLabel, type EditorialSeed, type Summary } from "./model";
 import { activePieces, editionFor, latest, nameUrl, type HubData } from "../model";
 import type { Dialog } from "../forms";
 import "./workspace.css";
 import "./visual.css";
+import "./p08.css";
 function SocialPreview({ url }: { url: string }) {
   const [enabled, enable] = useState(false);
   if (!url) return null;
@@ -146,6 +152,13 @@ export function CreativeLibrary({
     topic: new URLSearchParams(window.location.search).get("tema") || "",
   }));
   const [tick, refresh] = useState(0);
+  const [shelfFilter,setShelfFilter]=useState<ShelfFilter>(emptyShelf);
+  const [layout,setLayout]=useState<"cards" | "list">("cards");
+  const [newBusy,setNewBusy]=useState(false);
+  const [editor,setEditor]=useState<{id:string;seed?:DraftRecord;fallback?:DraftRecord}>();
+  const shelf=useData<LibraryShelf>(studyPath(brand),tick);
+  const storedDraft=useData<{draft:DraftRecord|null}>(editor && !editor.seed ? studyPath(brand,{id:editor.id,rascunho:"1"}) : "",tick);
+  const catalogPosition=useRef<number | undefined>(undefined);
   const { refs, toggle } = useSavedMaterials(hub);
   const brandArchived = !!hub.brand.archivedAt;
   const savedStates = useData<{ archived: string[] }>(refs.length
@@ -188,6 +201,7 @@ export function CreativeLibrary({
       setFocus(locationFocus());
       setMode("view");
       setSelectionOpen(false);
+      setEditor(undefined);
       combine(false);
     };
     window.addEventListener("popstate", back);
@@ -196,7 +210,7 @@ export function CreativeLibrary({
   const player = useRef<HTMLVideoElement>(null);
   const result = useRef<HTMLElement>(null);
   const selection = useRef<HTMLElement>(null);
-  const form = useRef<HTMLDivElement>(null);
+
   const list = useData<List>(
     focus.id
       ? ""
@@ -207,6 +221,7 @@ export function CreativeLibrary({
           perfil: filters.profile,
           pagina: String(filters.page),
           ordem: filters.order,
+          acesso:shelfFilter.quick,colecao:shelfFilter.collection,projeto:shelfFilter.project,
         }),
     tick,
   );
@@ -246,6 +261,7 @@ export function CreativeLibrary({
       anchor = undefined;
     }
     if (anchor?.startsWith("pdf-")) p = Number(anchor.slice(4)) || p;
+    if (!focus.id && id) catalogPosition.current=window.scrollY;
     const q = new URLSearchParams({ marca: brand, vista: "biblioteca" });
     if (filters.kind) q.set("tipo", filters.kind);
     if (filters.topic) q.set("tema", filters.topic);
@@ -258,6 +274,7 @@ export function CreativeLibrary({
     if (window.location.pathname + window.location.search !== link)
       window.history.pushState(null, "", link);
     if (id !== focus.id) setFocusedId("");
+    setEditor(undefined);
     setFocus({ id, version, second, page: p, anchor });
     setMode("view");
     combine(false);
@@ -286,16 +303,15 @@ export function CreativeLibrary({
       ? result.current
       : document.getElementById("catalog-start");
     panel?.focus({ preventScroll: true });
-    panel?.scrollIntoView({ block: "start" });
+    if (focusId || catalogPosition.current===undefined) panel?.scrollIntoView({ block: "start" });
   }, [focusId]);
   useEffect(() => {
-    if (mode === "add" || mode === "edit") {
-      form.current?.scrollIntoView({ block: "start" });
-      form.current
-        ?.querySelector<HTMLElement>("input")
-        ?.focus({ preventScroll: true });
-    }
-  }, [mode]);
+    if (focusId || !list.data || catalogPosition.current===undefined) return;
+    const y=catalogPosition.current;
+    catalogPosition.current=undefined;
+    const frame=requestAnimationFrame(() => window.scrollTo({top:y}));
+    return () => cancelAnimationFrame(frame);
+  },[focusId,list.data]);
   function choose(x: Summary) {
     setMessage(
       toggle(x) ? "" : "O navegador bloqueou o armazenamento da seleção.",
@@ -317,6 +333,7 @@ export function CreativeLibrary({
   }
   function saved(id: string) {
     setFocusedId("");
+    setEditor(undefined);
     refresh((n) => n + 1);
     visit(id);
   }
@@ -331,6 +348,31 @@ export function CreativeLibrary({
   useRecordOpened(item && !materialReadOnly ? {kind:"material",id:item.id,scope:brand} : undefined);
   const example =
     examples.find((x) => item?.related.includes(x.id)) || examples[0];
+  const study=item ? contentFor(item) : undefined;
+  const readBlocks=item ? readingBlocks(item) : [];
+  const readState=useReading(brand,item,!materialReadOnly && mode==="view" && !editor);
+  const relatedTitles=Object.fromEntries((detail.data?.related ?? []).map(record => [record.id,record.title]));
+  function resume(id:string,position?:ReadingPosition,version?:number) {
+    if (position?.kind==="section") visit(id,version,undefined,undefined,position.value);
+    else if (position?.kind==="pdf") visit(id,version,undefined,position.value);
+    else if (position?.kind==="video") visit(id,version,position.value);
+    else visit(id,version);
+  }
+  function editStudy(value:NonNullable<typeof item>) {
+    const seed={id:value.id,base:value.version,revision:0,data:draftFor(value)};
+    setEditor({id:value.id,fallback:seed});
+  }
+  const draft=editor?.seed ?? (storedDraft.data ? storedDraft.data.draft ?? editor?.fallback : undefined);
+  const editable=!materialReadOnly && !focus.version && (!item?.knowledge || !!detail.data?.canEditKnowledge);
+  const shelfTitle=quickLinks.find(([value]) => value===shelfFilter.quick)?.[1]
+    ?? shelf.data?.collections.find(collection => collection.id===shelfFilter.collection)?.title
+    ?? shelf.data?.projects.find(project => project.id===shelfFilter.project)?.title;
+  if (editor) return <div className="bc">
+    {draft ? <StudyEditor key={draft.id} brand={brand} initial={draft}
+      references={detail.data?.related} onLeave={() => {setEditor(undefined);refresh(n => n+1);}} onPublish={saved}/>
+      : <div className="p08-panel"><button className="crm-secondary" type="button" onClick={() => setEditor(undefined)}>Voltar</button>
+        {storedDraft.error || storedDraft.data ? <p role="alert">{storedDraft.error || "Rascunho indisponível."}</p> : <p role="status">Carregando rascunho…</p>}</div>}
+  </div>;
   return (
     <div className="bc" data-detail={Boolean(focus.id)} data-focus-record data-record-focus={reading || undefined}>
       {message && <p role="alert">{message}</p>}
@@ -424,125 +466,34 @@ export function CreativeLibrary({
           )}
         </section>
       )}
-      {!brandArchived && mode === "add" && (
-        <div ref={form} className="bc-add">
-          {brand === "eba" && (
-            <LegacyProgress
-              brand={brand}
-              onDone={() => refresh((n) => n + 1)}
-            />
-          )}
-          {mode === "add" && (
-            <>
-              <label className="bc-asset">
-                Usar ativo existente
-                <select
-                  value={asset}
-                  onChange={(e) => setAsset(e.target.value)}
-                >
-                  <option value="">Novo material</option>
-                  {hub.assets
-                    .filter(
-                      (a) =>
-                        latest(hub.assets).some(
-                          (current) =>
-                            current.id === a.id &&
-                            current.version === a.version,
-                        ) || a.id + "." + a.version === asset,
-                    )
-                    .map((a) => (
-                      <option key={a.id} value={a.id + "." + a.version}>
-                        {a.title}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              <MaterialForm
-                key={asset}
-                brand={brand}
-                asset={hub.assets.find((a) => a.id + "." + a.version === asset)}
-                onSaved={saved}
-                cancel={() => setMode("view")}
-              />
-            </>
-          )}
-        </div>
-      )}
-      {!focus.id && (
-        <div className="bc-library-layout" id="catalog-start" tabIndex={-1}>
-          <Catalog
-            guide={guide}
-            readOnly={brandArchived}
-            onArchived={hub.canTrash ? ()=>refresh(value=>value+1) : undefined}
-            brand={brand}
-            data={list.data}
-            error={list.error}
-            filters={filters}
-            update={update}
-            refs={refs}
-            visit={visit}
-            choose={choose}
-            add={() => {
-              setAsset("");
-              setMode("add");
-            }}
-            retry={() => refresh((n) => n + 1)}
-          />
-          <aside className="bc-library-rail" aria-label="Sua seleção e ajuda">
-            <button
-              className="hub-panel bc-rail-link"
-              onClick={showSelection}
-              disabled={!refs.length}
-            >
-              <Bookmark size={24} />
-              <span>
-                <strong>Minha pauta</strong>
-                <small>
-                  {refs.length
-                    ? refs.length + " de 5 materiais salvos"
-                    : "Salve um material para começar"}
-                </small>
-              </span>
-              <ArrowRight size={19} />
-            </button>
-            {refs.length > 0 ? (
-              <section
-                className="bc-rail-items hub-panel"
-                aria-label="Materiais salvos"
-              >
-                {refs.map((ref) => (
-                  <button
-                    key={ref.id}
-                    className="link-action"
-                    onClick={() => visit(ref.id, ref.version)}
-                  >
-                    {ref.title}{staleRefs.has(ref.id) && " · Na Lixeira"}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  className="crm-primary"
-                  onClick={showSelection}
-                >
-                  Usar na pauta <ArrowRight size={17} />
-                </button>
-              </section>
-            ) : (
-              <section className="hub-panel bc-start-guide">
-                <h2>Como começar</h2>
-                <ol>
-                  <li>Busque um assunto.</li>
-                  <li>Abra um material.</li>
-                  <li>Salve o que quiser usar.</li>
-                </ol>
-                <a className="bc-help-link" href={guide}>
-                  <CircleHelp size={18} /> Guia passo a passo
-                </a>
-              </section>
-            )}
-          </aside>
-        </div>
-      )}
+      {!brandArchived && mode==="add" && <div className="p08-material-modal">
+        <ProjectDialog title="Adicionar material" busy={newBusy} close={() => setMode("view")}>
+          <p className="p08-modal-intro">Capture uma fonte e organize o material na Biblioteca Visual.</p>
+          <details className="p08-more-options"><summary>Usar ativo existente</summary>
+            <label>Ativo<select value={asset} onChange={event => setAsset(event.target.value)}>
+              <option value="">Novo material</option>
+              {latest(hub.assets).map(value => <option key={value.id+"."+value.version} value={value.id+"."+value.version}>{value.title}</option>)}
+            </select></label>
+          </details>
+          <MaterialForm key={asset} brand={brand} asset={hub.assets.find(value => value.id+"."+value.version===asset)}
+            onSaved={saved} cancel={() => setMode("view")} onBusy={setNewBusy} onDraft={seed => {setMode("view");setEditor({id:seed.id,seed});}}/>
+          {brand==="eba" && <LegacyProgress brand={brand} onDone={() => refresh(n => n+1)}/>}
+        </ProjectDialog>
+      </div>}
+      {!focus.id && <div id="catalog-start" tabIndex={-1}>
+        <Catalog guide={guide} readOnly={brandArchived} onArchived={hub.canTrash ? () => refresh(n => n+1) : undefined}
+          brand={brand} data={list.data} error={list.error} filters={filters} update={update} refs={refs} choose={choose}
+          layout={layout} setLayout={setLayout} topics={shelf.data?.topics.map(topic => topic.title) ?? []}
+          openItem={entry => resume(entry.id,entry.position,entry.readingVersion===entry.version ? undefined : entry.readingVersion)}
+          shelfTitle={shelfTitle} clearShelf={() => {setShelfFilter(emptyShelf);update({page:1});}}
+          add={() => {setAsset("");setMode("add");}} retry={() => refresh(n => n+1)}
+          rail={<div className="p08-catalog-rail">
+            <Shelf brand={brand} data={shelf.data} error={shelf.error} filter={shelfFilter}
+              onFilter={value => {setShelfFilter(value);update({page:1});}} onRefresh={() => refresh(n => n+1)}
+              onDraft={id => setEditor({id})} readOnly={brandArchived}/>
+            <button className="crm-secondary p08-pauta-link" disabled={!refs.length} onClick={showSelection}><Bookmark size={17}/> Minha pauta ({refs.length})</button>
+          </div>}/>
+      </div>}
       {focus.id && (
         <section
           ref={result}
@@ -564,12 +515,14 @@ export function CreativeLibrary({
           {focus.id && !item && !detail.error && <p>Carregando material…</p>}
           {item && (
             <>
-              <AccentSurface tone="quiet" className="bc-detail-hero" aria-labelledby="bc-detail-title">
+              <AccentSurface variant="wave" className="bc-detail-hero p08-detail-hero" aria-labelledby="bc-detail-title">
                 <p className="bc-tag">
-                  <BookOpen size={18} /> {item.topic || item.kind}
+                  <BookOpen size={18} /> {item.kind}
                   {item.profile && " · " + item.profile}
                 </p>
                 <h1 id="bc-detail-title">{item.title}</h1>
+                {item.kind==="Formato" && item.note && <p className="p08-format-intro">{materialExcerpt(item.note,195)}</p>}
+                {!!(study?.tags.length || item.tags?.length || item.topic) && <div className="p08-tags">{[...new Set([item.topic,...study?.tags ?? item.tags ?? []])].filter(Boolean).map(tag => <span key={tag}>{tag}</span>)}</div>}
                 <p className="bc-detail-meta">
                   Versão {item.version}
                   {item.byline && " · " + item.byline}
@@ -588,7 +541,7 @@ export function CreativeLibrary({
                   {!materialReadOnly && !pendingReview && (
                     <>
                       <button className="crm-primary" onClick={() => open({ type: "edition", seed: { refs: [item] } })}>
-                        <ArrowRight size={18} /> Usar este material
+                        <ArrowRight size={18} /> {item.kind==="Formato" ? "Usar formato" : "Usar este material"}
                       </button>
                       <SavedMaterialButton
                         title={item.title}
@@ -600,31 +553,40 @@ export function CreativeLibrary({
                       </SavedMaterialButton>
                     </>
                   )}
-                  {!materialReadOnly && <button className="crm-secondary" onClick={() => setMode("edit")}>Editar material</button>}
+                  {editable && <button className="crm-secondary" onClick={() => {
+                    if (study || ["Estudo","Formato","Gancho"].includes(item.kind)) editStudy(item);
+                    else setMode("edit");
+                  }}>Editar material</button>}
                   {!materialReadOnly && detail.data?.canTrash &&
                     <ArchiveAction item={{ kind: "material", scope: brand, target: item.id }} title={item.title}
                       onArchived={() => { setMode("view"); refresh((value) => value + 1); }} />}
                   {materialReadOnly && <span role="status">Material arquivado · somente leitura.</span>}
                 </div>
               </AccentSurface>
-              {!materialReadOnly && mode === "edit" && (
-                <div ref={form}>
+              {editable && mode === "edit" && (
+                <div className="p08-material-modal"><ProjectDialog title="Editar material" busy={newBusy} close={() => setMode("view")}>
                   <MaterialForm
                     key={item.id + item.version}
                     brand={brand}
                     item={item}
                     onSaved={saved}
-                    cancel={() => setMode("view")}
+                    cancel={() => setMode("view")} onBusy={setNewBusy}
                   />
-                </div>
+                </ProjectDialog></div>
               )}
               <div className="bc-detail-grid">
                 <div className="bc-detail-content">
-                  {!materialReadOnly && !reading && <ContextPanel record={{kind:"material",id:item.id,scope:brand}}/>}
+                  {study && <>
+                    <StudyBlocks blocks={readBlocks} checks={readState.checks} kind={item.kind}
+                      onCheck={materialReadOnly ? undefined : (id,on) => void readState.write({action:"check",check:id,on},{checks:{[id]:on}})}
+                      use={materialReadOnly || pendingReview ? undefined : () => open({type:"edition",seed:{refs:[item]}})}/>
+                    {!materialReadOnly && mode==="view" && <ObserveReading blocks={readBlocks} capture={readState.capture}/>}
+                    {study.map.nodes.length>0 && <MindMapPanel study={study} brand={brand} titles={relatedTitles}/>}
+                  </>}
                   {detail.data && capturing(detail.data) && (
                     <p role="status">
                       {detail.data.capture === "queued"
-                        ? "Aguardando a extração do texto."
+                        ? "Fonte disponível. A extração de texto está pendente."
                         : "Extraindo trechos para a busca."}
                     </p>
                   )}
@@ -634,7 +596,7 @@ export function CreativeLibrary({
                       trecho em Editar material.
                     </p>
                   )}
-                  {item.note && (
+                  {!study && item.note && (
                     <section className="hub-panel bc-detail-block">
                       <h2>
                         {item.kind === "Formato"
@@ -666,7 +628,7 @@ export function CreativeLibrary({
                       )}
                     </section>
                   )}
-                  {item.knowledge && <KnowledgeDetail knowledge={item.knowledge} />}
+
                   {!!item.segments.length && (
                     <section className="hub-panel bc-detail-block">
                       <h2>
@@ -786,8 +748,24 @@ export function CreativeLibrary({
                   className="bc-detail-rail"
                   aria-label="Exemplo e referências relacionadas"
                 >
+                  {!materialReadOnly && <ReadingPanel value={readState}
+                    progress={!!readBlocks.length || !!item.media} sections={readBlocks.length}
+                    resume={() => resume(item.id,readState.position ?? undefined,focus.version)} after={null}/>}
+                  {!materialReadOnly && <ContextPanel record={{kind:"material",id:item.id,scope:brand}}/>}
+                  {!materialReadOnly && <details className="p08-panel p08-shelf-collections">
+                    <summary><Layers size={18}/> Coleções e versões</summary>
+                    {readState.collections.map(collection => <label className="p08-check" key={collection.id}>
+                      <input type="checkbox" checked={!!collection.selected}
+                        onChange={event => void readState.write({action:"collect",collection:collection.id,on:event.target.checked},undefined,true)}/>{collection.title}
+                    </label>)}
+                    {editable && study && <button className="link-action" type="button" onClick={() => setMode("edit")}>Editar fonte e trechos</button>}
+                    {readState.versions.map(ref => <button className="link-action" type="button" key={ref.version}
+                      onClick={() => visit(item.id,ref.version===readState.versions[0]?.version ? undefined : ref.version)}>Versão {ref.version}{ref.version===item.version ? " · Em leitura" : ""}</button>)}
+                    {!!focus.version && !!readState.versions[0] && item.version!==readState.versions[0].version && (!item.knowledge || detail.data?.canEditKnowledge) &&
+                      <button className="crm-secondary" type="button" onClick={() => void readState.write({action:"restore",head:readState.versions[0].version}).then(ok => {if(ok)saved(item.id);})}>Restaurar como nova versão</button>}
+                  </details>}
                   {(item.media || item.url) && (
-                    <section className="hub-panel bc-detail-block">
+                    <section className="hub-panel bc-detail-block p08-source-card" data-document={Boolean(item.media || item.url && !study) || undefined}>
                       <h2>
                         <Clapperboard size={21} />{" "}
                         {item.kind === "PDF"
@@ -798,12 +776,12 @@ export function CreativeLibrary({
                         <video
                           key={item.id + ":" + item.version}
                           ref={player}
-                          onTimeUpdate={(e) =>
-                            positions.current.set(
-                              item.id + ":" + item.version,
-                              e.currentTarget.currentTime,
-                            )
-                          }
+                          onTimeUpdate={event => {
+                            const {currentTime,duration}=event.currentTarget;
+                            positions.current.set(item.id+":"+item.version,currentTime);
+                            if (currentTime>=5 && Number.isFinite(duration) && duration>0)
+                              readState.capture({kind:"video",value:Math.floor(currentTime/5)*5},Math.min(99,Math.floor(currentTime/duration*100)));
+                          }}
                           controls
                           playsInline
                           preload="metadata"
@@ -855,6 +833,14 @@ export function CreativeLibrary({
                         </a>
                       )}
 
+                      {item.media?.mime==="application/pdf" && !materialReadOnly && <form className="p08-page-form" onSubmit={event => {
+                        event.preventDefault();
+                        const page=Number(new FormData(event.currentTarget).get("page"));
+                        visit(item.id,focus.version,undefined,page);
+                        readState.capture({kind:"pdf",value:page},0);
+                      }}><label>Página <input key={focus.page} name="page" type="number" min="1" max="200" defaultValue={focus.page ?? 1} required/></label>
+                        <button className="crm-secondary">Abrir e salvar posição</button>
+                      </form>}
                       {item.kind === "PDF" && item.media && (
                         <a
                           className="crm-secondary"

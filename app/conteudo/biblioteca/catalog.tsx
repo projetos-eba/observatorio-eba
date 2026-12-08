@@ -1,4 +1,6 @@
 "use client";
+import { AccentSurface } from "../../workspace/accent-surface";
+import type { ReactNode } from "react";
 import { ArchiveAction } from "../../lixeira/archive-action";
 import {
   ArrowRight,
@@ -123,13 +125,13 @@ export function Catalog({
   filters,
   update,
   refs,
-  visit,
   choose,
   add,
   retry,
   guide,
   readOnly = false,
   onArchived,
+  rail, layout, setLayout, openItem, topics, shelfTitle, clearShelf,
 }: {
   data?: List;
   error?: string;
@@ -137,7 +139,9 @@ export function Catalog({
   filters: Filters;
   update: (f: Partial<Filters>) => void;
   refs: Selection;
-  visit: (id: string) => void;
+  openItem:(item:CatalogItem)=>void;
+  rail:ReactNode; layout:"cards" | "list"; setLayout:(value:"cards" | "list")=>void; topics:string[];
+  shelfTitle?:string; clearShelf:()=>void;
   choose: (item: Summary) => void;
   add: () => void;
   retry: () => void;
@@ -146,19 +150,16 @@ export function Catalog({
   onArchived?: () => void;
 }) {
   const { term, kind, topic, profile, order, page } = filters;
-  const quick = [
-    ["", "Tudo"],
-    ["Vídeo", "Vídeos"],
-    ["PDF", "PDFs"],
-    ["Tema", "Temas"],
-    ["Gancho", "Ganchos"],
-    ["Formato", "Formatos"],
-    ["Roteiro", "Roteiros"],
-    ["Pauta", "Pautas"],
-  ];
-  const [layout, setLayout] = useState<"cards" | "list">("cards");
+  const themes=[...new Set([...topics,...studyTopics,...topic ? [topic] : []])].slice(0,16);
   return (
-    <section className="bc-catalog" aria-label="Acervo">
+    <section className="bc-catalog p08-catalog" aria-label="Acervo">
+      <div className="p08-catalog-top">
+      <div className="p08-catalog-tools">
+      <AccentSurface variant="wave" className="p08-catalog-hero">
+        <p className="p08-kicker"><Layers size={17}/> Biblioteca Visual</p>
+        <h1>Catálogo de materiais<span>.</span></h1>
+        <p>Encontre estudos, formatos, ganchos e referências para aplicar no seu trabalho.</p>
+      </AccentSurface>
       <div className="bc-toolbar">
         <label className="bc-search">
           <Search size={22} aria-hidden="true" />
@@ -174,25 +175,9 @@ export function Catalog({
           <Plus size={19} /> Adicionar material
         </button>}
       </div>
-      <label className="bc-topic-filter">
-        Tema da curadoria
-        <select value={topic} onChange={(event) => update({ topic: event.target.value, kind: "" })}>
-          <option value="">Todos os temas</option>
-          {studyTopics.map((name) => <option key={name}>{name}</option>)}
-        </select>
-      </label>
-      <div className="bc-categories" aria-label="Categorias mais usadas">
-        {quick.map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            className="crm-secondary"
-            aria-pressed={kind === value}
-            onClick={() => update({ kind: value })}
-          >
-            {label}
-          </button>
-        ))}
+      <div className="bc-categories p08-themes" aria-label="Temas da Biblioteca">
+        {["",...themes].map(value => <button key={value} type="button" className="crm-secondary"
+          aria-pressed={topic===value} onClick={() => update({topic:value})}>{value || "Todos os temas"}</button>)}
       </div>
       <details className="bc-filters">
         <summary>Mais filtros</summary>
@@ -234,7 +219,11 @@ export function Catalog({
           </label>
         </div>
       </details>
+      </div>
+      {rail}
+      </div>
       <div className="bc-catalog-bar">
+        {shelfTitle && <span className="p08-active-shelf">{shelfTitle}<button className="link-action" type="button" onClick={clearShelf}>Limpar seleção</button></span>}
         <h2 aria-live="polite">
           {data
             ? data.total === 1
@@ -289,7 +278,7 @@ export function Catalog({
           <p>Tente outro assunto ou limpe os filtros.</p>
           <button
             className="crm-secondary"
-            onClick={() => update(defaultFilters)}
+            onClick={() => { clearShelf(); update(defaultFilters); }}
           >
             Mostrar todos os materiais
           </button>
@@ -304,7 +293,7 @@ export function Catalog({
                 className="bc-cover-button"
                 type="button"
                 aria-label={"Ver " + item.title}
-                onClick={() => visit(item.id)}
+                onClick={() => openItem(item)}
               >
                 <MaterialPreview brand={brand} item={item} />
               </button>
@@ -319,12 +308,13 @@ export function Catalog({
                 <h3>{item.title}</h3>
                 {item.reviewStatus === "pending_review" && <p>{reviewLabels.pending_review} · Muse AI</p>}
                 {item.excerpt && <p>{materialExcerpt(item.excerpt)}</p>}
+                {!!(item.tags?.length || item.topic) && <div className="p08-tags">{[...new Set([item.topic,...item.tags ?? []])].filter(Boolean).slice(0,3).map(tag => <span key={tag}>{tag}</span>)}</div>}
                 <div className="bc-card-actions">
                   <button
                     className="crm-primary"
-                    onClick={() => visit(item.id)}
+                    onClick={() => openItem(item)}
                   >
-                    Ver material <ArrowRight size={15} />
+                    {item.position ? "Retomar leitura" : "Ver material"} <ArrowRight size={15} />
                   </button>
                   {!readOnly && item.reviewStatus !== "pending_review" && (
                     <SavedMaterialButton
@@ -333,7 +323,7 @@ export function Catalog({
                       limitReached={refs.length >= 5}
                       onToggle={() => choose(item)}
                     >
-                      Salvar
+                      Salvar na pauta
                     </SavedMaterialButton>
                   )}
                   {!readOnly && onArchived && <ArchiveAction item={{kind:"material",scope:brand,target:item.id}}
@@ -372,4 +362,3 @@ export function Catalog({
     </section>
   );
 }
-import { useState } from "react";

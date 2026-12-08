@@ -1,6 +1,8 @@
 import type { Pointer } from "../model";
 import type { Knowledge, KnowledgeStatus } from "./knowledge-contract";
 
+import type { StudyContent } from "./study";
+
 export const kinds = [
   "Vídeo",
   "PDF",
@@ -53,7 +55,9 @@ export type MaterialData = {
   note: string;
   url: string;
   byline: string;
-  topic?: (typeof studyTopics)[number];
+  topic?: string;
+  tags?: string[];
+  study?: StudyContent;
   segments: Segment[];
   related: string[];
   legacyStatus?: "planejada" | "producao" | "publicada";
@@ -73,6 +77,10 @@ export type Material = Summary & MaterialData;
 export type Selection = Summary[];
 export type CatalogItem = Summary & {
   excerpt: string;
+  topic?: string | null;
+  tags?: string[];
+  position?: import("./study").ReadingPosition;
+  readingVersion?: number;
   preview: "cover" | "image" | "";
   reviewStatus?: KnowledgeStatus | null;
 };

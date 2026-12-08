@@ -769,3 +769,43 @@ export const reactivationLinks = sqliteTable("crm_reactivation_links", {
   author: text().notNull().references(() => crmMembers.id),
   at: text().notNull(),
 }, (t) => [index("crm_reactivation_deal").on(t.deal)]);
+
+export const libraryDrafts = sqliteTable("library_drafts", {
+  published: integer().notNull().default(0),
+  member: text().notNull().references(() => crmMembers.id),
+  brand: text().notNull(),
+  id: text().notNull(),
+  base: integer().notNull(),
+  revision: integer().notNull(),
+  data: text().notNull(),
+  updated: text().notNull(),
+}, t => [primaryKey({columns:[t.member,t.brand,t.id]})]);
+
+export const libraryReading = sqliteTable("library_reading", {
+  member: text().notNull().references(() => crmMembers.id),
+  brand: text().notNull(),
+  id: text().notNull(),
+  version: integer().notNull(),
+  later: integer().notNull().default(0),
+  position: text().notNull().default(""),
+  progress: integer().notNull().default(0),
+  completed: integer().notNull().default(0),
+  checks: text().notNull().default("{}"),
+  updated: text().notNull(),
+}, t => [
+  primaryKey({columns:[t.member,t.brand,t.id,t.version]}),
+  index("library_reading_recent").on(t.member,t.brand,t.updated),
+]);
+
+export const libraryCollections = sqliteTable("library_collections", {
+  id: text().primaryKey().notNull(),
+  member: text().notNull().references(() => crmMembers.id),
+  brand: text().notNull(),
+  title: text().notNull(),
+  archived: integer().notNull().default(0),
+}, t => [index("library_collection_owner").on(t.member,t.brand,t.archived)]);
+
+export const libraryCollectionEntries = sqliteTable("library_collection_entries", {
+  collection: text().notNull().references(() => libraryCollections.id, {onDelete:"cascade"}),
+  target: text().notNull(),
+}, t => [primaryKey({columns:[t.collection,t.target]})]);

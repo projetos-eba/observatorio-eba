@@ -269,7 +269,7 @@ export default function HubPage() {
           <nav className="crm-mobile-nav" aria-label="Vistas do Hub">
             {links}
           </nav>
-          {intro && !(loc.view === "hoje" && hub?.brand.active) && (
+          {intro && !((loc.view === "hoje" || loc.view === "biblioteca") && hub?.brand.active) && (
             <Intro className="crm-intro hub-intro" {...(discovery ? {variant: "wave" as const} : {})}>
               <div>
                 <span className="eyebrow">

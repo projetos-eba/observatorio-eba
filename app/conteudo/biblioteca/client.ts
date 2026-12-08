@@ -5,6 +5,7 @@ export type List = { items: CatalogItem[]; next: boolean; total: number };
 export type Detail = {
   capture?: string;
   canReview?: boolean;
+  canEditKnowledge?: boolean;
   archived?: boolean;
   canTrash?: boolean;
   item: Material;

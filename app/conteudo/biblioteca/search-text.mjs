@@ -8,6 +8,8 @@ export function materialSearchText(item, data) {
     item.title,
     item.profile,
     data.note,
+    data.topic,
+    ...data.tags ?? [],
     ...data.related,
     ...data.segments.map((segment) => segment.text),
   ];
@@ -17,6 +19,8 @@ export function materialSearchText(item, data) {
       ...script.scenes.flatMap((scene) => Object.values(scene)),
       ...Object.values(script.experiment),
     );
+  if (data.study) parts.push(...data.study.tags, ...data.study.blocks.flatMap(block => [block.text, ...block.checks?.map(check => check.label) ?? []]),
+    ...data.study.map.nodes.map(node => node.label), ...Object.values(data.study.nodeDetails).map(node => node.text));
   const knowledge = data.knowledge;
   if (knowledge)
     parts.push(
