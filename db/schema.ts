@@ -120,13 +120,55 @@ export const crmActivities = sqliteTable(
     fingerprint: text(),
     enteredStage: text(),
     scheduledFor: text(),
+  sourceAtEvent: text(),
+  commercialData: text(),
   },
   (t) => [
+    index("crm_activity_conversion").on(t.at, t.deal).where(sql`enteredStage IS NOT NULL OR kind IN ('Atualização','Cadastro','Venda ganha','Perda')`),
     uniqueIndex("crm_activity_revision").on(t.deal, t.revision),
     index("crm_activity_kind_revision").on(t.deal, t.kind, t.revision),
     index("crm_activity_period").on(t.at, t.id),
   ],
 );
+export const crmOpportunityDrafts = sqliteTable("crm_opportunity_drafts", {
+  id: text().primaryKey().notNull(),
+  owner: text().notNull().references(() => crmMembers.id),
+  revision: integer().notNull(),
+  document: text().notNull(),
+  updated: text().notNull(),
+}, (t) => [index("crm_opportunity_drafts_owner").on(t.owner, t.updated)]);
+
+export const crmOpportunityDetails = sqliteTable("crm_opportunity_details", {
+  deal: text().primaryKey().notNull().references(() => crmDeals.id),
+  document: text().notNull(),
+});
+
+export const crmCanvaJobs = sqliteTable("crm_canva_jobs", {
+  id: text().primaryKey().notNull(),
+  deal: text().notNull(),
+  owner: text().notNull().references(() => crmMembers.id),
+  provider: text(),
+  url: text(),
+});
+
+export const crmTemplateVersions = sqliteTable("crm_template_versions", {
+  scope: text().notNull(),
+  version: integer().notNull(),
+  document: text().notNull(),
+  author: text().notNull().references(() => crmMembers.id),
+  updated: text().notNull(),
+}, (t) => [primaryKey({ columns: [t.scope, t.version] })]);
+
+export const crmGoalVersions = sqliteTable("crm_goal_versions", {
+  origin: text().notNull(),
+  start: text().notNull(),
+  end: text().notNull(),
+  version: integer().notNull(),
+  document: text().notNull(),
+  author: text().notNull().references(() => crmMembers.id),
+  updated: text().notNull(),
+}, (t) => [primaryKey({ columns: [t.origin, t.start, t.end, t.version] })]);
+
 export const crmAccounts = sqliteTable("crm_accounts", {
   company: text()
     .primaryKey()

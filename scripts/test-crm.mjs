@@ -1,6 +1,7 @@
 // Run against an isolated local Worker. Only the disposable test database receives writes.
 import assert from "node:assert/strict";
 import { checkBiblioteca } from "./check-biblioteca.mjs";
+import { checkCrmP06 } from "./check-crm-p06.mjs";
 import { checkHub } from "./check-hub.mjs";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
@@ -133,6 +134,7 @@ try {
       await write("comercial", "edit", first, 1, {
         owner: "atendimento",
         stage: "Proposta",
+        proof: "Proposta apresentada durante a reunião comercial.",
       })
     ).status,
     200,
@@ -332,7 +334,7 @@ try {
   assert.equal(past.monthly, pulse.monthly);
   assert.equal(past.returns, 0);
   assert(!past.commitments.some((item) => item.id === scheduled));
-  const move = { stage: "Proposta" };
+  const move = { stage: "Proposta", proof: "Proposta apresentada e discutida com o cliente." };
   const moveReceipt = crypto.randomUUID();
   assert.equal((await write("vizitante", "edit", scheduled, 1, move)).status, 404);
   assert.equal((await write("comercial", "edit", scheduled, 1, { stage: "Ganho" })).status, 400);
@@ -347,12 +349,13 @@ try {
   const moveEntries = (await moveHistory.json()).entries;
   assert.equal(moveEntries.length, 1);
   assert.equal(moveEntries[0].author, "comercial");
-  assert.equal(moveEntries[0].note, "Proposta");
+  assert.equal(moveEntries[0].note, "Proposta · " + move.proof);
   assert.equal(moveEntries[0].at, moved.stageSince);
   await checkPortfolio(base, read, write);
   await checkHub(base);
   await checkBiblioteca(base);
 
+  await checkCrmP06({ base, identity, day: due });
   console.log(
     "CRM e Visão geral validados: Proposta, retorno, reativação com evidência, ganho e agenda semanal por escopo.",
   );
