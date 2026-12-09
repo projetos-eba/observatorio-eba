@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ArrowRight, CalendarDays, Check, ChevronRight, CircleCheck, ClipboardList, Crosshair, Flag, FolderOpen, Gauge, Gavel, Layers3, MousePointer2, Rocket, Target, TrendingUp, UsersRound, Zap } from "lucide-react";
+import { Activity, ArrowRight, CalendarDays, Check, ChevronRight, CircleCheck, Crosshair, Flag, FolderOpen, Gauge, Gavel, LayoutGrid, Layers3, MousePointer2, Plus, Rocket, Target, TrendingUp, UsersRound, Zap } from "lucide-react";
 import { AccentSurface } from "../workspace/accent-surface";
 import { businessDay, normalize } from "../crm/model";
 import { dateLabel, displayRate, metricLabel, offsetDay, pico, profileFor, reading, templates, today, type Account, type Portfolio, type Stage } from "./model";
@@ -62,6 +62,51 @@ export function PortfolioStats({ data }: { data: Portfolio }) {
 }
 export const conditions = ["Configuração pendente", "Revisão vencida", "Sem medição", "Na meta", "Abaixo da meta"];
 
+const firstSteps = [
+  ["Cadastrar cliente", "Inclua a empresa, o nicho e a pessoa responsável."],
+  ["Configurar o contexto inicial", "Registre o serviço e descreva a situação atual da conta."],
+  ["Definir a etapa PICO", "Escolha o foco, o indicador e a meta da parceria."],
+  ["Criar o primeiro plano", "Organize as ações do ciclo com responsáveis e prazos."],
+] as const;
+
+const accountHighlights = [
+  { title: "Cards dos clientes", description: "Visão rápida de cada conta e dos serviços contratados.", icon: LayoutGrid },
+  { title: "Status e etapa PICO", description: "Foco atual e evolução das metas de cada cliente.", icon: Activity },
+  { title: "Próximos passos", description: "Ações, entregas e revisões previstas.", icon: CalendarDays },
+  { title: "Decisões", description: "Definições estratégicas, evidências e responsáveis.", icon: CircleCheck },
+];
+
+function EmptyClientPortfolio({ resume, register }: { resume: boolean; register: () => void }) {
+  return <div className="p10-empty">
+    <AccentSurface tone="quiet" className="p10-empty-main" aria-labelledby="p10-empty-title">
+      <span className="p10-empty-art" aria-hidden="true" />
+      <h2 id="p10-empty-title">Nenhum cliente cadastrado ainda</h2>
+      <p>Comece a construir sua carteira e centralize clientes, projetos e o acompanhamento estratégico de cada conta.</p>
+      <div className="p10-actions">
+        <button type="button" className="crm-primary" onClick={register}><Plus size={21} aria-hidden="true" />
+          {resume ? "Continuar cadastro" : "Cadastrar primeiro cliente"}
+        </button>
+        <a href="/crm?vista=funil" className="crm-secondary"><ArrowRight size={17} aria-hidden="true" /> Abrir funil comercial</a>
+      </div>
+    </AccentSurface>
+    <div className="p10-columns p10-empty-guide">
+      <P10Panel title="Comece em 4 passos" icon={Rocket}>
+        <ol className="p10-empty-steps">
+          {firstSteps.map(([title, description]) => <li key={title}><b>{title}</b><p>{description}</p></li>)}
+        </ol>
+      </P10Panel>
+      <P10Panel title="O que vai aparecer aqui?" icon={Layers3}>
+        <ul className="p10-empty-highlights">
+          {accountHighlights.map(({ title, description, icon: Icon }) => <li key={title}>
+            <span className="p10-icon" aria-hidden="true"><Icon size={20} /></span>
+            <div><b>{title}</b><p>{description}</p></div>
+          </li>)}
+        </ul>
+      </P10Panel>
+    </div>
+  </div>;
+}
+
 export function ClientPortfolio({ accounts, data, p10, status, onboarding }: {
   accounts: Account[]; data: Portfolio; p10?: P10Data; status: string; onboarding: (account?: Account) => void;
 }) {
@@ -69,18 +114,7 @@ export function ClientPortfolio({ accounts, data, p10, status, onboarding }: {
   const rows = accounts.filter((a) => !status || status === accountCondition(data, a));
   const resumes = p10?.records.onboarding.filter((r) => !r.data.complete && !r.company) || [];
   const account = rows.find((a) => a.company === selected) || rows[0];
-  if (!data.accounts.length) return <div className="p10-empty">
-    <AccentSurface variant="wave" className="p10-panel p10-empty-main">
-      <div className="p10-empty-art" aria-hidden="true"><Gauge /><ClipboardList /><UsersRound /></div>
-      <h2>Nenhum cliente cadastrado ainda</h2><p>Cadastre uma conta ou conclua uma venda no CRM para começar a acompanhar a parceria.</p>
-      <div className="p10-actions"><button className="crm-primary" onClick={() => onboarding()}>{resumes.length ? "Continuar cadastro" : "Cadastrar primeiro cliente"}</button>
-        <a href="/crm?vista=funil" className="crm-secondary">Abrir funil comercial <ArrowRight size={16} /></a></div>
-    </AccentSurface>
-    <div className="p10-columns"><P10Panel title="Comece em 4 passos" icon={Rocket}><ol className="p10-checklist">
-      <li>Cadastre o cliente</li><li>Defina o serviço e o ciclo</li><li>Descreva a situação atual</li><li>Escolha a etapa, o indicador e a meta</li></ol></P10Panel>
-      <P10Panel title="O que você pode acompanhar" icon={Layers3}><ul className="p10-checklist">
-        <li>Etapa e metas do Método PICO</li><li>Projetos e próximos compromissos</li><li>Decisões, reuniões e revisões</li></ul></P10Panel></div>
-  </div>;
+  if (!data.accounts.length) return <EmptyClientPortfolio resume={resumes.length > 0} register={() => onboarding()} />;
   if (!account) return <p className="p10-panel operation-empty">Nenhum cliente atende aos filtros selecionados.</p>;
   const { profile, rate, measurement } = latestReading(data, account);
   const config = p10?.records.onboarding.find((r) => r.company === account.company)?.data;

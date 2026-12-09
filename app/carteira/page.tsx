@@ -235,6 +235,8 @@ export default function PortfolioPage() {
       if (company) window.location.assign(accountUrl(company));
       else refreshP10();
     }} />;
+  const emptyClients = view === "contas" && data?.accounts.length === 0;
+  const filteredClients = !!(query || niche || member || stage || statusFilter);
   const heading = view === "pauta" ? "Pauta de decisões" : view === "contas" ? "Carteira de clientes" : "Atas e revisões";
   const form = modal && <PortfolioForm modal={modal.form} data={modal.snapshot} close={() => setModal(null)}
     save={(change) => send(change, modal.snapshot.version)} />;
@@ -289,26 +291,26 @@ export default function PortfolioPage() {
             <span>{data.members.find((m) => m.id === data.me)?.name}</span>
           )}
         </header>
-        <div className="crm-inner portfolio-inner">
+        <div className={`crm-inner portfolio-inner${emptyClients ? " p10-empty-portfolio" : ""}`}>
           <nav className="crm-mobile-nav" aria-label="Vistas da Carteira">
             {navigation}
           </nav>
-          {!editingMinute && <AccentSurface variant={view === "contas" ? "wave" : undefined} tone={view === "contas" ? undefined : "quiet"} className="crm-intro portfolio-intro p10-hero">
+          {!editingMinute && <AccentSurface variant={view === "contas" && !emptyClients ? "wave" : undefined}
+            tone={view === "contas" && !emptyClients ? undefined : "quiet"}
+            className={`crm-intro portfolio-intro p10-hero${emptyClients ? " p10-empty-heading" : ""}`}>
+            {emptyClients && <span className="p10-icon" aria-hidden="true"><UsersRound size={26} /></span>}
             <div>
-              <span className="eyebrow">
+              {!emptyClients && <span className="eyebrow">
                 <span className="crm-light" /> Carteira e Método PICO
-              </span>
-              <h1>
-                {heading}
-                <em>.</em>
-              </h1>
+              </span>}
+              <h1>{heading}{!emptyClients && <em>.</em>}</h1>
               <p>
                 {view === "pauta"
                   ? "Prepare a reunião com os dados da conta e leve cada decisão até a revisão."
                   : view === "atas"
                     ? "Recupere o combinado e a evidência registrada em cada reunião."
-                    : account
-                      ? "Indicadores, diagnóstico e decisões de crescimento desta conta."
+                    : emptyClients
+                      ? "Organize seus clientes, projetos e o acompanhamento estratégico de cada conta."
                       : "Acompanhe contas, indicadores e próximos compromissos."}
               </p>
             </div>
@@ -356,27 +358,27 @@ export default function PortfolioPage() {
           {!data && loading && <p role="status">Carregando a Carteira…</p>}
           {data && (
             <>
-              {view === "contas" && <PortfolioStats data={data} />}
+              {view === "contas" && !emptyClients && <PortfolioStats data={data} />}
               {p10.error && <p className="crm-error" role="alert">{p10.error} <button onClick={() => void p10.refresh()}>Tentar novamente</button></p>}
               {view !== "atas" && !account && (
-                <div className="portfolio-filters">
+                <div className={`portfolio-filters${emptyClients ? " p10-empty-filters" : ""}`}>
                   <label className="crm-search">
                     <Search size={15} />
                     <input
                       type="search"
-                      aria-label="Buscar conta"
-                      placeholder="Buscar conta…"
+                      aria-label={view === "contas" ? "Buscar cliente" : "Buscar conta"}
+                      placeholder={view === "contas" ? "Buscar cliente…" : "Buscar conta…"}
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
                     />
                   </label>
                   <label>
-                    Nicho
+                    <span className={emptyClients ? "sr-only" : undefined}>Nicho</span>
                     <select
                       value={niche}
                       onChange={(e) => setNiche(e.target.value)}
                     >
-                      <option value="">Todos</option>
+                      <option value="">{emptyClients ? "Nicho" : "Todos"}</option>
                       {niches.map((n) => (
                         <option key={n} value={n}>
                           {templates[n].name}
@@ -385,12 +387,12 @@ export default function PortfolioPage() {
                     </select>
                   </label>
                   <label>
-                    Responsável
+                    <span className={emptyClients ? "sr-only" : undefined}>Responsável</span>
                     <select
                       value={member}
                       onChange={(e) => setMember(e.target.value)}
                     >
-                      <option value="">Todos</option>
+                      <option value="">{emptyClients ? "Responsável" : "Todos"}</option>
                       {data.members.map((m) => (
                         <option key={m.id} value={m.id}>
                           {m.name}
@@ -399,28 +401,28 @@ export default function PortfolioPage() {
                     </select>
                   </label>
                   <label>
-                    Etapa PICO
+                    <span className={emptyClients ? "sr-only" : undefined}>Etapa PICO</span>
                     <select
                       value={stage}
                       onChange={(e) => setStage(e.target.value)}
                     >
-                      <option value="">Todas</option>
+                      <option value="">{emptyClients ? "Etapa PICO" : "Todas"}</option>
                       {pico.map((p) => (
                         <option key={p}>{p}</option>
                       ))}
                     </select>
                   </label>
-                  {view === "contas" && <label>Status<select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                  {view === "contas" && !emptyClients && <label>Status<select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
                     <option value="">Todos</option>{conditions.map((s) => <option key={s}>{s}</option>)}</select></label>}
-                  <button type="button" className="crm-secondary" onClick={() => { setNiche(""); setMember(""); setStage(""); setQuery(""); setStatusFilter(""); }}>Limpar filtros</button>
-                  <button
+                  {(!emptyClients || filteredClients) && <button type="button" className="crm-secondary p10-clear-filters" onClick={() => { setNiche(""); setMember(""); setStage(""); setQuery(""); setStatusFilter(""); }}>Limpar filtros</button>}
+                  {!emptyClients && <button
                     className="crm-secondary refresh-portfolio"
                     onClick={() => refresh().catch(() => {})}
                     aria-label="Atualizar Carteira"
                     disabled={loading}
                   >
                     <RefreshCw size={15} />
-                  </button>
+                  </button>}
                 </div>
               )}
               {view === "pauta" && <DecisionBoard data={data} show={open}
