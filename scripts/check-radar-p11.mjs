@@ -109,5 +109,11 @@ try {
   assert(!(await request("/api/radar?vista=insights",200,{user:"peer"})).items.some(item=>item.id===privateInsight.id));
   assert(!(await request("/api/radar?material="+material.id,200,{user:"peer"})).experiments.some(item=>item.href.includes(privateId)));
   assert((await request("/api/experimentos")).tests.some(test=>test.example));
+  const preserved = await db.prepare("SELECT data,revision FROM store_entries WHERE collection='tests' AND id=?").bind(id).first();
+  await db.batch([
+    db.prepare("DELETE FROM store_entries WHERE collection='tests' AND id=?").bind(id),
+    db.prepare("INSERT INTO store_entries(collection,id,data,revision) VALUES('tests',?,?,?)").bind(id,preserved.data,preserved.revision),
+  ]);
+  assert.equal((await request("/api/experimentos?teste="+id+"&versao=4")).item.outcome,"Inconclusivo");
   console.log("P11 validado: fonte, referência, revisão, inconclusivo, reenvio, concorrência e escopo.");
 } finally { await preview.dispose(); }
