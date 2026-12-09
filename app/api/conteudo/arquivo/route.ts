@@ -23,6 +23,10 @@ function fileType(bytes: Uint8Array) {
   if (lead([137, 80, 78, 71, 13, 10, 26, 10])) return "image/png";
   if (lead([82, 73, 70, 70]) && lead([87, 69, 66, 80], 8)) return "image/webp";
   if (lead([37, 80, 68, 70, 45])) return "application/pdf";
+  const major = new TextDecoder().decode(bytes.subarray(8, 12));
+  const boxLength = bytes.length >= 16 ? new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0) : 0;
+  if (boxLength >= 16 && boxLength <= bytes.length && lead([102, 116, 121, 112], 4) &&
+    /^(?:isom|iso[2-9]|mp4[12]|avc1|M4V )$/.test(major)) return "video/mp4";
   return "";
 }
 export async function PUT(request: Request) {
@@ -65,7 +69,7 @@ export async function PUT(request: Request) {
       pos += chunk.length;
     }
     const type = fileType(bytes);
-    if (!type) return fail("Use um arquivo JPG, PNG, WebP ou PDF válido.", 415);
+    if (!type) return fail("Use um arquivo JPG, PNG, WebP, PDF ou MP4 válido.", 415);
     const key = stageKey(brand, session.id, token),
       hash = await fingerprint(bytes.buffer);
     const existing = await bucket.head(key);
@@ -117,28 +121,43 @@ export async function GET(request: Request) {
       )
       .first<{ data: string }>();
     const asset = ref ? (JSON.parse(ref.data) as Asset) : null;
-    const file =
-      asset?.file && env.BUCKET
-        ? await env.BUCKET.get(stageKey(brand, asset.fileOwner, asset.file.key))
-        : null;
-    if (!asset?.file || !file) return fail("Arquivo indisponível.", 404);
+    const bucket = env.BUCKET;
+    if (!bucket || !asset?.file) return fail("Arquivo indisponível.", 404);
+    const key = stageKey(brand, asset.fileOwner, asset.file.key);
+    const isVideo = asset.file.type === "video/mp4";
+    const requestedRange = isVideo ? request.headers.get("Range") : null;
+    let selection: { offset: number; length: number } | undefined;
+    if (requestedRange) {
+      const range = /^bytes=(\d*)-(\d*)$/.exec(requestedRange);
+      const total = asset.file.size;
+      const first = range?.[1] ? Number(range[1]) : total - Number(range?.[2] || 0);
+      const last = range?.[1] && range[2] ? Math.min(total - 1, Number(range[2])) : total - 1;
+      const offset = Math.max(0, first);
+      if (!range || !Number.isSafeInteger(first) || !Number.isSafeInteger(last) || offset >= total || last < offset)
+        return new Response(null, { status: 416, headers: { "Content-Range": "bytes */" + total } });
+      selection = { offset, length: last - offset + 1 };
+    }
+    const file = await bucket.get(key, selection ? { range: selection } : undefined);
+    if (!file) return fail("Arquivo indisponível.", 404);
     const headers = new Headers({
       "Content-Type": asset.file.type,
-      "Content-Length": String(file.size),
+      "Content-Length": String(selection?.length || file.size),
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "sandbox",
     });
+    if (isVideo) headers.set("Accept-Ranges", "bytes");
+    if (selection) headers.set("Content-Range", `bytes ${selection.offset}-${selection.offset + selection.length - 1}/${file.size}`);
     headers.set(
       "Content-Disposition",
-      (asset.file.type === "application/pdf" ? "attachment" : "inline") +
+      (asset.file.type === "application/pdf" || url.searchParams.has("baixar") ? "attachment" : "inline") +
         "; filename*=UTF-8''" +
         encodeURIComponent(asset.file.name).replace(
           /['()]/g,
           (c) => "%" + c.charCodeAt(0).toString(16),
         ),
     );
-    return new Response(file.body, { headers });
+    return new Response(file.body, { headers, status: selection ? 206 : 200 });
   } catch {
     return fail("Não foi possível abrir o arquivo.", 503);
   }

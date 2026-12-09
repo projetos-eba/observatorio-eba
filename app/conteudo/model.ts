@@ -1,3 +1,4 @@
+import type { EditorialDraft, Measurement, Production } from "./p09-model";
 import { dateLabel, offsetDay, today } from "../crm/model";
 import { monday, pico, weekLabel } from "../carteira/model";
 export { dateLabel, offsetDay, today, monday, pico, weekLabel };
@@ -20,6 +21,9 @@ export const channels = [
 ] as const;
 export const formats = [
   "Carrossel",
+  "Reel",
+  "Stories",
+  "Vídeo curto",
   "Vídeo",
   "Post",
   "Artigo",
@@ -30,10 +34,13 @@ export const formats = [
 export const outcomes = ["Lead confirmado", "Agendamento", "Venda"] as const;
 export const directiveKinds = [
   "Voz",
+  "Posicionamento",
   "Mensagem",
   "Prova",
   "CTA",
   "Restrição",
+  "Paleta",
+  "Tipografia",
 ] as const;
 export const assetKinds = [
   "Fotografia",
@@ -71,6 +78,7 @@ export type Asset = Entry & {
   kind: (typeof assetKinds)[number];
   owner: string;
   rights: string;
+  recommendedUse?: string;
   channels: Channel[];
   expires: string;
   url: string;
@@ -80,6 +88,8 @@ export type Asset = Entry & {
   proof: string;
 };
 export type Edition = Entry & {
+  production?: Production;
+  originMeasurement?: string;
   library?: import("./biblioteca/model").Selection;
   proposalOrigin?: import("./biblioteca/model").ProposalOrigin;
   title: string;
@@ -148,6 +158,9 @@ export type HubData = {
   publications: Publication[];
   results: Result[];
   references: Reference[];
+  drafts?: EditorialDraft[];
+  measurements?: Measurement[];
+  guideProgress?: number[];
 };
 export type ResultInput = Pick<
   Result,
@@ -238,6 +251,8 @@ export function guideEligible(
 }
 export const activeAssets = (data: HubData) =>
   latest(data.assets.filter((a) => a.approved));
+export const canReadAssetVersion = (data: HubData, asset: Asset, historical: boolean) =>
+  asset.approved && (historical || activeAssets(data).some(row => row.id === asset.id && row.version === asset.version));
 export const activeGuides = (data: HubData) =>
   latest(data.directives.filter((d) => d.approved));
 export function assetEligible(a: Asset, channel: Channel, day = today()) {

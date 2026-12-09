@@ -59,7 +59,7 @@ export function FormProgress({ current, count }: { current: number; count: numbe
 export function SelectionCards({ legend, value, items, onChange, compact }: {
   legend: string;
   value: string;
-  items: { value: string; label: string; icon: LucideIcon }[];
+  items: { value: string; label: string; icon: LucideIcon; description?: string }[];
   onChange: (value: string) => void;
   compact?: boolean;
 }) {
@@ -67,9 +67,9 @@ export function SelectionCards({ legend, value, items, onChange, compact }: {
   return <fieldset className={compact ? "hub-selection hub-selection-compact" : "hub-selection"}>
     <legend>{legend}</legend>
     <div>
-      {items.map(({ value: option, label, icon: Icon }) => <label key={option}>
+      {items.map(({ value: option, label, icon: Icon, description }) => <label key={option}>
         <input type="radio" name={name} value={option} checked={value === option} onChange={() => onChange(option)} />
-        <span><Icon size={20} aria-hidden="true" />{label}<Check size={14} className="hub-selection-check" aria-hidden="true" /></span>
+        <span><Icon size={20} aria-hidden="true" />{description ? <span className="hub-selection-copy"><b>{label}</b><small>{description}</small></span> : label}<Check size={14} className="hub-selection-check" aria-hidden="true" /></span>
       </label>)}
     </div>
   </fieldset>;

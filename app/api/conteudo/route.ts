@@ -1,3 +1,4 @@
+import { kinds } from "../../conteudo/biblioteca/model";
 import { refSchema, material, requireReviewed, LibraryError } from "../../conteudo/biblioteca/server";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
@@ -20,12 +21,9 @@ import {
   resultKey,
   suggestion,
   today,
-  type Asset,
-  type Directive,
   type Edition,
-  type Piece,
-  type Publication,
 } from "../../conteudo/model";
+import { editorialFormats, editorialObjectives, editorialPriorities, indicators, productionTemplates, qualityChecks, timedFormat } from "../../conteudo/p09-model";
 import { resultIssue } from "../../conteudo/results-csv";
 import {
   fail,
@@ -42,6 +40,7 @@ import {
   stageKey,
   text,
   uuid,
+  version,
 } from "../../conteudo/server";
 
 import { archiveConflictMessage, isArchiveConflict, itemArchived } from "../../lixeira/server";
@@ -75,10 +74,32 @@ const asset = z.object({
   kind: z.enum(assetKinds),
   owner: required,
   rights: long.min(1),
+  recommendedUse: long.optional(),
   channels: z.array(z.enum(channels)).min(1).max(channels.length),
   expires: optionalDate,
   url,
   file: fileRef.nullable(),
+});
+const production = z.object({
+  objective: z.union([z.enum(editorialObjectives), z.literal("")]),
+  priority: z.enum(editorialPriorities),
+  seconds: z.number().int().min(1).max(3600).nullable(),
+  template: z.enum(productionTemplates),
+  caption: long,
+  blocks: z.array(z.object({ id: uuid, title: text, text: z.string().trim().max(1600) })).max(40)
+    .refine(rows => new Set(rows.map(row => row.id)).size === rows.length),
+  checklist: z.array(text).max(30),
+  quality: z.array(z.enum(qualityChecks)).max(qualityChecks.length),
+});
+const proposalOrigin = z.object({ job: uuid, index: z.number().int().min(0).max(2) });
+const draftFields = z.object({
+  title: text, brief: long, plan: long, due: optionalDate, owner: text,
+  channel: z.enum(channels), format: z.union([z.enum(formats), z.literal("")]),
+  goal: z.enum([...outcomes, "Editorial"]), stage: z.enum(pico),
+  decision: text, radar: text, assets: z.array(pointer).max(20),
+  library: z.array(refSchema.extend({ title: text, kind: z.enum(kinds), profile: text })).max(20),
+  proposalOrigin: proposalOrigin.optional(),
+  production, reuse: optionalId, measurement: optionalId,
 });
 const edition = z.object({
   id: optionalId,
@@ -87,7 +108,9 @@ const edition = z.object({
   channel: z.enum(channels),
   format: z.enum(formats),
   library: z.array(refSchema).max(20).optional(),
-  proposalOrigin: z.object({job:uuid,index:z.number().int().min(0).max(2)}).optional(),
+  proposalOrigin: proposalOrigin.optional(),
+  production: production.optional(),
+  measurement: optionalId.optional(),
   goal: z.enum([...outcomes,"Editorial"]),
   stage: z.enum(pico),
   owner: required,
@@ -112,10 +135,24 @@ const changes = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("asset"), asset }),
   z.object({ kind: z.literal("assetApprove"), asset: pointer, proof }),
   z.object({ kind: z.literal("guideApprove"), guide: pointer, proof }),
-  z.object({ kind: z.literal("edition"), edition }),
+  z.object({
+    kind: z.literal("editorialDraft"), draft: uuid, revision: z.number().int().nonnegative(),
+    base: z.number().int().nonnegative(), step: z.number().int().min(0).max(3), fields: draftFields,
+  }),
+  z.object({ kind: z.literal("editorialGuide"), done: z.array(z.number().int().min(0).max(17)).max(18) }),
+  z.object({
+    kind: z.literal("editorialMeasurement"), publication: uuid, indicator: z.enum(indicators),
+    value: z.number().int().nonnegative().max(999999999999), start: date, end: date, source: proof,
+  }),
+  z.object({
+    kind: z.literal("edition"), edition,
+    draft: z.object({ id: uuid, revision: version }).optional(),
+    sendForReview: z.boolean().optional(),
+  }),
   z.object({
     kind: z.literal("workflow"),
     piece: uuid,
+    editionVersion: version.optional(),
     action: z.enum([
       "Produzir",
       "Enviar para revisão",
@@ -222,7 +259,8 @@ export async function saveEditorial(request: Request, context: D1PreparedStateme
     if (!session) return fail("Entre para salvar no Hub.", 401);
     if (!(await canAccessBrand(session, brand))) return fail("Marca indisponível.", 404);
     const { db, id: author } = session;
-    const hash = await fingerprint(JSON.stringify(parsed.data));
+    const supportsRevisionRetry = change.kind.startsWith("editorial") || change.kind === "edition" && change.draft;
+    const hash = await fingerprint(JSON.stringify(supportsRevisionRetry ? { brand, id, change } : parsed.data));
     const receipt = async () => {
       const found = await db
         .prepare(
@@ -361,10 +399,59 @@ export async function saveEditorial(request: Request, context: D1PreparedStateme
         });
         break;
       }
+      case "editorialGuide":
+        save("editorialGuide", author, { ...stamp, done: [...new Set(change.done)] });
+        break;
+      case "editorialMeasurement": {
+        const publication = state.publications.find(row => row.id === change.publication);
+        if (!publication?.published || !currentPiece(publication.piece))
+          return fail("Escolha uma publicação confirmada desta marca.", 404);
+        if (change.start < publication.published || change.end < change.start || change.end > day)
+          return fail("A medição precisa estar entre a publicação e hoje.");
+        if (latest(state.measurements || []).some(row =>
+          row.publication === change.publication && row.indicator === change.indicator &&
+          row.start === change.start && row.end === change.end))
+          return fail("Já existe uma medição desse indicador para esse período.", 409);
+        const { publication: publicationId, indicator, value, start, end, source } = change;
+        save("editorialMeasurement", id, { ...stamp, publication: publicationId, indicator, value, start, end, source });
+        break;
+      }
+      case "editorialDraft": {
+        const piece = currentPiece(change.draft);
+        if (change.base !== (piece?.edition || 0))
+          return fail("A edição desta pauta mudou. Abra a versão atual antes de gravar.", 409);
+        const existingDraft = await db.prepare(
+          "SELECT version, data FROM hub_entries WHERE brand=? AND kind='editorialDraft' AND id=? ORDER BY version DESC LIMIT 1",
+        ).bind(brand, change.draft).first<{ version: number; data: string }>();
+        const previous = existingDraft ? JSON.parse(existingDraft.data) as { author: string; closed?: boolean } : undefined;
+        const revision = previous?.closed ? 0 : existingDraft?.version || 0;
+        if (change.revision !== revision || (revision > 0 && previous?.author !== author))
+          return fail("O rascunho mudou ou está em edição por outra pessoa.", 409);
+        if (change.fields.production.seconds !== null && !timedFormat(change.fields.format))
+          return fail("Informe duração apenas para formatos de vídeo.");
+        save("editorialDraft", change.draft, { ...stamp, fields: change.fields, base: change.base, step: change.step });
+        break;
+      }
       case "edition": {
-        const { id: pieceId, reuse, ...input } = change.edition,
+        const { id: pieceId, reuse, measurement, ...input } = change.edition,
           old = pieceId ? currentPiece(pieceId) : undefined;
         if (pieceId && !old) return fail("Peça indisponível.", 404);
+        const draft = change.draft && state.drafts?.find(item => item.id === change.draft?.id);
+        if (change.draft && (!draft || draft.version !== change.draft.revision ||
+            draft.base !== (old?.edition || 0) || (pieceId && pieceId !== draft.id) ||
+            (!pieceId && currentPiece(change.draft.id))))
+          return fail("O rascunho mudou. Reabra-o antes de confirmar.", 409);
+        if (input.production) {
+          const previous = old && editionFor(state, old);
+          if (!input.production.objective || !editorialFormats(input.channel, previous && previous.channel === input.channel ? previous.format : undefined).includes(input.format))
+            return fail("Confira o objetivo e o formato para o canal escolhido.");
+          if (input.production.seconds !== null && !timedFormat(input.format))
+            return fail("Informe duração apenas para formatos de vídeo.");
+        }
+        if (change.sendForReview && (!old || old.status !== "Produção" ||
+          !input.production?.blocks.some(block => block.text) ||
+          !qualityChecks.every(check => input.production?.quality.includes(check))))
+          return fail("Conclua o conteúdo e o checklist para enviar da produção à revisão.");
         if (!hasMember(input.owner)) return fail("Escolha um responsável.");
         if (
           input.decision &&
@@ -421,7 +508,18 @@ export async function saveEditorial(request: Request, context: D1PreparedStateme
             idea.edition.goal +
             " · primeiros 30 dias";
         }
-        const key = pieceId || id;
+        let originMeasurement = prior?.originMeasurement;
+        if (measurement) {
+          const entry = state.measurements?.find(row => row.id === measurement);
+          const publication = entry && state.publications.find(row => row.id === entry.publication);
+          if (old || !entry || !publication?.published || !currentPiece(publication.piece))
+            return fail("Medição de origem indisponível.", 404);
+          originMeasurement = entry.id;
+          parent = publication.piece;
+          originPublication = publication.id;
+          basis = entry.indicator + " · " + entry.value + " · " + entry.start + " a " + entry.end;
+        }
+        const key = pieceId || draft?.id || id;
         const guides = activeGuides(state)
           .filter((g) => guideEligible(g, input))
           .map(({ id, version }) => ({ id, version }));
@@ -431,6 +529,7 @@ export async function saveEditorial(request: Request, context: D1PreparedStateme
           parent,
           basis,
           originPublication,
+          originMeasurement,
           library,
           proposalOrigin,
           guides,
@@ -438,8 +537,9 @@ export async function saveEditorial(request: Request, context: D1PreparedStateme
         save("piece", key, {
           ...stamp,
           edition: seq,
-          status: old ? "Produção" : "Pauta",
+          status: change.sendForReview ? "Revisão" : old && (old.status !== "Pauta" || !draft) ? "Produção" : "Pauta",
         });
+        if (draft) save("editorialDraft", draft.id, { ...stamp, closed: true });
         break;
       }
       case "workflow": {
@@ -447,6 +547,11 @@ export async function saveEditorial(request: Request, context: D1PreparedStateme
           e = piece && editionFor(state, piece);
         if (!piece || !e) return fail("Peça indisponível.", 404);
         const { action, note, proof } = change;
+        if (change.editionVersion && change.editionVersion !== e.version)
+          return fail("Esta edição mudou. Abra a versão atual para continuar.", 409);
+        if ((action === "Enviar para revisão" || action === "Aprovar") && e.production &&
+          (!e.production.blocks.some(block => block.text) || !qualityChecks.every(check => e.production?.quality.includes(check))))
+          return fail("Conclua o conteúdo e o checklist antes de avançar.");
         if (action === "Comentar") {
           if (!note) return fail("Escreva um comentário.");
           save("feedback", id, {

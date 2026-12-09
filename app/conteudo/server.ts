@@ -22,6 +22,7 @@ export const fileKinds = [
   "image/png",
   "image/webp",
   "application/pdf",
+  "video/mp4",
 ] as const;
 export const fileRef = z.object({
   key: uuid,
@@ -87,9 +88,15 @@ export async function loadHub(session: WorkspaceSession, brandId: string): Promi
       db.prepare("SELECT id,name FROM crm_members ORDER BY name"),
       db
         .prepare(
-          "SELECT kind,id,version,data FROM hub_entries WHERE brand=? AND kind<>'brand' ORDER BY version DESC,id",
+          `SELECT kind,id,version,data FROM hub_entries WHERE brand=?1 AND kind NOT IN ('brand','editorialDraft','editorialGuide')
+          UNION ALL SELECT d.kind,d.id,d.version,d.data FROM hub_entries d
+          WHERE d.brand=?1 AND d.kind IN ('editorialDraft','editorialGuide')
+            AND d.version=(SELECT MAX(h.version) FROM hub_entries h WHERE h.brand=d.brand AND h.kind=d.kind AND h.id=d.id)
+            AND json_extract(d.data,'$.author')=?2
+            AND json_extract(d.data,'$.closed') IS NULL
+          ORDER BY version DESC,id`,
         )
-        .bind(brandId),
+        .bind(brandId, me),
       db
         .prepare(
           "SELECT id,data FROM carteira_decisions WHERE company=? ORDER BY version DESC",
@@ -164,5 +171,8 @@ export async function loadHub(session: WorkspaceSession, brandId: string): Promi
     publications: unpack("publication"),
     results: unpack("result"),
     references: [...references.values()],
+    drafts: unpack<NonNullable<HubData["drafts"]>[number]>("editorialDraft"),
+    measurements: unpack<NonNullable<HubData["measurements"]>[number]>("editorialMeasurement"),
+    guideProgress: unpack<{ done: number[] }>("editorialGuide")[0]?.done || [],
   };
 }

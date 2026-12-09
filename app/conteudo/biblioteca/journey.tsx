@@ -11,6 +11,7 @@ import {
   Clapperboard,
   Film,
   ListChecks,
+  Lightbulb,
   Search,
   Target,
   TrendingUp,
@@ -47,10 +48,10 @@ const steps = [
     icon: Search,
   },
   {
-    title: "Escreva a primeira frase",
-    text: "A primeira frase, chamada de gancho, ajuda a pessoa a entender por que vale continuar assistindo. Adapte um exemplo à sua maneira.",
+    title: "Defina o objetivo",
+    text: "Defina o que você quer que a pessoa aprenda ou faça. Essa escolha orienta a mensagem, o formato e o jeito de medir o resultado.",
     example:
-      "“Seu site recebe visitas, mas quase ninguém pede orçamento? Veja o que conferir primeiro.”",
+      "Se a meta é gerar interesse em um serviço, mostre um benefício concreto e apresente uma prova que o público consiga conferir.",
     action: "Ver ganchos",
     kind: "Gancho",
     icon: Zap,
@@ -193,113 +194,77 @@ export function CreativeStart({ hub }: { hub: HubData }) {
   );
 }
 
-export function CreativeGuide({
-  hub,
-  open,
-}: {
-  hub: HubData;
-  open: (d: Dialog) => void;
+const guideChecks = [
+  ["Escolhi uma pergunta ou tema relevante.", "Sei para quem vou escrever.", "Consigo explicar o assunto em uma frase."],
+  ["Encontrei uma referência útil.", "Conferi a origem.", "Salvei o material em Minha pauta."],
+  ["Sei o que quero que a pessoa faça após ver o conteúdo.", "O objetivo é específico e pode ser observado.", "O objetivo conversa com a meta da marca."],
+  ["Escolhi um formato adequado à ideia.", "Defini prazo e responsável.", "As referências estão na pauta."],
+  ["Organizei o conteúdo em cenas ou blocos.", "Revisei a legenda e o CTA.", "Conferi os ativos e o uso da marca."],
+  ["Revisei a edição junto à equipe.", "Tenho evidência da publicação.", "Sei quando e como medir o resultado."],
+];
+const initialGuideStep = (done: number[]) => {
+  const first = guideChecks.findIndex((checks, index) => !checks.every((_, item) => done.includes(index * 3 + item)));
+  return first < 0 ? guideChecks.length - 1 : first;
+};
+
+export function CreativeGuide({ hub, open, saveProgress }: {
+  hub: HubData; open: (d: Dialog) => void; saveProgress: (done: number[]) => Promise<void>;
 }) {
-  const [step, setStep] = useState(0);
-  const brand = hub.brand.id;
-  const current = steps[step],
-    Icon = current.icon;
-  return (
-    <div className="bc-guide">
-      <div className="bc-guide-layout">
-        <nav className="bc-guide-nav" aria-label="Etapas do guia">
-          {steps.map((entry, i) => (
-            <button
-              className="crm-secondary"
-              key={entry.title}
-              aria-current={step === i ? "step" : undefined}
-              onClick={() => setStep(i)}
-            >
-              <span>{i + 1}</span>
-              {entry.title}
-            </button>
-          ))}
-        </nav>
-        <section
-          className="bc-guide-step" data-eba-surface="soft-light"
-          aria-labelledby="guide-current"
-        >
-          <p className="bc-tag">
-            <Icon size={21} /> Passo {step + 1} de {steps.length}
-          </p>
-          <h2 id="guide-current" aria-live="polite">
-            {current.title}
-          </h2>
-          <p>{current.text}</p>
-          <div className="bc-guide-example">
-            <ListChecks size={24} />
-            <div>
-              <h3>Exemplo prático</h3>
-              <p>{current.example}</p>
-            </div>
-          </div>
-          <div className="bc-actions">
-            <a
-              className="crm-primary"
-              href={
-                current.kind
-                  ? catalogUrl(brand, current.kind)
-                  : nameUrl(brand, current.view!)
-              }
-            >
-              {current.action} <ArrowRight size={18} />
-            </a>
-            {step === 1 && brand === "eba" && (
-              <a
-                className="crm-secondary"
-                href={libraryUrl(brand, "F08") + "&segundo=28"}
-              >
-                Abrir exemplo em 0:28
-              </a>
-            )}
-            {step === 3 && (
-              <button
-                className="crm-secondary"
-                onClick={() => open({ type: "edition" })}
-              >
-                Criar uma pauta agora
-              </button>
-            )}
-          </div>
-          <div className="bc-guide-controls">
-            <button
-              className="crm-secondary"
-              disabled={!step}
-              onClick={() => setStep(step - 1)}
-            >
-              <ChevronLeft size={18} /> Voltar
-            </button>
-            {step < steps.length - 1 ? (
-              <button
-                className="crm-secondary"
-                onClick={() => setStep(step + 1)}
-              >
-                Próximo passo <ChevronRight size={18} />
-              </button>
-            ) : (
-              <a className="crm-secondary" href={libraryUrl(brand)}>
-                <Check size={18} /> Ir à Biblioteca
-              </a>
-            )}
-          </div>
-        </section>
-      </div>
-      <section className="bc-faq hub-panel">
-        <h2>
-          <CircleHelp size={21} /> Perguntas frequentes
-        </h2>
-        {questions.map(([title, answer]) => (
-          <details key={title}>
-            <summary>{title}</summary>
-            <p>{answer}</p>
-          </details>
-        ))}
+  const [done, setDone] = useState(hub.guideProgress || []);
+  const [step, setStep] = useState(() => initialGuideStep(hub.guideProgress || []));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const { id: brand } = hub.brand;
+  const current = steps[step];
+  const Icon = current.icon;
+  const completed = (index: number) => guideChecks[index].every((_, item) => done.includes(index * 3 + item));
+  const count = guideChecks.filter((_, index) => completed(index)).length;
+  async function toggle(item: number, checked: boolean) {
+    if (saving) return;
+    setSaving(true);
+    setError("");
+    const next = checked ? [...done, item] : done.filter(id => id !== item);
+    try { await saveProgress(next); setDone(next); }
+    catch (e) { setError((e as Error).message); }
+    finally { setSaving(false); }
+  }
+  return <div className="p09-guide p09-fields">
+    <section className="p09-panel p09-guide-progress" aria-label="Progresso do guia">
+      <div><h2><Target size={20} /> Onde estou?</h2><p>Etapa {step + 1} de {steps.length} no guia de criação.</p></div>
+      <div className="p09-guide-dots" aria-hidden="true">{steps.map((entry, index) => <span key={entry.title} data-current={index === step || undefined} data-complete={completed(index) || undefined}>{completed(index) ? <Check size={15} /> : index + 1}</span>)}</div>
+      <strong><small>Progresso</small>{Math.round(count * 100 / steps.length)}%</strong>
+    </section>
+    <div className="p09-guide-grid">
+      <nav className="p09-panel p09-guide-nav" aria-label="Etapas do guia">
+        {steps.map((entry, index) => {
+          const StepIcon = entry.icon;
+          return <button type="button" key={entry.title} aria-current={index === step ? "step" : undefined} onClick={() => setStep(index)}
+            data-complete={completed(index) || undefined}>
+            <span>{completed(index) ? <Check size={15} /> : index + 1}</span><StepIcon size={20} />
+            <b>{entry.title}</b>
+          </button>;
+        })}
+      </nav>
+      <section className="p09-panel p09-guide-current" aria-labelledby="guide-current">
+        <header className="p09-section-heading"><h2 id="guide-current" aria-live="polite"><span className="p09-view-icon"><Icon size={23} /></span>{current.title}</h2><span className="hub-tag">Etapa {step + 1} de {steps.length}</span></header>
+        <p>{current.text}</p>
+        <div className="p09-example"><h3><Lightbulb size={21} /> Exemplo prático</h3><p>{current.example}</p></div>
+        <fieldset disabled={saving} className="p09-guide-checks">
+          <legend><ListChecks size={20} /> Checklist da etapa</legend>
+          {guideChecks[step].map((label, index) => <label className="p09-check" key={label}>
+            <input type="checkbox" checked={done.includes(step * 3 + index)} onChange={e => void toggle(step * 3 + index, e.target.checked)} />
+            {label}
+          </label>)}
+        </fieldset>
+        {error && <p role="alert">{error}</p>}
+        {step === 2 || step === 3 ? <button type="button" className="crm-primary" onClick={() => open({ type: "edition" })}>Ir para criação da pauta <ArrowRight size={19} /></button>
+          : <a className="crm-primary" href={step === 4 ? nameUrl(brand, "editorial") : current.kind ? catalogUrl(brand, current.kind) : nameUrl(brand, current.view!)}>{step === 4 ? "Abrir produção" : current.action} <ArrowRight size={19} /></a>}
+        <div className="p09-guide-switch">
+          <button type="button" className="crm-secondary" disabled={!step} onClick={() => setStep(step - 1)}><ChevronLeft size={17} /> Voltar</button>
+          {step < steps.length - 1 && <button type="button" className="crm-secondary" onClick={() => setStep(step + 1)}>Próximo passo <ChevronRight size={17} /></button>}
+        </div>
       </section>
     </div>
-  );
+    <section className="p09-panel p09-guide-faq"><h2><CircleHelp size={21} /> Perguntas frequentes</h2>{questions.map(([title, answer]) => <details key={title}><summary>{title}</summary><p>{answer}</p></details>)}</section>
+  </div>;
 }
