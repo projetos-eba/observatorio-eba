@@ -12,7 +12,11 @@ O Radar reúne as novidades coletadas e as análises já registradas. O detalhe 
 
 ## Migração e reversão
 
-A migração `0026_memoria_radar.sql` cria o histórico de versões de experimentos e os vínculos de origem dos materiais da Biblioteca. O estado atual permanece em `store_entries`. A migração deve ser aplicada antes de publicar o P11. Para reverter a versão do Pages, preserve as tabelas e os vínculos. O histórico e os aprendizados do P11 voltam a ser consultáveis quando o código voltar. Nenhum novo Worker é necessário.
+A migração `0026_memoria_radar.sql` cria o histórico de versões de experimentos e os vínculos de origem dos materiais da Biblioteca. O estado atual permanece em `store_entries`. A migração deve ser aplicada antes de publicar o P11. Nenhum novo Worker é necessário.
+
+Para corrigir uma publicação, prefira um artefato que mantenha os filtros de acesso P11. Se for necessário voltar ao artefato P10 depois de haver dados P11, isole primeiro os registros `tests` e `insights` com `data.flow = 1`. A leitura antiga conhece o escopo dos vínculos de projeto anteriores ao P11 e pode expor o conteúdo desses registros.
+
+Suspenda as gravações durante a reversão, exporte o D1, copie os registros P11 para uma tabela de retenção com as colunas `collection`, `id`, `data` e `revision`, e confira a contagem e os IDs antes de retirá-los da tabela ativa. Preserve o histórico e os vínculos P11. Para retomar, publique a versão com os filtros P11, confira os possíveis conflitos de IDs e restaure os registros com as revisões originais.
 
 ## Verificação
 
