@@ -338,9 +338,7 @@
   .p10-empty-heading .p10-icon { width: 40px; height: 40px; border-radius: 9px; }
   .p10-empty-heading .p10-icon svg { width: 20px; height: 20px; }
   .p10-empty-heading p { padding-inline-start: 8px; }
-  .portfolio-filters.p10-empty-filters { grid-template-columns: minmax(0, .78fr) minmax(0, 1.18fr) minmax(0, 1fr); gap: 6px; }
-  .p10-empty-filters .crm-search { grid-column: 1 / -1; }
-  .p10-empty-filters select { padding-inline: 7px; font-size: 12px; }
+  .portfolio-filters.p10-empty-filters { display: none; }
   .p10-empty-portfolio .crm-mobile-nav {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
