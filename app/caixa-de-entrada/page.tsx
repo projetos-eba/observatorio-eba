@@ -162,7 +162,7 @@ export default function InboxPage() {
     </div>
     {convert&&options.data&&<Conversion entry={convert.item} kind={convert.kind} options={options.data}
       close={()=>setConvert(null)} saved={result=>{setConvert(null);setNotice("Captura organizada.");list.refresh();item.refresh();
-        if(result.kind==="nota")location.assign(result.href);}}/>}
+        if(result.kind==="nota" || result.kind==="pauta")location.assign(result.href + (result.kind==="pauta" ? "&retomar=1" : ""));}}/>}
   </WorkspaceShell>;
 }
 

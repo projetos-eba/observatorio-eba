@@ -1,4 +1,5 @@
 "use client";
+import type { EditorialDraft, Measurement } from "./p09-model";
 import {
   useEffect,
   useRef,
@@ -8,23 +9,13 @@ import {
 } from "react";
 import { ArrowRight, X } from "lucide-react";
 import {
-  activeAssets,
-  activeGuides,
-  assetEligible,
   assetKinds,
   channels,
   directiveKinds,
-  formats,
-  guideEligible,
-  matchesResult,
-  memberName,
   outcomes,
   pico,
-  pointerKey,
-  suggestion,
   today,
   type Asset,
-  type Channel,
   type Directive,
   type Edition,
   type FileRef,
@@ -34,10 +25,8 @@ import {
   type Publication,
   type Result,
   type ResultInput,
-  type Stage,
 } from "./model";
-import { ReferencePicker } from "./biblioteca/picker";
-import type { EditorialSeed, Selection } from "./biblioteca/model";
+import type { EditorialSeed } from "./biblioteca/model";
 import { cents, csvModel, resultPreview } from "./results-csv";
 
 export type Workflow =
@@ -48,7 +37,7 @@ export type Workflow =
   | "Avaliar"
   | "Comentar";
 export type Dialog =
-  | { type: "edition"; edit?: Edition; seed?: EditorialSeed; reuse?: Publication; decision?: string; due?: string }
+  | { type: "edition"; edit?: Edition; seed?: EditorialSeed; reuse?: Publication; decision?: string; due?: string; draft?: EditorialDraft; mode?: "brief" | "production"; measurement?: Measurement }
   | { type: "asset"; edit?: Asset }
   | { type: "guide"; edit?: Directive }
   | { type: "assetApprove"; record: Asset }
@@ -57,10 +46,10 @@ export type Dialog =
   | { type: "prepare"; piece: Piece }
   | { type: "publish"; pub: Publication }
   | { type: "result"; edit?: Result; pub?: Publication }
+  | { type: "measurement"; pub: Publication }
   | { type: "csv" };
 type Save = (change: Record<string, unknown>) => Promise<void>;
 const titles = {
-  edition: "Pauta de conteúdo",
   asset: "Versão do ativo",
   guide: "Diretriz de marca",
   assetApprove: "Aprovar ativo",
@@ -142,37 +131,13 @@ export function HubForm({
   save,
   close,
 }: {
-  dialog: Dialog;
+  dialog: Exclude<Dialog, { type: "edition" | "measurement" }>;
   data: HubData;
   save: Save;
   close: () => void;
 }) {
-  const type = dialog.type,
-    idea =
-      dialog.type === "edition" && dialog.reuse
-        ? suggestion(data, dialog.reuse)
-        : null;
-  const prior =
-    dialog.type === "edition" ? dialog.edit || idea?.edition : undefined;
-  const [channel, setChannel] = useState<Channel>(
-    idea?.channel || prior?.channel || "Instagram",
-  );
-  const seed = dialog.type === "edition" ? dialog.seed : undefined;
-  const [library,setLibrary]=useState<Selection>(()=>Array.from(new Map([...(prior?.library||[]),...(seed?.refs||[])].map(x=>[x.id,x])).values()));
-  const [goal, setGoal] = useState<Edition["goal"]>(
-    (dialog.type === "result" ? dialog.edit?.goal : prior?.goal) ||
-      (seed ? "Editorial" : "Lead confirmado"),
-  );
-  const [stage, setStage] = useState<Stage>(
-    prior?.stage ||
-      data.references.find(
-        (r) => dialog.type === "edition" && r.id === dialog.decision,
-      )?.stage ||
-      "Posicionar",
-  );
-  const [chosen, setChosen] = useState<string[]>(
-    (idea?.assets || prior?.assets || []).map(pointerKey),
-  );
+  const type = dialog.type;
+  const [goal, setGoal] = useState<Goal>(dialog.type === "result" ? dialog.edit?.goal || "Lead confirmado" : "Lead confirmado");
   const [destination, setDestination] =
     useState<Publication["destination"]>("Site");
   const [source, setSource] = useState<"file" | "link">(
@@ -188,10 +153,6 @@ export function HubForm({
     uploaded?: FileRef;
   } | null>(null);
   const team = data.members.map((m) => [m.id, m.name] as [string, string]);
-  const assets = activeAssets(data).filter((a) => assetEligible(a, channel));
-  const matching = activeGuides(data).filter((g) =>
-    guideEligible(g, { channel, goal, stage }),
-  );
   const [resultCode, setResultCode] = useState(
     dialog.type === "result" ? dialog.edit?.code || dialog.pub?.code || "" : "",
   );
@@ -203,172 +164,6 @@ export function HubForm({
 
   let content: ReactNode;
   switch (type) {
-    case "edition": {
-      const leaf = dialog.edit;
-      const decision = data.references.find((item) => item.kind === "PICO" && item.id === dialog.decision);
-      const decisionBrief = decision?.context && [decision.title, decision.context.step, decision.context.evidence]
-        .filter(Boolean).join("\n\n").slice(0, 4000);
-      const precopy = idea
-        ? "Adapte a abordagem de “" +
-          idea.edition.title +
-          "” para " +
-          idea.format.toLowerCase() +
-          ". Hipótese: manter a promessa e testar um novo formato."
-        : decisionBrief || "";
-      content = (
-        <>
-          {idea && (
-            <p className="cw hub-form-note">
-              Origem · {idea.edition.title} · {idea.count} {idea.edition.goal}{" "}
-              em até 30 dias · {idea.publication.code}
-            </p>
-          )}
-          {seed?.proposal && <fieldset className="cw hub-choice"><legend>Aplicar sugestão ao briefing</legend>
-            {Object.entries({title:seed.proposal.title,brief:[seed.proposal.angle,seed.proposal.audience,seed.proposal.hook,seed.proposal.demonstration,seed.proposal.cta].join("\n\n"),plan:seed.proposal.metric}).map(([field,text])=><div key={field}><p>{text}</p><button className="crm-secondary" type="button" onClick={e=>{const target=e.currentTarget.form?.elements.namedItem(field);if(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement){target.value=text;target.focus();}}}>Aplicar {field==="title"?"título":field==="plan"?"medição":"hipótese"}</button></div>)}</fieldset>}
-          <div className="cw">
-            {input(
-              "title",
-              "Título",
-              leaf?.title ||
-                (idea ? idea.edition.title + " · " + idea.format : (decision?.context?.step || "").slice(0, 240)),
-              { required: true },
-            )}
-          </div>
-          <label>
-            Canal
-            <select
-              value={channel}
-              onChange={(e) => {
-                setChannel(e.target.value as Channel);
-                setChosen([]);
-              }}
-            >
-              {channels.map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-          </label>
-          {select(
-            "format",
-            "Formato",
-            formats,
-            idea?.format || prior?.format || "Carrossel",
-          )}
-          <label>
-            Objetivo
-            <select
-              value={goal}
-              onChange={(e) => setGoal(e.target.value as Goal)}
-            >
-              {[...outcomes,"Editorial"].map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-          </label>
-          {select("owner", "Responsável", team, leaf?.owner || data.me)}
-          {input("due", "Prazo", leaf?.due || dialog.due || today(), {
-            type: "date",
-            required: true,
-          })}
-          {area("brief", "O que você quer mostrar ou explicar?", leaf?.brief || precopy)}
-          {area(
-            "plan",
-            "Como você vai saber se funcionou?",
-            leaf?.plan ||
-              (idea
-                ? "Registrar " +
-                  idea.edition.goal.toLowerCase() +
-                  " com o código da nova publicação e revisar após 30 dias."
-                : ""),
-          )}
-          <details className="cw bc-form-extras" open={!!library.length}>
-            <summary>Referências da Biblioteca{library.length > 0 && " (" + library.length + ")"}</summary>
-            <ReferencePicker brand={data.brand.id} refs={library} onChange={setLibrary}/>
-          </details>
-          <details className="cw bc-form-extras">
-            <summary>Mais opções de planejamento</summary>
-            <div className="bc-form">
-              <label>
-                Etapa PICO
-                <select value={stage} onChange={(e) => setStage(e.target.value as Stage)}>
-                  {pico.map((v) => <option key={v}>{v}</option>)}
-                </select>
-              </label>
-          {select(
-            "decision",
-            "Decisão da Carteira",
-            optional(
-              "Sem vínculo",
-              data.references
-                .filter((r) => r.kind === "PICO")
-                .map((r) => [r.id, r.title]),
-            ),
-            leaf?.decision || dialog.decision || "",
-            false,
-          )}
-          {select(
-            "radar",
-            "Análise ou insight do Radar",
-            optional(
-              "Sem vínculo",
-              data.references
-                .filter((r) => r.kind !== "PICO")
-                .map((r) => [r.kind + ":" + r.id, r.title]),
-            ),
-            leaf?.radar || prior?.radar || "",
-            false,
-          )}
-          <fieldset className="cw hub-choice">
-            <legend>Ativos válidos para o canal</legend>
-            {assets.length ? (
-              assets.map((a) => (
-                <label key={a.id}>
-                  <input
-                    type="checkbox"
-                    checked={chosen.includes(pointerKey(a))}
-                    onChange={(e) =>
-                      setChosen(
-                        e.target.checked
-                          ? [...chosen, pointerKey(a)]
-                          : chosen.filter((k) => k !== pointerKey(a)),
-                      )
-                    }
-                  />
-                  {a.title} · v{a.version}
-                </label>
-              ))
-            ) : (
-              <p>Sem ativos aprovados para este canal.</p>
-            )}
-            {chosen.some((k) => !assets.some((a) => pointerKey(a) === k)) && (
-              <p className="hub-warn">
-                Ativos vencidos ou substituídos serão retirados desta versão.
-                Escolha os substitutos aqui.
-              </p>
-            )}
-          </fieldset>
-          <div className="cw hub-guides">
-            <strong>Diretrizes vigentes para este briefing</strong>
-            {matching.length ? (
-              matching.map((g) => (
-                <details key={g.id}>
-                  <summary>
-                    {g.kind} · {g.title}
-                  </summary>
-                  <p>{g.text}</p>
-                  {g.source && <small>Origem · {g.source}</small>}
-                </details>
-              ))
-            ) : (
-              <p>Nenhuma diretriz aprovada coincide com este foco.</p>
-            )}
-          </div>
-          </div>
-          </details>
-        </>
-      );
-      break;
-    }
     case "asset": {
       const a = dialog.edit;
       content = (
@@ -380,6 +175,7 @@ export function HubForm({
             type: "date",
           })}
           {area("rights", "Direitos de uso", a?.rights)}
+          {area("recommendedUse", "Uso recomendado", a?.recommendedUse, false)}
           <fieldset className="cw hub-choice">
             <legend>Canais permitidos</legend>
             {channels.map((c) => (
@@ -406,11 +202,11 @@ export function HubForm({
           </label>
           {source === "file" ? (
             <label className="cw">
-              Arquivo JPG, PNG, WebP ou PDF · até 15 MB
+              Arquivo JPG, PNG, WebP, PDF ou MP4 · até 15 MB
               <input
                 aria-label="Arquivo do ativo"
                 type="file"
-                accept="image/jpeg,image/png,image/webp,application/pdf"
+                accept="image/jpeg,image/png,image/webp,application/pdf,video/mp4"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   staged.current = file
@@ -682,33 +478,6 @@ export function HubForm({
     try {
       let change: Record<string, unknown>;
       switch (dialog.type) {
-        case "edition":
-          change = {
-            kind: "edition",
-            edition: {
-              id: dialog.edit?.id || "",
-              ...pick([
-                "title",
-                "brief",
-                "format",
-                "owner",
-                "due",
-                "decision",
-                "radar",
-                "plan",
-              ]),
-              channel,
-              goal,
-              stage,
-              proposalOrigin: seed?.origin || prior?.proposalOrigin,
-              library: library.map(({id,version})=>({id,version})),
-              reuse: dialog.reuse?.id || "",
-              assets: assets
-                .filter((a) => chosen.includes(pointerKey(a)))
-                .map(({ id, version }) => ({ id, version })),
-            },
-          };
-          break;
         case "guide":
           change = {
             kind: "guide",
@@ -762,7 +531,7 @@ export function HubForm({
             kind: "asset",
             asset: {
               id: dialog.edit?.id || "",
-              ...pick(["title", "kind", "owner", "rights", "expires"]),
+              ...pick(["title", "kind", "owner", "rights", "expires", "recommendedUse"]),
               channels: fields.getAll("channels"),
               url: source === "link" ? value("url") : "",
               file,
@@ -787,6 +556,7 @@ export function HubForm({
         case "workflow":
           change = {
             kind: "workflow",
+            editionVersion: dialog.piece.edition,
             piece: dialog.piece.id,
             action: dialog.action,
             ...pick(["note", "proof"]),

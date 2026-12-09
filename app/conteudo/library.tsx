@@ -1,6 +1,6 @@
 import { HubHistory } from "./history";
 import { useState } from "react";
-import { ArrowLeft, ArrowUpRight, FileText, Image, Plus } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, FileText, Image as ImageIcon, Plus } from "lucide-react";
 import { normalize } from "../crm/model";
 import {
   activeAssets,
@@ -8,6 +8,8 @@ import {
   assetKinds,
   dateLabel,
   downloadUrl,
+  isPieceArchived,
+  nameUrl,
   latest,
   memberName,
   pointerKey,
@@ -26,6 +28,8 @@ import {
 } from "./editorial";
 
 function AssetPreview({ asset, data }: { asset: Asset; data: HubData }) {
+  if (asset.file?.type === "video/mp4")
+    return <video className="hub-asset-preview" src={downloadUrl(data.brand.id, asset)} controls preload="metadata" playsInline aria-label={asset.title} />;
   if (asset.file?.type.startsWith("image/"))
     return (
       <img
@@ -37,7 +41,7 @@ function AssetPreview({ asset, data }: { asset: Asset; data: HubData }) {
     );
   return (
     <div className="hub-asset-placeholder">
-      {asset.file ? <FileText size={23} /> : <Image size={23} />}
+      {asset.file ? <FileText size={23} /> : <ImageIcon size={23} aria-hidden />}
     </div>
   );
 }
@@ -51,6 +55,7 @@ function AssetDetail({
   open: Open;
 }) {
   const effective = activeAssets(data).find((a) => a.id === asset.id);
+  const related = latest(data.editions).filter(edition => !isPieceArchived(data, edition.id) && edition.assets.some(pointer => pointer.id === asset.id));
   return (
     <>
       <a className="link-action" href={sectionUrl(data, "marca")}>
@@ -85,6 +90,8 @@ function AssetDetail({
         </div>}
       </header>
       <AssetPreview asset={effective || asset} data={data} />
+      {asset.recommendedUse && <section className="p09-panel"><h3>Uso recomendado</h3><p className="hub-copy">{asset.recommendedUse}</p></section>}
+      {!!related.length && <section className="p09-panel"><h3>Pautas vinculadas</h3>{related.map(edition => <p key={edition.id}><a href={nameUrl(data.brand.id, "editorial", edition.id)}>{edition.title}</a></p>)}</section>}
       {section("Versões, direitos e histórico de uso")}
       <HubHistory<Asset> key={asset.id} brand={data.brand.id} revision={data.version} id={asset.id} kind="asset" anchorPrefix="asset-" render={(a) => (
         <details
@@ -346,7 +353,7 @@ export function Library({
           </div>
         ) : (
           <Blank title="Nenhuma diretriz encontrada">
-            Cadastre voz, mensagens, provas, CTAs e restrições da marca.
+            Cadastre voz, posicionamento, provas, CTAs, restrições, paleta e tipografia.
           </Blank>
         )
       ) : accepted.length ? (

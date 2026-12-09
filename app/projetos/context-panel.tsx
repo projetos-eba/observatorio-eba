@@ -197,7 +197,7 @@ export function ContextPanel({ record, editable=true, defaultOpen=false, embedde
       </div>}
     </ProjectDialog>}
     {action && <ActionDialog {...action} close={()=>setAction(undefined)} saved={item=>{
-      setAction(undefined);summary.refresh();onChange?.();window.location.assign(item.href);
+      setAction(undefined);summary.refresh();onChange?.();window.location.assign(item.href + (item.kind==="piece" ? "&retomar=1" : ""));
     }}/>}
   </div>;
   return embedded ? content : <details open={open} onToggle={event=>setOpen(event.currentTarget.open)} className="project-context-panel">

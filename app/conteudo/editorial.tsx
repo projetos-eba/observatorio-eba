@@ -1,16 +1,13 @@
 import { ContextPanel } from "../projetos/context-panel";
 import { useRecordOpened } from "../workspace/record-actions";
 import { HubHistory } from "./history";
-import { useState } from "react";
+import { EditorialBoard } from "./p09-board";
+import { EditionPreview } from "./p09-workspace";
 import {
   ArrowLeft,
-  ArrowRight,
   ArrowUpRight,
-  CalendarDays,
   ClipboardList,
   GitFork,
-  LayoutGrid,
-  Plus,
 } from "lucide-react";
 import { accountUrl } from "../carteira/views";
 import {
@@ -21,13 +18,10 @@ import {
   editionFor,
   latest,
   memberName,
-  monday,
   nameUrl,
   offsetDay,
   opportunities,
-  stages,
   today,
-  weekLabel,
   windowOpen,
   type Edition,
   type HubData,
@@ -230,145 +224,15 @@ export function Today({ data, open }: { data: HubData; open: Open }) {
     </>
   );
 }
-export function Editorial({
-  data,
-  open,
-  selected,
-}: {
-  data: HubData;
-  open: Open;
-  selected: string;
+export function Editorial({ data, open, selected, resume }: {
+  data: HubData; open: Open; selected: string; resume: (id: string) => void;
 }) {
-  const [mode, setMode] = useState<"calendar" | "board">("calendar"),
-    [week, setWeek] = useState(monday(today()));
-  const [query, setQuery] = useState("");
-  const pieces = latest(data.pieces);
-  const piece = pieces.find((p) => p.id === selected),
-    edition = piece && editionFor(data, piece);
-  useRecordOpened(piece && edition && activePieces(data).some(entry=>entry.id===piece.id) && !data.brand.archivedAt
-    ? {kind:"piece",id:piece.id,scope:data.brand.id} : undefined);
-  if (piece && edition)
-    return (
-      <PieceDetail data={data} piece={piece} edition={edition} open={open} />
-    );
-  const available = data.brand.archivedAt ? pieces : activePieces(data);
-  const entries = available.flatMap((p) => {
-    const e = editionFor(data, p);
-    return e &&
-      [e.title, e.channel, e.format]
-        .join(" ")
-        .toLocaleLowerCase()
-        .includes(query.toLocaleLowerCase())
-      ? [{ p, e }]
-      : [];
-  });
-  const dates = Array.from({ length: 7 }, (_, i) => offsetDay(week, i));
-  const hasWeekEntries = entries.some(({ e }) => dates.includes(e.due));
-  return (
-    <>
-      <div className="hub-tools">
-        <div
-          className="crm-switch"
-          role="group"
-          aria-label="Visualização editorial"
-        >
-          <button
-            aria-pressed={mode === "calendar"}
-            onClick={() => setMode("calendar")}
-          >
-            <CalendarDays size={15} />
-            Calendário
-          </button>
-          <button
-            aria-pressed={mode === "board"}
-            onClick={() => setMode("board")}
-          >
-            <LayoutGrid size={15} />
-            Quadro
-          </button>
-        </div>
-        <input
-          className="hub-search"
-          aria-label="Buscar conteúdo"
-          type="search"
-          placeholder="Buscar conteúdo…"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      </div>
-      {mode === "calendar" ? (
-        <>
-          <div className="hub-calendar-bar">
-            <button
-              className="crm-secondary"
-              aria-label="Semana anterior"
-              onClick={() => setWeek(offsetDay(week, -7))}
-            >
-              <ArrowLeft size={15} />
-            </button>
-            <strong>{weekLabel(week)}</strong>
-            <button
-              className="crm-secondary"
-              aria-label="Próxima semana"
-              onClick={() => setWeek(offsetDay(week, 7))}
-            >
-              <ArrowRight size={15} />
-            </button>
-          </div>
-          <div className={hasWeekEntries ? "hub-calendar" : "hub-calendar is-empty"}>
-            {dates.map((d) => (
-              <section
-                key={d}
-                className={"hub-day" + (d === today() ? " is-today" : "")}
-              >
-                <h3>
-                  {dateLabel(d).split(" de ")[0]}{" "}
-                  <span>
-                    {new Date(d + "T12:00:00Z").toLocaleDateString("pt-BR", {
-                      weekday: "short",
-                      timeZone: "UTC",
-                    })}
-                  </span>
-                </h3>
-                {entries
-                  .filter(({ e }) => e.due === d)
-                  .map(({ e, p }) => (
-                    <PieceLink key={p.id} data={data} p={p} e={e} />
-                  ))}
-              </section>
-            ))}
-          </div>
-          {!hasWeekEntries && available.length > 0 && (
-            <p className="hub-week-empty">Nenhuma peça com prazo nesta semana.</p>
-          )}
-        </>
-      ) : (
-        <div className="hub-board">
-          {stages.map((status) => (
-            <section key={status}>
-              <h3>{status}</h3>
-              {entries
-                .filter(({ p }) => p.status === status)
-                .map(({ p, e }) => (
-                  <PieceLink key={p.id} data={data} p={p} e={e} />
-                ))}
-            </section>
-          ))}
-        </div>
-      )}
-      {!available.length && (
-        <Blank title="Nenhuma peça nesta marca">
-          {!data.brand.archivedAt && <button
-            className="crm-secondary"
-            onClick={() => open({ type: "edition" })}
-          >
-            <Plus size={15} />
-            Criar briefing
-          </button>}
-        </Blank>
-      )}
-    </>
-  );
+  const piece = data.pieces.find(item => item.id === selected);
+  const edition = piece && editionFor(data, piece);
+  useRecordOpened(piece && edition && !isPieceArchived(data, piece.id)
+    ? { kind: "piece", id: piece.id, scope: data.brand.id } : undefined);
+  if (piece && edition) return <PieceDetail data={data} piece={piece} edition={edition} open={open} />;
+  return <EditorialBoard data={data} open={open} resume={resume} />;
 }
 
 function PieceDetail({
@@ -448,8 +312,10 @@ function PieceDetail({
     });
   return (
     <>
-      <a className="link-action" href={sectionUrl(data, "editorial")}>
-        <ArrowLeft size={15} /> Conteúdo
+      <a className="link-action" href={sectionUrl(data, "editorial")} onClick={e => {
+        if (document.referrer.startsWith(location.origin + "/conteudo?") && !new URL(document.referrer).searchParams.has("id") && new URL(document.referrer).searchParams.get("marca") === data.brand.id) { e.preventDefault(); history.back(); }
+      }}>
+        <ArrowLeft size={15} /> Voltar às pautas
       </a>
       <header className="hub-detail-header">
         <div>
@@ -462,7 +328,7 @@ function PieceDetail({
           </p>
         </div>
         {!readOnly && <div className="trash-actions">
-          <button className="crm-secondary" onClick={() => open({ type: "edition", edit: edition })}>Editar briefing</button>
+          <button className="crm-secondary" onClick={() => open({ type: "edition", edit: edition, mode: piece.status === "Pauta" ? "brief" : "production" })}>{piece.status === "Pauta" ? "Editar pauta" : "Abrir editor"}</button>
           {data.canTrash && <ArchiveAction item={{ kind: "piece", scope: data.brand.id, target: piece.id }}
             title={edition.title} onArchived={() => window.location.reload()} />}
         </div>}
@@ -477,12 +343,7 @@ function PieceDetail({
       {!readOnly && <div className="hub-actions hub-flow">
         {piece.status === "Pauta" && workflow("Produzir", true)}
         {piece.status === "Produção" && workflow("Enviar para revisão", true)}
-        {piece.status === "Revisão" && (
-          <>
-            {workflow("Aprovar", true)}
-            {workflow("Solicitar ajustes")}
-          </>
-        )}
+        {piece.status === "Revisão" && <a className="crm-primary" href="#p09-preview-edition">Abrir prévia e revisar</a>}
         {["Aprovada", "Publicada", "Avaliada"].includes(piece.status) && (
           <button
             className="crm-primary"
@@ -494,6 +355,7 @@ function PieceDetail({
         {piece.status === "Publicada" && workflow("Avaliar")}
         {workflow("Comentar")}
       </div>}
+      <EditionPreview data={data} piece={piece} edition={edition} readOnly={readOnly} open={open} />
       <div className="hub-detail-grid">
         <section className="hub-panel">
           <h3>Briefing e hipótese</h3>

@@ -16,18 +16,22 @@ import {
   Plus,
   RefreshCw,
 } from "lucide-react";
-import { Editorial, Today, Blank } from "./editorial";
+import { Editorial, Blank } from "./editorial";
 import { Evidence } from "./evidence";
 import { Library } from "./library";
 import { CreativeLibrary } from "./biblioteca/workspace";
-import { CreativeGuide, CreativeStart } from "./biblioteca/journey";
+import { CreativeGuide } from "./biblioteca/journey";
 import { Planning } from "./biblioteca/planning";
 import { ReadyAnalyses } from "./biblioteca/ai-panel";
 import { HubForm, type Dialog } from "./forms";
-import { nameUrl, type HubData } from "./model";
+import { editionFor, nameUrl, type HubData } from "./model";
 import { AccentSurface } from "../workspace/accent-surface";
 import "../crm/workspace.css";
 import "./workspace.css";
+import "./p09.css";
+import { EditorialWorkspace, type EditorialCommand } from "./p09-workspace";
+import { EditorialToday } from "./p09-board";
+import { MeasurementForm } from "./p09-results";
 
 const navigation = [
   { id: "hoje", title: "Hoje", icon: LayoutGrid },
@@ -58,6 +62,7 @@ function getLocation() {
     view: navigation.some((n) => n.id === view) ? view! : "hoje",
     selected: query.get("id") || "",
     decision: query.get("decisao") || "",
+    resume: query.get("retomar") === "1",
   };
 }
 export default function HubPage() {
@@ -66,6 +71,7 @@ export default function HubPage() {
     view: "hoje",
     selected: "",
     decision: "",
+    resume: false,
   });
   const [data, setData] = useState<HubData | null>(null),
     [loading, setLoading] = useState(true),
@@ -76,6 +82,7 @@ export default function HubPage() {
   const [modal, setModal] = useState<{ dialog: Dialog; data: HubData } | null>(
     null,
   );
+  const commandVersion = useRef({ brand: "", version: 0 });
   const pending = useRef<{ body: string; id: string } | null>(null);
   const request = useRef(0),
     opened = useRef("");
@@ -105,6 +112,7 @@ export default function HubPage() {
       const hub = (await r.json()) as HubData;
       if (request.current === seq) {
         setData(hub);
+        commandVersion.current = { brand: hub.brand.id, version: hub.version };
         if (!brand) setLoc((current) => ({ ...current, brand: hub.brand.id }));
         setLogin(false);
         setError("");
@@ -163,11 +171,29 @@ export default function HubPage() {
       target.scrollIntoView({ block: "start" });
     }
   }, [data, loc.brand, loc.selected]);
+  useEffect(() => {
+    if (!loc.resume || !data?.brand.active || data.brand.archivedAt || data.brand.id !== loc.brand) return;
+    const piece = data.pieces.find(row => row.id === loc.selected && row.status === "Pauta");
+    const edition = piece && editionFor(data, piece);
+    if (!edition || data.archivedPieces?.includes(edition.id)) return;
+    const timer = window.setTimeout(() => {
+      const url = new URL(location.href);
+      url.searchParams.delete("retomar");
+      history.replaceState(null, "", url);
+      setLoc(getLocation());
+      const draft = data.drafts?.find(row => row.id === edition.id);
+      setModal({ data, dialog: { type: "edition", edit: edition, draft, mode: "brief" } });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [loc, data]);
+
   function show(dialog: Dialog) {
     if (data && !data.brand.archivedAt) {
       setStatus("");
       pending.current = null;
-      setModal({ dialog, data });
+      const draft = dialog.type === "edition" && dialog.edit
+        ? data.drafts?.find(item => item.id === dialog.edit?.id) : undefined;
+      setModal({ dialog: draft ? { ...dialog, draft } as Dialog : dialog, data });
     }
   }
   function take(view: string, id: string) {
@@ -211,6 +237,44 @@ export default function HubPage() {
     if (change.kind === "results" && (change.rows as unknown[]).length === 1)
       take("resultados", String(change.correct || id));
   }
+  const editorialCommand: EditorialCommand = async (change, id) => {
+    const brand = modal?.data.brand.id || loc.brand;
+    if (brand !== commandVersion.current.brand) throw Error("A marca selecionada mudou.");
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await fetch("/api/conteudo", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ brand, id, version: commandVersion.current.version, change }),
+      });
+      const info = await response.json() as { version?: number; error?: string };
+      if (response.ok && typeof info.version === "number") {
+        commandVersion.current.version = info.version;
+        return { version: info.version };
+      }
+      if (!attempt && response.status === 409 && info.error?.startsWith("O Hub mudou")) {
+        await load(brand);
+        continue;
+      }
+      throw Error(info.error || "Não foi possível salvar.");
+    }
+    throw Error("A área editorial mudou. Tente novamente.");
+  };
+
+  function resumeDraft(id: string) {
+    const draft = data?.drafts?.find(item => item.id === id);
+    if (!data || !draft) return;
+    const piece = data.pieces.find(item => item.id === id);
+    show({ type: "edition", draft, edit: piece && editionFor(data, piece), mode: piece && piece.status !== "Pauta" ? "production" : "brief" });
+  }
+
+  function finishEditorial(id?: string) {
+    setModal(null);
+    if (id) {
+      take("editorial", id);
+      setStatus("Pauta salva.");
+    }
+    void load(loc.brand).catch(() => {});
+  }
+
   const view = navigation.find((n) => n.id === loc.view)!;
   const links = navigation.map(({ id, title, icon: Icon }) => (
     <a
@@ -224,8 +288,8 @@ export default function HubPage() {
   ));
   const hub = data?.brand.id === loc.brand ? data : null;
   const intro = !loc.selected;
-  const discovery = view.id === "biblioteca" || view.id === "guia";
-  const Intro = discovery ? AccentSurface : "div";
+  const discovery = ["guia", "editorial", "planejamento", "hoje", "biblioteca"].includes(view.id);
+  const ViewIcon = view.icon;
   return (
     <div className="crm-space hub">
       <a href="#hub-content" className="skip">
@@ -270,28 +334,25 @@ export default function HubPage() {
             {links}
           </nav>
           {intro && !((loc.view === "hoje" || loc.view === "biblioteca") && hub?.brand.active) && (
-            <Intro className="crm-intro hub-intro" {...(discovery ? {variant: "wave" as const} : {})}>
+            <AccentSurface className={`crm-intro hub-intro p09-intro ${discovery ? "p09-intro-wave" : ""}`} variant={discovery ? "wave" : undefined} tone={discovery ? undefined : "quiet"}>
               <div>
                 <span className="eyebrow">
                   <span className="crm-light" />{" "}
                   {hub?.brand.name || "Hub de Conteúdo"}
                 </span>
-                <h1>
-                  {view.title}
-                  <em>.</em>
-                </h1>
+                <h1><span className="p09-view-icon"><ViewIcon aria-hidden="true" /></span>{view.title}</h1>
                 <p>{descriptions[view.id]}</p>
               </div>
-              {hub?.brand.active && !hub.brand.archivedAt && ["hoje", "editorial"].includes(view.id) && (
+              {hub?.brand.active && !hub.brand.archivedAt && ["hoje", "editorial", "planejamento"].includes(view.id) && (
                 <button
                   className="crm-primary"
                   onClick={() => show({ type: "edition" })}
                 >
                   <Plus size={17} />
-                  Novo briefing
+                  Nova pauta
                 </button>
               )}
-            </Intro>
+            </AccentSurface>
           )}
           {login && (
             <section className="crm-access">
@@ -349,15 +410,13 @@ export default function HubPage() {
           {hub?.brand.active && (
             <>
               {loc.view === "hoje" && !hub.brand.archivedAt && <>
-                <CreativeStart hub={hub} />
-                <div className="bc-home-activity"><h2>Seu trabalho hoje</h2><button className="crm-secondary" onClick={() => show({ type: "edition" })}><Plus size={18}/> Criar pauta</button></div>
-                <Today data={hub} open={show} /><ReadyAnalyses brand={hub.brand.id}/>
+                <EditorialToday data={hub} open={show} resume={resumeDraft} /><ReadyAnalyses brand={hub.brand.id}/>
               </>}
-              {loc.view === "guia" && !hub.brand.archivedAt && <CreativeGuide hub={hub} open={show} />}
-              {loc.view === "planejamento" && <Planning key={hub.brand.id} hub={hub} open={show} />}
+              {loc.view === "guia" && !hub.brand.archivedAt && <CreativeGuide hub={hub} open={show} saveProgress={async done => { await editorialCommand({ kind: "editorialGuide", done }, crypto.randomUUID()); }} />}
+              {loc.view === "planejamento" && <Planning key={hub.brand.id} hub={hub} open={show} resume={resumeDraft} />}
               {loc.view === "biblioteca" && <CreativeLibrary key={hub.brand.id} hub={hub} initial={loc.selected} open={show}/>}
               {loc.view === "editorial" && (
-                <Editorial data={hub} selected={loc.selected} open={show} />
+                <Editorial data={hub} selected={loc.selected} open={show} resume={resumeDraft} />
               )}
               {loc.view === "resultados" && (
                 <Evidence data={hub} selected={loc.selected} open={show} />
@@ -367,7 +426,18 @@ export default function HubPage() {
               )}
             </>
           )}
-          {modal && !hub?.brand.archivedAt && (
+          {modal?.dialog.type === "edition" && !hub?.brand.archivedAt && (
+            <EditorialWorkspace data={modal.data} dialog={modal.dialog} command={editorialCommand}
+              close={() => finishEditorial()} complete={finishEditorial} />
+          )}
+          {modal?.dialog.type === "measurement" && !hub?.brand.archivedAt && (
+            <MeasurementForm publication={modal.dialog.pub} save={async (fields, id) => {
+              await editorialCommand({ kind: "editorialMeasurement", publication: modal.dialog.type === "measurement" ? modal.dialog.pub.id : "", ...fields }, id);
+              finishEditorial();
+              setStatus("Medição registrada.");
+            }} close={() => setModal(null)} />
+          )}
+          {modal && modal.dialog.type !== "edition" && modal.dialog.type !== "measurement" && !hub?.brand.archivedAt && (
             <HubForm
               data={modal.data}
               dialog={modal.dialog}

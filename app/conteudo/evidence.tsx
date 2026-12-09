@@ -1,3 +1,4 @@
+import { EditorialComparisons, PublicationMeasurements } from "./p09-results";
 import { HubHistory } from "./history";
 import { LinkedPost } from "./linked-post";
 import { useState } from "react";
@@ -149,6 +150,7 @@ function PublicationDetail({
           </span>
         )}
       </header>
+      {p.published && <PublicationMeasurements data={data} publication={p} readOnly={readOnly} open={open} />}
       <section className="hub-panel">
         <h3>Link da campanha</h3>
         <code className="hub-code">{p.code}</code>
@@ -332,6 +334,7 @@ export function Evidence({
   return (
     <>
       <Numbers results={valid} />
+      <EditorialComparisons data={data} />
       <div className="hub-tools">
         <div className="crm-switch">
           <button

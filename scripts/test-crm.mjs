@@ -357,6 +357,11 @@ try {
   await checkBiblioteca(base);
 
   await checkCrmP06({ base, identity, day: due });
+  const priorSale = due + "T12:00:00.000Z";
+  execFileSync(process.execPath, ["--import", "./scripts/sites-env.mjs", "./node_modules/wrangler/bin/wrangler.js",
+    "d1", "execute", "DB", "--local", "--config", "dist/server/wrangler.json", "--persist-to", scratch, "--command",
+    `UPDATE crm_deals SET updated='${priorSale}' WHERE company='empresa piloto' AND status='Ganho' AND substr(updated,1,10)>'${due}'`,
+  ], { stdio: "pipe" });
   await checkCrmP07({ base, identity, day: due, company: "empresa piloto", priorDeals: [first, second], openDeal: scheduled });
   console.log(
     "CRM e Visão geral validados: Proposta, retorno, reativação com evidência, ganho e agenda semanal por escopo.",
