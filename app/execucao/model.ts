@@ -5,6 +5,8 @@ export type Task = {
   id: string;
   company: string;
   deal: string | null;
+  minute?: string | null;
+  decision?: string | null;
   project?: string;
   projectTitle?: string;
   description?: string;

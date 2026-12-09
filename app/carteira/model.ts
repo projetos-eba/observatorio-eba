@@ -100,6 +100,10 @@ export type Decision = {
   stage: Stage;
   action: (typeof actions)[number];
   reason: string;
+  title?: string;
+  impact?: string;
+  priority?: "Baixa" | "Média" | "Alta";
+  deadline?: string;
   evidence: string;
   step: string;
   owner: string;

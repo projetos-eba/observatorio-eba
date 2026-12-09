@@ -31,12 +31,22 @@ async function verifyCohorts() {
 
 export async function checkCrmP06({ base, identity, day }) {
   await verifyCohorts();
-  const call = async (path, status, { person = "comercial", body, method, raw, type = "application/json" } = {}) => {
-    const response = await fetch(base + path, {
+  const call = async (path, status, {
+    person = "comercial", body, method, raw, type = "application/json", retryInvalidPdf = false,
+  } = {}) => {
+    const request = {
       method: method || (body ? "POST" : "GET"),
       headers: { ...identity(person), origin: base, "content-type": type },
       body: body ? JSON.stringify(body) : raw,
-    });
+    };
+    let response = await fetch(base + path, request);
+    // Wrangler can replace its local Worker while the invalid PDF request is in flight.
+    // This fixture cannot write to R2, and its application response must still be 415.
+    if (retryInvalidPdf && response.status === 503 && response.headers.get("Retry-After") === "0" &&
+      (await response.clone().text()).startsWith("Your worker restarted mid-request.")) {
+      await response.body?.cancel();
+      response = await fetch(base + path, request);
+    }
     assert.equal(response.status, status, path + " " + await response.clone().text());
     return type === "application/pdf" ? response : response.json();
   };
@@ -62,7 +72,7 @@ export async function checkCrmP06({ base, identity, day }) {
   const file = crypto.randomUUID();
   const upload = path + "?" + new URLSearchParams({ id: deal, arquivo: file, nome: "Proposta.pdf" });
   await call(upload, 404, { method: "PUT", person: "atendimento", raw: "%PDF-1.7\n%%EOF", type: "application/pdf" });
-  await call(upload, 415, { method: "PUT", raw: "fungo", type: "application/pdf" });
+  await call(upload, 415, { method: "PUT", raw: "fungo", type: "application/pdf", retryInvalidPdf: true });
   await call(upload, 201, { method: "PUT", raw: "%PDF-1.7\n%%EOF", type: "application/pdf" });
   doc.step = 3;
   doc.fields.next = "Confirmar briefing";
