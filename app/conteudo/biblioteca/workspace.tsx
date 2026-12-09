@@ -1,5 +1,7 @@
 "use client";
 
+import { LibraryRadarContext } from "../../radar/ui";
+import "../../radar/workspace.css";
 import { ContextPanel, ProjectDialog } from "../../projetos/context-panel";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -820,6 +822,7 @@ export function CreativeLibrary({
                   {!materialReadOnly && <ReadingPanel value={readState}
                     progress={!!readBlocks.length || !!item.media} sections={readBlocks.length}
                     resume={() => resume(item.id,readState.position ?? undefined,focus.version)} after={null}/>}
+                  {!materialReadOnly && !pendingReview && brand==="eba" && <LibraryRadarContext id={item.id} version={item.version}/>}
                   {!materialReadOnly && <ContextPanel record={{kind:"material",id:item.id,scope:brand}}/>}
                   {!materialReadOnly && <details className="p08-panel p08-shelf-collections">
                     <summary><Layers size={18}/> Coleções e versões</summary>

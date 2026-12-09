@@ -256,12 +256,12 @@
     if (cmd === 'close') { modal.close(); return; }
     if (cmd === 'back') { goBack(); return; }
     if (cmd === 'edit') { navigate('record-edit', item); return; }
-    if (cmd === 'new-test') { navigate('test', { recordId: item.id, hypothesis: item.opportunity || '' }); return; }
-    if (cmd === 'new-insight') { navigate('insight', { recordId: item.id, title: item.title, text: item.opportunity || item.why || '' }); return; }
+    if (cmd === 'new-test') { location.assign(new URL('/experimentos?' + new URLSearchParams({ novo: '1', origem: item.id }), location.origin)); return; }
+    if (cmd === 'new-insight') { location.assign(new URL('/radar?' + new URLSearchParams({ novidade: item.id, acao: 'insight' }), location.origin)); return; }
     if (cmd === 'linked-test' || cmd === 'linked-insight') {
       const isTest = cmd === 'linked-test';
       const row = rows(isTest ? 'tests' : 'insights').find(row => row.id === trigger.dataset.rdId);
-      if (row) navigate(isTest ? 'test' : 'insight', row);
+      if (row) location.assign(isTest ? '/experimentos#experimento-' + encodeURIComponent(row.id) : '/radar?' + new URLSearchParams({ vista: 'insights', insight: row.id }));
       return;
     }
     if (cmd === 'copy') {

@@ -183,6 +183,13 @@
       "when": 1796831808730,
       "tag": "0025_clientes_pico",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1796855794934,
+      "tag": "0026_memoria_radar",
+      "breakpoints": true
     }
   ]
 }
