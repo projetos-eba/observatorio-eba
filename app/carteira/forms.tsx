@@ -152,6 +152,8 @@ export function PortfolioForm({
   const { kind } = modal;
   const account = "account" in modal ? modal.account : undefined;
   const profile = account ? profileFor(data, account.company) : undefined;
+  const decisionMeasurement = kind === "decision" && account
+    ? modal.measurement || measureFor(data, account.company, offsetDay(week, -7)) : undefined;
   const current = account
     ? measureFor(data, account.company, period)
     : undefined;
@@ -311,7 +313,7 @@ export function PortfolioForm({
       </>
     );
   } else if (kind === "decision" && profile && account) {
-    const prior = modal.measurement || measureFor(data, account.company, offsetDay(week, -7));
+    const prior = decisionMeasurement;
     const evidence = prior
       ? weekLabel(prior.week) +
         ": " +
@@ -350,7 +352,6 @@ export function PortfolioForm({
           "reason",
           action === "Arquivar" ? "Motivo do arquivamento" : "Justificativa",
         )}
-        {modal.measurement && <p className="form-help cw">Medição vinculada de {weekLabel(modal.measurement.week)} · versão {modal.measurement.version}</p>}
         {area("evidence", "Evidência", evidence)}
         {field("impact", "Impacto esperado ou indicador")}
         {pick("priority", "Prioridade", priorityLevels.map((p) => [p, p]), "Média")}
@@ -574,7 +575,7 @@ export function PortfolioForm({
         ...(modal.minute ? { minute: modal.minute } : {}),
         company: account.company,
         action,
-        ...(modal.measurement ? { measurement: { week: modal.measurement.week, version: modal.measurement.version } } : {}),
+        ...(decisionMeasurement ? { measurement: { week: decisionMeasurement.week, version: decisionMeasurement.version } } : {}),
         ...Object.fromEntries(
           [
             "title",
