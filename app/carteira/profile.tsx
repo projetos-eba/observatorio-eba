@@ -6,20 +6,25 @@ import { ArchiveAction } from "../lixeira/archive-action";
 import { useRecordOpened } from "../workspace/record-actions";
 import { AccentSurface } from "../workspace/accent-surface";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
-import { ArrowRight, ArrowUpRight, Plus } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BriefcaseBusiness, CalendarDays, FolderOpen, Mail, Phone, Plus, UsersRound } from "lucide-react";
 import { activePieces, editionFor, latest, type HubData } from "../conteudo/model";
 import { businessDay } from "../crm/model";
 import { validDate } from "./csv";
 import type { Modal } from "./forms";
 import {
-  dateLabel, displayRate, forAccount, metricLabel, monday, offsetDay, pico,
+  dateLabel, displayRate, forAccount, metricLabel, monday, offsetDay,
   profileFor, rateText, reading, today, weekLabel,
   type Account, type Decision, type HistoryEvent, type Measurement, type Portfolio, type Profile,
 } from "./model";
+import { Growth } from "./p10-plans";
+import { MinutesDesk } from "./p10-minutes";
+import { P10Panel, Stages } from "./p10-portfolio";
+import { p10Url, type P10Data } from "./p10-model";
 import { AccountPlan, DecisionCard, MeasurementPanel, accountUrl, nameOf } from "./views";
 
 const tabs = {
-  geral: "Visão geral", plano: "Plano PICO", resultados: "Resultados", conteudo: "Conteúdo", historico: "Histórico",
+  geral: "Visão geral", jornada: "Jornada PICO", crescimento: "Planos", projetos: "Projetos",
+  plano: "Decisões", atas: "Atas", resultados: "Resultados", conteudo: "Conteúdo", historico: "Interações",
 };
 const timelineDate = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", timeZone: "America/Sao_Paulo" });
 type Tab = keyof typeof tabs;
@@ -168,8 +173,8 @@ function Content({ company }: { company: string }) {
   </section>;
 }
 
-export function CustomerProfile({ account, data, show, link, afterArchive }: {
-  account: Account; data: Portfolio; show: (form: Modal) => void; link: (id: string, linked: boolean) => void; afterArchive: () => void;
+export function CustomerProfile({ account, data, show, link, afterArchive, p10, configure, refreshP10 }: {
+  account: Account; data: Portfolio; p10?: P10Data; configure: () => void; refreshP10: () => void; show: (form: Modal) => void; link: (id: string, linked: boolean) => void; afterArchive: () => void;
 }) {
   const [location, setLocation] = useState(readLocation);
   const readOnly = !!account.archivedAt;
@@ -203,6 +208,12 @@ export function CustomerProfile({ account, data, show, link, afterArchive }: {
     chave: historicalMeasurement ? week : selectedDecision!.id, versao: String(location.version),
   }) : "");
   const activeMeasurement = historicalMeasurement ? snapshot.data as Measurement | undefined : selectedMeasurement;
+  const config = p10?.records.onboarding.find((r) => r.company === account.company)?.data;
+  const projects = p10?.projects.filter((p) => p.company === account.company) || [];
+  const contacts = p10?.contacts.filter((c) => c.company === account.company) || [];
+  const commitments = p10?.records.minute.filter((m) => m.company === account.company).flatMap((m) =>
+    m.data.actions.filter((a) => !a.done && a.taskStatus !== "Concluída").map((a) => ({ ...a, minute: m.id })))
+    .sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999")) || [];
   const contract = account.contracts[0];
   const rate = profile && reading(latest, profile.metric);
   const progress = profile && rate && rate.rate !== null ? profile.target === 0 ? 100 : rate.rate / profile.target * 100 : null;
@@ -228,26 +239,52 @@ export function CustomerProfile({ account, data, show, link, afterArchive }: {
   }, [location.anchor, location.tab, historicalMeasurement, historicalDecision, snapshot.data]);
 
   return <div className="portfolio customer-profile">
-    <header className="customer-profile-head">
+    <AccentSurface tone="quiet" className="customer-profile-head p10-profile-head">
       <div className="customer-initials" aria-hidden="true">{initials}</div>
       <div>
         <h1>{account.name}<em>.</em></h1>
         <p><span>{readOnly ? "Cliente na Lixeira · somente leitura" : <><i className="crm-light" /> Cliente ativo</>}</span>
-          <span>{contract ? nameOf(data, profile?.owner || contract.lead) : "EBA Growth"}</span>
+          {(config?.segment || config?.service) && <span>{[config.segment, config.service].filter(Boolean).join(" · ")}</span>}
+          <span>{nameOf(data, profile?.owner || contract?.lead || data.me)}</span>
+          <span>Desde {dateLabel(account.since.slice(0, 10))}</span>
           {contract && <a href={"/crm?vista=contas&ficha=" + encodeURIComponent(contract.id)}>Ver origem no CRM <ArrowUpRight size={15} /></a>}
         </p>
       </div>
       {!readOnly && <div className="trash-actions">
-        <button className="crm-primary" onClick={measure}><Plus size={18} /> {profile ? "Registrar medição" : "Configurar indicador"}</button>
+        {profile && <button className="crm-secondary" onClick={measure}><Plus size={18} /> Registrar medição</button>}
+        <button className="crm-primary" onClick={configure}>{config?.complete ? "Editar cadastro" : "Configuração inicial"} <ArrowRight size={16} /></button>
         {data.canTrash && <ArchiveAction item={{ kind: "client", scope: "", target: account.company }} title={account.name} onArchived={afterArchive} />}
       </div>}
-    </header>
-    <nav className="operation-crm-tabs customer-tabs" aria-label="Seções da ficha do cliente">
+    </AccentSurface>
+    <nav className="operation-crm-tabs customer-tabs p10-tabs" aria-label="Seções da ficha do cliente">
       {(Object.keys(tabs) as Tab[]).map((tab) => <a key={tab} href={baseUrl + (tab === "geral" ? "" : "&aba=" + tab)}
         aria-current={location.tab === tab ? "page" : undefined} onClick={followTab}>{tabs[tab]}</a>)}
     </nav>
     {location.tab === "geral" && <div className="customer-columns">
-      <div>
+      <div className="p10-stack">
+        <P10Panel title="Sobre a empresa" icon={BriefcaseBusiness}>
+          <p>{config?.situation || contract?.goal || "Complete a configuração para registrar o contexto da parceria."}</p>
+          {config && <p><b>{config.relationship}</b>{config.cycle && " · " + config.cycle}</p>}
+        </P10Panel>
+        <P10Panel title="Contatos" icon={UsersRound}>
+          {contacts.length || config?.contact ? <ul className="p10-rows">
+            {contacts.map((person) => <li key={person.id}><div><b>{person.name}</b><span className="p10-actions">
+              {person.email && <a className="operation-action" href={"mailto:" + encodeURIComponent(person.email)} aria-label={"E-mail de " + person.name}><Mail size={16} /></a>}
+              {person.phone && <a className="operation-action" href={"tel:" + person.phone.replace(/[^0-9+]/g, "")} aria-label={"Telefone de " + person.name}><Phone size={16} /></a>}
+            </span></div></li>)}
+            {config?.contact && !contacts.some((c) => c.name === config.contact) && <li><div><b>{config.contact}</b><span className="p10-actions">
+              {config.email && <a className="operation-action" href={"mailto:" + encodeURIComponent(config.email)} aria-label={"E-mail de " + config.contact}><Mail size={16} /></a>}
+              {config.phone && <a className="operation-action" href={"tel:" + config.phone.replace(/[^0-9+]/g, "")} aria-label={"Telefone de " + config.contact}><Phone size={16} /></a>}
+            </span></div></li>}
+          </ul> : <p className="operation-empty">Nenhum contato registrado.</p>}
+        </P10Panel>
+        <History company={account.company} data={data} compact />
+        <SalesHandoff account={account} data={data} />
+      </div>
+      <div className="p10-stack">
+        <P10Panel title="Jornada PICO" icon={FolderOpen}><Stages active={profile?.stage} />
+          {!readOnly && <a className="operation-action" href={p10Url(account.company, "jornada")} onClick={followTab}>Ver jornada <ArrowRight size={16} /></a>}
+        </P10Panel>
         <AccentSurface tone="quiet" className="customer-panel customer-target" aria-labelledby="customer-target-title">
           <header className="customer-panel-head">
             <h2 id="customer-target-title">Meta de 90 dias</h2>
@@ -265,24 +302,33 @@ export function CustomerProfile({ account, data, show, link, afterArchive }: {
             <footer><span>{progress === null ? "Aguardando medição com base válida" : displayRate(progress) + " da meta"}</span><span>Meta {displayRate(profile.target)}</span></footer>
           </> : <p className="operation-empty">Defina o indicador e a meta no Plano PICO para começar a acompanhar a conta.</p>}
         </AccentSurface>
-        <section className="customer-panel customer-pico">
-          <h2>Método PICO</h2>
-          <ol>{pico.map((stage) => <li key={stage} aria-current={profile?.stage === stage ? "step" : undefined}>{stage}</li>)}</ol>
-          {next ? <div className="customer-next">
-            <strong>{next.step}</strong><span>Revisão em {dateLabel(next.due)}</span>
-            <a className="operation-action" href={baseUrl + "&aba=plano#decisao-" + next.id} onClick={followTab}>Abrir decisão <ArrowRight size={16} /></a>
-          </div> : <p className="operation-empty">Nenhuma revisão agendada. <a className="operation-action" href={baseUrl + "&aba=plano"} onClick={followTab}>Abrir plano <ArrowRight size={15} /></a></p>}
-        </section>
+        <P10Panel title="Projetos vinculados" icon={FolderOpen}>
+          {projects.length ? <ul className="p10-rows">{projects.map((p) => <li key={p.id}><a href={"/projetos?id=" + encodeURIComponent(p.id)}>{p.title}<small>{p.status}</small></a></li>)}</ul>
+            : <p className="operation-empty">Nenhum projeto disponível nesta conta.</p>}
+        </P10Panel>
+        <P10Panel title="Próximas ações" icon={CalendarDays}>
+          {commitments.length || next ? <ul className="p10-rows">
+            {commitments.slice(0, 4).map((a) => <li key={a.id}><a href={"/carteira?vista=atas&ata=" + a.minute}>{a.title}<small>{dateLabel(a.due)}</small></a></li>)}
+            {next && <li><a href={baseUrl + "&aba=plano#decisao-" + next.id} onClick={followTab}>{next.title || next.step}<small>Revisão em {dateLabel(next.due)}</small></a></li>}
+          </ul> : <p className="operation-empty">Nenhum próximo compromisso registrado.</p>}
+        </P10Panel>
       </div>
-      <div><SalesHandoff account={account} data={data} /><History company={account.company} data={data} compact /></div>
     </div>}
+    {!readOnly && p10 && (location.tab === "jornada" || location.tab === "crescimento") &&
+      <Growth key={location.tab} account={account} data={data} p10={p10} journey={location.tab === "jornada"} refresh={refreshP10} />}
+    {!readOnly && p10 && location.tab === "atas" &&
+      <MinutesDesk account={account} data={data} p10={p10} refresh={refreshP10} show={show} />}
+    {location.tab === "projetos" && <P10Panel title="Projetos da conta" icon={FolderOpen}>
+      {projects.length ? <ul className="p10-rows">{projects.map((p) => <li key={p.id}><a href={"/projetos?id=" + encodeURIComponent(p.id)}>{p.title}<small>{p.status}</small></a></li>)}</ul>
+        : <p className="operation-empty">Nenhum projeto disponível nesta conta.</p>}
+    </P10Panel>}
     {location.tab === "plano" && <div className="customer-tab-body">
       {historicalDecision && <section className="customer-panel">
         <h2>Versão histórica da decisão</h2>
         {snapshot.data ? <DecisionCard d={snapshot.data as Decision} data={data} anchor="customer-decision-version" /> :
           <LoadingSource {...snapshot} label="a versão da decisão" />}
       </section>}
-      <AccountPlan account={account} data={data} show={readOnly ? undefined : show} link={readOnly ? undefined : link} />
+      <AccountPlan account={account} data={data} show={readOnly ? undefined : (modal) => modal.kind === "profile" ? configure() : show(modal)} link={readOnly ? undefined : link} />
     </div>}
     {!account.archivedAt && <ContextPanel record={{kind:"client",id:account.company,scope:""}}/>}
     {location.tab === "resultados" && <section className="customer-panel customer-tab-body" id="indicadores" tabIndex={-1}>

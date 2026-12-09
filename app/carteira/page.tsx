@@ -14,6 +14,7 @@ import {
   FolderOpen,
   RefreshCw,
   Search,
+  Plus,
   Upload,
   UsersRound,
 } from "lucide-react";
@@ -33,32 +34,36 @@ import {
 import { PortfolioForm, type Modal } from "./forms";
 import {
   accountUrl,
-  AccountList,
   AgendaList,
   Archive,
   Blank,
 } from "./views";
 import { WorkspaceBrand, WorkspaceMobileNavigation, WorkspaceNavigation, WorkspaceShell } from "../workspace/shell";
 import { CustomerProfile, openCustomerTab } from "./profile";
+import { useP10 } from "./p10-data";
+import { ClientPortfolio, conditions, DecisionBoard, PortfolioStats } from "./p10-portfolio";
+import { MinutesDesk } from "./p10-minutes";
+import { OnboardingWizard } from "./p10-plans";
 import "../crm/workspace.css";
 import "../workspace/operation.css";
 import "./workspace.css";
 import "./profile.css";
+import "./p10.css";
 
 const tabs = [
   {
     id: "pauta",
-    label: "Pauta da semana",
+    label: "Pauta de decisões",
     icon: CalendarDays,
     url: "/carteira",
   },
   {
     id: "contas",
-    label: "Clientes",
+    label: "Carteira de clientes",
     icon: UsersRound,
     url: "/carteira?vista=contas",
   },
-  { id: "atas", label: "Atas", icon: FolderOpen, url: "/carteira?vista=atas" },
+  { id: "atas", label: "Atas e revisões", icon: FolderOpen, url: "/carteira?vista=atas" },
 ];
 type Location = { view: string; company: string; minutes: string };
 function getLocation(): Location {
@@ -76,6 +81,9 @@ export default function PortfolioPage() {
     company: "",
     minutes: "",
   });
+  const [onboarding, setOnboarding] = useState<{ account?: Portfolio["accounts"][number] }>();
+  const [statusFilter, setStatusFilter] = useState("");
+  const p10 = useP10(location.company, location.minutes);
   const [data, setData] = useState<Portfolio | null>(null),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
@@ -175,12 +183,13 @@ export default function PortfolioPage() {
     }
     const submitted = pending.current.token;
     await refresh();
+    if (change.minute) await p10.refresh();
     pending.current = null;
     if (location.company && change.kind === "measure" && Array.isArray(change.rows)) {
       const measurement = change.rows.find((row) => row.company === location.company);
       if (measurement) openCustomerTab(accountUrl(location.company) + "&aba=resultados&semana=" + measurement.week + "#medicao-" + measurement.week);
     }
-    if (location.company && change.kind === "decision")
+    if (location.company && change.kind === "decision" && !change.minute)
       openCustomerTab(accountUrl(location.company) + "&aba=plano#decisao-" + submitted);
     setMessage(
       change.kind === "close"
@@ -199,6 +208,7 @@ export default function PortfolioPage() {
   const { view, company, minutes } = location;
   const account = data?.accounts.find((a) => a.company === company);
   const archive = data?.minutes.find((m) => m.week === minutes);
+  const editingMinute = view === "atas" && !!p10.data?.records.minute.some((m) => m.id === minutes);
   const rows = data ? agenda(data, week, day) : [];
   const matches = (id: string, name: string) => {
     const profile = data && profileFor(data, id);
@@ -215,7 +225,17 @@ export default function PortfolioPage() {
   const filtered = rows.filter((r) => matches(r.company, r.name));
   const accountRows =
     data?.accounts.filter((a) => matches(a.company, a.name)) || [];
-  const heading = view === "pauta" ? "Pauta de decisões" : view === "contas" ? "Clientes" : "Atas e revisões";
+  function refreshP10() {
+    refresh().catch(() => {});
+    void p10.refresh();
+  }
+  const setup = onboarding && data && <OnboardingWizard account={onboarding.account} data={data} p10={p10.data}
+    saved={(company) => {
+      setOnboarding(undefined);
+      if (company) window.location.assign(accountUrl(company));
+      else refreshP10();
+    }} />;
+  const heading = view === "pauta" ? "Pauta de decisões" : view === "contas" ? "Carteira de clientes" : "Atas e revisões";
   const form = modal && <PortfolioForm modal={modal.form} data={modal.snapshot} close={() => setModal(null)}
     save={(change) => send(change, modal.snapshot.version)} />;
   const toast = message && <div className="crm-toast" role="status">
@@ -225,7 +245,8 @@ export default function PortfolioPage() {
     return <WorkspaceShell current="/carteira" canTrash={data?.canTrash} title={account?.name || "Ficha do cliente"}
       name={data?.members.find((item) => item.id === data.me)?.name}>
       {error && <p className="crm-error" role="alert">{error} <button onClick={() => refresh().catch(() => {})}>Tentar novamente</button></p>}
-      {account && data ? <CustomerProfile key={company} account={account} data={data} afterArchive={() => refresh().catch(() => {})} show={open} link={(signal, linked) => {
+      {account && data ? <CustomerProfile key={company} account={account} data={data} p10={p10.data} refreshP10={refreshP10}
+        configure={() => setOnboarding({ account })} afterArchive={() => refresh().catch(() => {})} show={open} link={(signal, linked) => {
         if (linkBusy) return;
         setLinkBusy(true);
         send({ kind: "link", company, signal, linked }, data.version)
@@ -237,7 +258,8 @@ export default function PortfolioPage() {
       </section> : loading ? <p role="status">Carregando ficha…</p> : !error && <Blank title="Conta indisponível" text="Confira se a conta está na sua carteira.">
         <a className="crm-secondary" href="/carteira?vista=contas">Ver contas</a>
       </Blank>}
-      {form}{toast}
+      {p10.error && <p className="crm-error" role="alert">{p10.error} <button onClick={() => void p10.refresh()}>Tentar novamente</button></p>}
+      {form}{setup}{toast}
     </WorkspaceShell>;
   }
   const navigation = tabs.map(({ id, label, icon: Icon, url }) => (
@@ -270,11 +292,8 @@ export default function PortfolioPage() {
         <div className="crm-inner portfolio-inner">
           <nav className="crm-mobile-nav" aria-label="Vistas da Carteira">
             {navigation}
-            <a href="/" aria-label="Observatório">
-              <ChartIcon />
-            </a>
           </nav>
-          <div className="crm-intro portfolio-intro">
+          {!editingMinute && <AccentSurface variant={view === "contas" ? "wave" : undefined} tone={view === "contas" ? undefined : "quiet"} className="crm-intro portfolio-intro p10-hero">
             <div>
               <span className="eyebrow">
                 <span className="crm-light" /> Carteira e Método PICO
@@ -290,19 +309,21 @@ export default function PortfolioPage() {
                     ? "Recupere o combinado e a evidência registrada em cada reunião."
                     : account
                       ? "Indicadores, diagnóstico e decisões de crescimento desta conta."
-                      : "Contas ganhas do CRM e a leitura de crescimento de cada cliente."}
+                      : "Acompanhe contas, indicadores e próximos compromissos."}
               </p>
             </div>
-            {data && view !== "atas" && !account && (
+            {data && view === "contas" && data.accounts.length > 0 && <button className="crm-primary" type="button" onClick={() => setOnboarding({})}>
+              <Plus size={17} /> {p10.data?.records.onboarding.some((r) => !r.company && !r.data.complete) ? "Continuar cadastro" : "Novo cliente"}</button>}
+            {data && view === "pauta" && !account && (
               <button
                 className="crm-secondary"
                 onClick={() => open({ kind: "import" })}
               >
                 <Upload size={15} />
-                Importar CSV
+                Importar indicadores
               </button>
             )}
-          </div>
+          </AccentSurface>}
           {login && (
             <section className="crm-access">
               <BriefcaseBusiness size={22} />
@@ -335,59 +356,8 @@ export default function PortfolioPage() {
           {!data && loading && <p role="status">Carregando a Carteira…</p>}
           {data && (
             <>
-              {view === "pauta" && (
-                <>
-                  <AccentSurface tone="quiet" className="portfolio-pulse" aria-label="Resumo da pauta">
-                    <div>
-                      <span className="eyebrow">Contas na pauta</span>
-                      <b>
-                        {String(closed?.items.length ?? rows.length).padStart(
-                          2,
-                          "0",
-                        )}
-                      </b>
-                    </div>
-                    <div>
-                      <span className="eyebrow">Semana da reunião</span>
-                      <strong>{weekLabel(week)}</strong>
-                      <small>Indicadores de {weekLabel(last)}</small>
-                    </div>
-                    <div>
-                      <span className="eyebrow">Situação</span>
-                      <strong>
-                        {closed ? "Ata fechada" : "Em preparação"}
-                      </strong>
-                      {closed && (
-                        <a
-                          className="link-action"
-                          href={"/carteira?vista=atas&ata=" + week}
-                        >
-                          Abrir ata <ArrowUpRight size={15} />
-                        </a>
-                      )}
-                    </div>
-                  </AccentSurface>
-                  {!closed && (
-                    <div className="portfolio-actions">
-                      <button
-                        className="crm-secondary"
-                        onClick={() => open({ kind: "include" })}
-                        disabled={!data.accounts.length}
-                      >
-                        Incluir conta na pauta
-                      </button>
-                      {data.canClose && <button
-                        className="crm-primary"
-                        onClick={() => open({ kind: "close" })}
-                        disabled={!rows.length}
-                      >
-                        <ClipboardList size={15} />
-                        Fechar pauta
-                      </button>}
-                    </div>
-                  )}
-                </>
-              )}
+              {view === "contas" && <PortfolioStats data={data} />}
+              {p10.error && <p className="crm-error" role="alert">{p10.error} <button onClick={() => void p10.refresh()}>Tentar novamente</button></p>}
               {view !== "atas" && !account && (
                 <div className="portfolio-filters">
                   <label className="crm-search">
@@ -440,6 +410,9 @@ export default function PortfolioPage() {
                       ))}
                     </select>
                   </label>
+                  {view === "contas" && <label>Status<select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                    <option value="">Todos</option>{conditions.map((s) => <option key={s}>{s}</option>)}</select></label>}
+                  <button type="button" className="crm-secondary" onClick={() => { setNiche(""); setMember(""); setStage(""); setQuery(""); setStatusFilter(""); }}>Limpar filtros</button>
                   <button
                     className="crm-secondary refresh-portfolio"
                     onClick={() => refresh().catch(() => {})}
@@ -450,11 +423,64 @@ export default function PortfolioPage() {
                   </button>
                 </div>
               )}
-              {view === "pauta" && closed && rows.length > 0 && (
+              {view === "pauta" && <DecisionBoard data={data} show={open}
+                companies={data.accounts.filter((a) => matches(a.company, a.name)).map((a) => a.company)} />}
+              {view === "pauta" && (
+                <details className="p10-panel p10-weekly"><summary>Pauta da semana · {weekLabel(week)}</summary>
+                  <AccentSurface tone="quiet" className="portfolio-pulse" aria-label="Resumo da pauta">
+                    <div>
+                      <span className="eyebrow">Contas na pauta</span>
+                      <b>
+                        {String(closed?.items.length ?? rows.length).padStart(
+                          2,
+                          "0",
+                        )}
+                      </b>
+                    </div>
+                    <div>
+                      <span className="eyebrow">Semana da reunião</span>
+                      <strong>{weekLabel(week)}</strong>
+                      <small>Indicadores de {weekLabel(last)}</small>
+                    </div>
+                    <div>
+                      <span className="eyebrow">Situação</span>
+                      <strong>
+                        {closed ? "Ata fechada" : "Em preparação"}
+                      </strong>
+                      {closed && (
+                        <a
+                          className="link-action"
+                          href={"/carteira?vista=atas&ata=" + week}
+                        >
+                          Abrir ata <ArrowUpRight size={15} />
+                        </a>
+                      )}
+                    </div>
+                  </AccentSurface>
+                  {!closed && (
+                    <div className="portfolio-actions">
+                      <button
+                        className="crm-secondary"
+                        onClick={() => open({ kind: "include" })}
+                        disabled={!data.accounts.length}
+                      >
+                        Incluir conta na pauta
+                      </button>
+                      {data.canClose && <button
+                        className="crm-primary"
+                        onClick={() => open({ kind: "close" })}
+                        disabled={!rows.length}
+                      >
+                        <ClipboardList size={15} />
+                        Fechar pauta
+                      </button>}
+                    </div>
+                  )}
+
+              {closed && rows.length > 0 && (
                 <h2 className="portfolio-live-heading">Acompanhamento atual</h2>
               )}
-              {view === "pauta" &&
-                (filtered.length ? (
+              {filtered.length ? (
                   <AgendaList
                     rows={filtered}
                     data={data}
@@ -482,27 +508,15 @@ export default function PortfolioPage() {
                       </a>
                     )}
                   </Blank>
-                ))}
-              {view === "contas" &&
-                (accountRows.length ? (
-                  <AccountList
-                    data={data}
-                    week={last}
-                    accounts={accountRows}
-                    show={open}
-                  />
-                ) : (
-                  <Blank
-                    title={
-                      company
-                        ? "Conta indisponível"
-                        : "Nenhuma conta nesta seleção"
-                    }
-                    text="As contas ganhas no CRM ficam disponíveis para configurar o Método PICO."
-                  />
-                ))}
-              {view === "atas" && <Archive data={data} minutes={archive} />}
-              {form}
+                )}
+                </details>
+              )}
+              {view === "contas" && <ClientPortfolio data={data} accounts={accountRows} p10={p10.data} status={statusFilter}
+                onboarding={(account) => setOnboarding({ account })} />}
+              {view === "atas" && p10.data && <MinutesDesk data={data} p10={p10.data} selected={minutes} refresh={refreshP10} show={open} />}
+              {view === "atas" && (!minutes || archive) && <details className="p10-panel p10-weekly" open={!!archive}>
+                <summary>Arquivo de reuniões semanais</summary><Archive data={data} minutes={archive} /></details>}
+              {form}{setup}
             </>
           )}
           {toast}
@@ -513,7 +527,4 @@ export default function PortfolioPage() {
       </main>
     </div>
   );
-}
-function ChartIcon() {
-  return <ClipboardList size={17} />;
 }

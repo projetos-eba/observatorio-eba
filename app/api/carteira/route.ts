@@ -1,3 +1,5 @@
+import { accountMinute, linkMinuteDecision } from "../../carteira/p10-server";
+import { priorityLevels } from "../../carteira/p10-model";
 import { z } from "zod";
 import { accountScope, canAccessBrand, getCrmMember, type WorkspaceSession } from "../../crm/session";
 import { fingerprint } from "../../conteudo/server";
@@ -75,11 +77,18 @@ const changes = z.discriminatedUnion("kind", [
     owner: short,
     due: dateOrEmpty,
     radarId: short,
+    title: short.optional(),
+    priority: z.enum(priorityLevels).optional(),
+    impact: short.optional(),
+    deadline: dateOrEmpty.optional(),
+    minute: z.string().uuid().optional(),
     measurement: z.object({ week: date, version: z.number().int().positive() }).strict().optional(),
   }),
   z.object({
     kind: z.literal("review"),
     id: z.string().uuid(),
+    priorVersion: z.number().int().positive().optional(),
+    minute: z.string().uuid().optional(),
     outcome: z.enum(outcomes),
     note,
     step: optionalNote,
@@ -411,8 +420,9 @@ export async function POST(req: Request) {
         break;
       }
       case "decision": {
-        const { kind, ...fields } = change,
+        const { kind: _kind, minute, ...fields } = change,
           closed = fields.action === "Arquivar";
+        void _kind;
         if (!currentProfile)
           return fail("Configure a conta antes de registrar uma decisão.");
         if (!closed && (!member(fields.owner) || !fields.step || !fields.due))
@@ -426,6 +436,8 @@ export async function POST(req: Request) {
           "SELECT 1 FROM carteira_measures WHERE company=? AND week=? AND version=?",
         ).bind(fields.company, fields.measurement.week, fields.measurement.version).first()))
           return fail("A versão da medição está indisponível para esta conta.");
+        if (minute && !(await accountMinute(session, fields.company, minute)))
+          return fail("Ata indisponível para esta conta.", 404);
         saveDecision({
           ...fields,
           id,
@@ -436,12 +448,15 @@ export async function POST(req: Request) {
           status: closed ? "Encerrada" : "Aberta",
           ...(closed ? { step: "", owner: "", due: "" } : {}),
         });
+        if (minute) statements.push(linkMinuteDecision(db, minute, id, seq));
         break;
       }
       case "review": {
         const prior = data.decisions.find((d) => d.id === change.id);
-        if (!prior || prior.status !== "Aberta")
+        if (!prior || prior.status !== "Aberta" || (change.priorVersion && prior.version !== change.priorVersion))
           return fail("Esta decisão já foi encerrada.", 409);
+        if (change.minute && !(await accountMinute(session, prior.company, change.minute)))
+          return fail("Ata indisponível para esta conta.", 404);
         const closed = change.outcome === "Encerrar";
         if (!closed && (!member(change.owner) || !change.step || !change.due))
           return fail("Informe o próximo passo e a nova revisão.");
@@ -457,6 +472,7 @@ export async function POST(req: Request) {
           status: closed ? "Encerrada" : "Aberta",
           review: { outcome: change.outcome, note: change.note },
         });
+        if (change.minute) statements.push(linkMinuteDecision(db, change.minute, prior.id, seq));
         break;
       }
       case "link": {

@@ -1,12 +1,14 @@
 import { readJsonRequest, RequestBodyError } from "../../../lib/http-body";
 import { z } from "zod";
 import { validDate } from "../../carteira/csv";
+import { latestRecord } from "../../carteira/p10-server";
 import { monday } from "../../carteira/model";
 import { fail, reply, sameOrigin } from "../../conteudo/server";
 import { offsetDay, today } from "../../crm/model";
 import { accountScope, canAccessAccount, getCrmMember } from "../../crm/session";
 import { projectAccess } from "../../projetos/access";
 import { taskFields } from "../../projetos/actions";
+import { insertDeliveryTask } from "../../execucao/task-create";
 import { taskKinds, taskStatuses, type Delivery } from "../../execucao/model";
 
 import { activeClient, archiveConflictMessage, isArchiveConflict } from "../../lixeira/server";
@@ -63,9 +65,16 @@ export async function GET(request: Request) {
     const taskListArgs = [...visibleArgs,filters,filters,taskId,taskId,...(overdue ? [session.id,day] : [])];
     const page = taskId ? 1 : Math.max(1, Math.min(1000, Number.parseInt(query.get("pagina") || "", 10) || 1));
     const tasks = await db.batch<Record<string, unknown>>([
-      db.prepare(`SELECT t.*,d.description,d.priority,d.checklist FROM (${visibleTasks}) t
-        LEFT JOIN task_details d ON d.task=t.id WHERE ${taskList}
-        ORDER BY t.status='Concluída',t.due,t.id LIMIT 48 OFFSET ?`).bind(...taskListArgs, (page - 1) * 48),
+      db.prepare(`SELECT t.*,d.description,d.priority,d.checklist,r.id minute,
+        CASE WHEN r.id IS NOT NULL THEN l.decision END decision,
+        p.id p10Project,p.title p10ProjectTitle FROM (${visibleTasks}) t
+        LEFT JOIN task_details d ON d.task=t.id
+        LEFT JOIN carteira_task_links l ON l.task=t.id AND l.company=t.company
+        LEFT JOIN carteira_records r ON r.id=l.minute AND r.kind='minute' AND r.company=t.company
+          AND ${latestRecord("r")} AND (json_extract(r.data,'$.status')<>'Rascunho' OR r.creator=? OR ?)
+        LEFT JOIN projects p ON p.id=l.project AND ${projectAccess(session,"p","active").sql}
+        WHERE ${taskList} ORDER BY t.status='Concluída',t.due,t.id LIMIT 48 OFFSET ?`)
+        .bind(...visibleArgs, session.id, Number(session.admin), ...projectAccess(session,"p","active").args, ...taskListArgs.slice(visibleArgs.length), (page - 1) * 48),
       db.prepare(`SELECT a.company id,c.name FROM crm_accounts a JOIN crm_companies c ON c.id=a.company
         WHERE ${account.sql} ORDER BY c.name`).bind(...account.args),
       db.prepare("SELECT id,name FROM crm_members ORDER BY name"),
@@ -97,7 +106,7 @@ export async function GET(request: Request) {
     ]);
     if (taskId && !tasks[0].results.length) return fail("Tarefa indisponível.",404);
     return reply({
-      tasks: tasks[0].results.map(row=>({...row,checklist:row.checklist ? JSON.parse(String(row.checklist)) : []})), total: Number(tasks[5].results[0]?.total || 0), accounts: tasks[1].results,
+      tasks: tasks[0].results.map(({ p10Project, p10ProjectTitle, ...row })=>({...row, project: row.project || p10Project, projectTitle: row.projectTitle || p10ProjectTitle, checklist:row.checklist ? JSON.parse(String(row.checklist)) : []})), total: Number(tasks[5].results[0]?.total || 0), accounts: tasks[1].results,
       members: tasks[2].results, capacity: tasks[3].results, finance: tasks[4].results, month, week, today: day, admin: session.admin && !archived, me: session.id, readOnly: !!archived,
     } as unknown as Delivery);
   } catch {
@@ -140,10 +149,14 @@ export async function POST(request: Request) {
     if (commandValue.action === "create") {
       const { id, company, owner, title, kind, due, estimate } = commandValue;
       if (!(await canAccessAccount(session, company))) return fail("Cliente indisponível.", 404);
-      const saved = await db.prepare(`INSERT INTO delivery_tasks(id,company,owner,title,kind,status,due,estimate,revision)
-        SELECT ?,company,?,?,?,'A fazer',?,?,1 FROM crm_accounts WHERE company=? ON CONFLICT(id) DO NOTHING`)
-        .bind(id, owner, title, kind, due, estimate, company).run();
-      if (saved.meta.changes) return reply({ ok: true }, 201);
+      if (!(await db.prepare("SELECT 1 FROM crm_accounts WHERE company=?").bind(company).first()))
+        return fail("Cliente indisponível.", 404);
+      try {
+        await insertDeliveryTask(db, commandValue).run();
+        return reply({ ok: true }, 201);
+      } catch (error) {
+        if (!/unique/i.test(String(error))) throw error;
+      }
       const prior = await db.prepare("SELECT 1 FROM delivery_tasks WHERE id=? AND company=? AND owner=? AND title=? AND kind=? AND due=? AND estimate IS ?")
         .bind(id, company, owner, title, kind, due, estimate).first();
       return prior ? reply({ ok: true }) : fail("O pedido foi alterado. Recarregue e tente novamente.", 409);

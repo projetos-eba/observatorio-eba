@@ -150,6 +150,8 @@ export default function DeliveryPage() {
             <h3>{task.title}</h3><p>{task.projectTitle || account.get(task.company)} · {task.kind}{task.priority && " · " + task.priority}</p>
             <p>{member.get(task.owner)} · {dateLabel(task.due)}{task.estimate !== null && " · " + hours(task.estimate)}</p>
             {task.project && <a href={"/projetos?" + new URLSearchParams({id:task.project})}>Abrir projeto</a>}
+            {task.minute && <a href={"/carteira?" + new URLSearchParams({ vista: "atas", ata: task.minute })}>Abrir ata</a>}
+            {task.decision && <a href={"/carteira?" + new URLSearchParams({ vista: "contas", conta: task.company, aba: "plano" }) + "#decisao-" + task.decision}>Abrir decisão</a>}
             {task.deal && <a href={"/crm?" + new URLSearchParams({ ficha: task.deal, vista: "contas" })}>Ver passagem</a>}
             {!data.readOnly && (selected === task.id ? <TaskEditor key={task.revision} task={task} data={data} saving={saving || loading} close={() => closeEditor(task.id)}
               submit={(event) => void save(event, "update", { id: task.id, revision: task.revision })} /> :

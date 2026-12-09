@@ -3,6 +3,7 @@ import {
   index,
   uniqueIndex,
   integer,
+  foreignKey,
   primaryKey,
   sqliteTable,
   text,
@@ -809,3 +810,37 @@ export const libraryCollectionEntries = sqliteTable("library_collection_entries"
   collection: text().notNull().references(() => libraryCollections.id, {onDelete:"cascade"}),
   target: text().notNull(),
 }, t => [primaryKey({columns:[t.collection,t.target]})]);
+
+export const carteiraRecords = sqliteTable("carteira_records", {
+  kind: text().notNull(),
+  id: text().notNull(),
+  revision: integer().notNull(),
+  company: text().notNull(),
+  creator: text().notNull().references(() => crmMembers.id),
+  author: text().notNull().references(() => crmMembers.id),
+  at: text().notNull(),
+  command: text().notNull().unique(),
+  fingerprint: text().notNull(),
+  data: text().notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.kind, t.id, t.revision] }),
+  index("carteira_records_company").on(t.company, t.kind),
+]);
+
+export const carteiraMinuteDecisions = sqliteTable("carteira_minute_decisions", {
+  minute: text().notNull(),
+  decision: text().notNull(),
+  version: integer().notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.minute, t.decision, t.version] }),
+  foreignKey({ columns: [t.decision, t.version], foreignColumns: [carteiraDecisions.id, carteiraDecisions.version] }),
+]);
+
+export const carteiraTaskLinks = sqliteTable("carteira_task_links", {
+  task: text().primaryKey().references(() => deliveryTasks.id),
+  minute: text().notNull(),
+  commitment: text().notNull(),
+  company: text().notNull().references(() => crmAccounts.company),
+  decision: text(),
+  project: text().references(() => projects.id),
+}, (t) => [uniqueIndex("carteira_task_links_commitment").on(t.minute, t.commitment)]);

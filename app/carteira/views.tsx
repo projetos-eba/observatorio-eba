@@ -396,10 +396,13 @@ export function DecisionCard({
         </span>
       </div>
       <h3>
-        {d.action}
-        {d.step && " · " + d.step}
+        {d.title || d.action}
+        {!d.title && d.step && " · " + d.step}
       </h3>
       <p>{d.reason}</p>
+      {d.title && d.step && <p>Próximo passo · {d.step}</p>}
+      {d.impact && <p>Impacto esperado · {d.impact}</p>}
+      {d.deadline && <small>Prazo · {dateLabel(d.deadline)}</small>}
       <blockquote>{d.evidence}</blockquote>
       {d.measurement && <a className="link-action" href={accountUrl(d.company) +
         "&aba=resultados&semana=" + d.measurement.week + "&versao=" + d.measurement.version + "#medicao-" + d.measurement.week}>

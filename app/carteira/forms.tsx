@@ -1,12 +1,12 @@
 "use client";
 import {
-  useEffect,
-  useRef,
   useState,
   type FormEvent,
   type ReactNode,
 } from "react";
-import { X, ArrowRight, Upload } from "lucide-react";
+import { priorityLevels, stages } from "./p10-model";
+import { SelectionCards, useWorkspaceDialog } from "../workspace/form-patterns";
+import { X, ArrowRight, Upload, Target, Rocket, MousePointer2, TrendingUp } from "lucide-react";
 import {
   actions,
   agenda,
@@ -44,8 +44,9 @@ export type Modal =
       radarId?: string;
       measurement?: Measurement;
       week?: string;
+      minute?: string;
     }
-  | { kind: "review"; decision: Decision }
+  | { kind: "review"; decision: Decision; minute?: string }
   | { kind: "include" | "import" | "close" };
 
 const labels = {
@@ -126,7 +127,7 @@ export function PortfolioForm({
   close: () => void;
   save: Save;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useWorkspaceDialog("#portfolio-form");
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [csv, setCsv] = useState<ReturnType<typeof previewCsv>>([]);
@@ -141,6 +142,7 @@ export function PortfolioForm({
       ? (profileFor(data, modal.account.company)?.metric ?? 2)
       : 2,
   );
+  const [decisionStage, setDecisionStage] = useState("");
   const [action, setAction] = useState<(typeof actions)[number]>("Testar");
   const [outcome, setOutcome] = useState<(typeof outcomes)[number]>("Encerrar");
   const day = today(),
@@ -170,11 +172,6 @@ export function PortfolioForm({
     csv.length > 0 &&
     !csv.some((r) => r.error) &&
     (!csv.some((r) => r.replace) || replacement);
-  useEffect(() => {
-    const node = dialog.current;
-    node?.showModal();
-    return () => node?.close();
-  }, []);
   function changePeriod(value: string) {
     if (!account) return;
     const latest = measureFor(data, account.company, value);
@@ -333,29 +330,32 @@ export function PortfolioForm({
     );
     content = (
       <>
-        <label>
-          Decisão
-          <select
-            value={action}
-            onChange={(e) => setAction(e.target.value as typeof action)}
-          >
-            {actions.map((a) => (
-              <option key={a}>{a}</option>
-            ))}
+        <aside className="cw p10-link-summary"><b>Vínculos</b><span>{account.name}</span>
+          <span>{modal.minute ? "Ata vinculada" : "Pauta de decisões"}</span>
+          {prior && <span>Medição v{prior.version} · {weekLabel(prior.week)}</span>}
+        </aside>
+        <div className="cw">
+          <SelectionCards legend="Etapa PICO" value={decisionStage || profile.stage}
+            items={pico.map((value, index) => ({ value, label: value, description: stages[value], icon: [Target, Rocket, MousePointer2, TrendingUp][index] }))}
+            onChange={setDecisionStage} compact />
+          <input type="hidden" name="stage" value={decisionStage || profile.stage} />
+        </div>
+        {field("title", "Título da decisão", "", { required: true })}
+        <label>Encaminhamento
+          <select value={action} onChange={(e) => setAction(e.target.value as typeof action)}>
+            {actions.map((a) => <option key={a}>{a}</option>)}
           </select>
         </label>
-        {pick(
-          "stage",
-          "Etapa PICO",
-          pico.map((p) => [p, p]),
-          profile.stage,
-        )}
         {area(
           "reason",
           action === "Arquivar" ? "Motivo do arquivamento" : "Justificativa",
         )}
         {modal.measurement && <p className="form-help cw">Medição vinculada de {weekLabel(modal.measurement.week)} · versão {modal.measurement.version}</p>}
         {area("evidence", "Evidência", evidence)}
+        {field("impact", "Impacto esperado ou indicador")}
+        {pick("priority", "Prioridade", priorityLevels.map((p) => [p, p]), "Média")}
+        {field("deadline", "Prazo de execução", "", { type: "date" })}
+
         <label className="cw">
           Análise do Radar
           <select name="radarId" defaultValue={modal.radarId || ""}>
@@ -571,11 +571,16 @@ export function PortfolioForm({
     if (kind === "decision" && account)
       change = {
         kind,
+        ...(modal.minute ? { minute: modal.minute } : {}),
         company: account.company,
         action,
         ...(modal.measurement ? { measurement: { week: modal.measurement.week, version: modal.measurement.version } } : {}),
         ...Object.fromEntries(
           [
+            "title",
+            "priority",
+            "impact",
+            "deadline",
             "reason",
             "evidence",
             "stage",
@@ -590,6 +595,8 @@ export function PortfolioForm({
       change = {
         kind,
         id: modal.decision.id,
+        priorVersion: modal.decision.version,
+        ...(modal.minute ? { minute: modal.minute } : {}),
         outcome,
         ...Object.fromEntries(
           ["note", "step", "owner", "due"].map((k) => [k, get(k)]),
@@ -628,7 +635,7 @@ export function PortfolioForm({
   return (
     <dialog
       ref={dialog}
-      className="crm-modal portfolio-modal"
+      className={"crm-modal portfolio-modal" + (kind === "decision" || kind === "review" ? " p10-decision-drawer" : "")}
       aria-labelledby="portfolio-form"
       onCancel={(e) => {
         e.preventDefault();
@@ -645,7 +652,7 @@ export function PortfolioForm({
         >
           <X size={19} />
         </button>
-        <h2 id="portfolio-form">{labels[kind]}</h2>
+        <h2 id="portfolio-form" tabIndex={-1}>{labels[kind]}</h2>
       </header>
       <form onSubmit={submit}>
         <div className="crm-fields">{content}</div>
