@@ -78,7 +78,7 @@ function Feed() {
 
 function SignalDetail({id, startInsight}:{id:string;startInsight:boolean}) {
   const read=useWorkspaceQuery<RadarDetail>(radarApi({novidade:id}),"Não foi possível abrir a novidade.");
-  const [dialog,setDialog]=useState<"insight"|"nota">(startInsight ? "insight" : undefined);
+  const [dialog,setDialog]=useState<"insight"|"nota"|undefined>(startInsight ? "insight" : undefined);
   const [notice,setNotice]=useState<OriginLink>();
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
