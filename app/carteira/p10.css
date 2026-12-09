@@ -339,11 +339,6 @@
   .p10-empty-heading .p10-icon svg { width: 20px; height: 20px; }
   .p10-empty-heading p { padding-inline-start: 8px; }
   .portfolio-filters.p10-empty-filters { display: none; }
-  .p10-empty-portfolio .crm-mobile-nav {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .p10-empty-portfolio .crm-mobile-nav > a { justify-content: center; white-space: normal; min-width: 0; }
 }
 @media (max-width: 420px) {
   .p10-empty-main .p10-actions { display: grid; justify-items: stretch; }
@@ -358,8 +353,3 @@
 .p10-minute-editor .p10-stage-track { gap: 5px; }
 .p10-minute-editor .p10-stage-track li > span { font-size: 10px; }
 .p10-minute-editor .p10-stage-track li + li::before { width: 5px; left: -5px; }
-@media (max-width: 760px) {
-  .portfolio .crm-mobile-nav { gap: 4px; justify-content: space-between; }
-  .portfolio .crm-mobile-nav > a { font-size: 10px; padding-inline: 5px; gap: 4px; }
-  .portfolio .crm-mobile-nav > a svg { width: 13px; }
-}
