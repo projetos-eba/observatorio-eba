@@ -46,7 +46,7 @@ export const campaignPageSize = 30;
 export type CampaignPage = { rows: MetricRow[]; next: boolean };
 export type MetricRow = {
   source: string; provider: Provider; resource: string; company: string; campaign: string; name: string;
-  currency: string; first: string; last: string; days: number; campaigns?: number; values: Partial<Record<Metric, number>>;
+  currency: string; first: string; last: string; days: number; campaigns?: number; values: Partial<Record<Metric, number>>; coverage?: Partial<Record<Metric, number>>;
 };
 export type Review = {
   company: string; week: string; generated: string; opportunities: number; rows: MetricRow[];

@@ -861,3 +861,29 @@ export const radarMaterialOrigins = sqliteTable("radar_material_origins", {
   author: text().notNull(),
   created: text().notNull(),
 }, (t) => [index("radar_material_origin_lookup").on(t.kind, t.origin)]);
+
+export const performanceP12Versions = sqliteTable("performance_p12_versions", {
+  company: text().notNull().references(() => crmAccounts.company),
+  kind: text().notNull(),
+  id: text().notNull(),
+  revision: integer().notNull(),
+  command: text().notNull().unique(),
+  fingerprint: text().notNull(),
+  author: text().notNull().references(() => crmMembers.id),
+  created: text().notNull(),
+  data: text().notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.company,t.kind,t.id,t.revision] }),
+  index("performance_p12_account_history").on(t.company,t.kind,t.created),
+]);
+
+export const performancePicoLinks = sqliteTable("performance_pico_links", {
+  company: text().notNull().references(() => crmAccounts.company),
+  investigation: text().notNull(),
+  revision: integer().notNull(),
+  decision: text().notNull().unique(),
+  version: integer().notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.company,t.investigation] }),
+  foreignKey({ columns:[t.decision,t.version],foreignColumns:[carteiraDecisions.id,carteiraDecisions.version] }),
+]);

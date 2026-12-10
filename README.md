@@ -10,6 +10,7 @@ Workspace privado da EBA Aceleradora Digital. A equipe acompanha mídia paga e p
 | Fila, Funil, Kanban, vendas e passagem para atendimento | [CRM comercial](docs/crm-fase-1.md) |
 | Ficha do cliente, medições, pauta e atas | [Clientes e plano PICO](docs/carteira-fase-2.md) · [P10](docs/p10-clientes-pico.md) |
 | Radar, insights e experimentos | [P11](docs/p11-radar-experimentos.md) |
+| Performance, investigações e relatórios | [P12](docs/p12-performance.md) |
 | Produção editorial, marca, atribuição e reaproveitamento | [Hub de Conteúdo](docs/hub-fase-3.md) |
 | Conexões com Instagram, Meta Ads e WhatsApp | [Integrações](docs/integracoes-fase-4.md) |
 | Conector Muse AI e Biblioteca Criativa | [Muse AI](docs/muse-ai.md) |

@@ -105,6 +105,7 @@ export type Decision = {
   priority?: "Baixa" | "Média" | "Alta";
   deadline?: string;
   evidence: string;
+  performance?: {id:string;revision:number};
   step: string;
   owner: string;
   due: string;

@@ -1,3 +1,4 @@
+import { investigationHref } from "../performance/p12-model";
 import { ContextPanel } from "../projetos/context-panel";
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -443,6 +444,7 @@ export function DecisionCard({
           <p>{rev.review ? rev.review.outcome + " · " + rev.review.note : rev.reason}</p>
           {rev.step && <small>{rev.step} · {dateLabel(rev.due)}</small>}
         </>} />}
+      {d.performance && <p><a href={investigationHref(d.company,d.performance.id,d.performance.revision)}>Abrir evidência de Performance</a></p>}
       <ContextPanel record={{kind:"decision",id:d.id,scope:""}}/>
     </article>
   );

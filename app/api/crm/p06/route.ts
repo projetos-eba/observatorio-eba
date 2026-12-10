@@ -1,3 +1,4 @@
+import { commercialEvents } from "../../../crm/commercial-events";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { canvaConfigured, readCanva, startCanva } from "../../../crm/p06-canva";
@@ -50,18 +51,8 @@ async function report(ctx: WorkspaceSession, query: URLSearchParams) {
     (origin && !originGroups.some((value) => value === origin)) || !Number.isInteger(selected) || selected < -1 ||
     selected >= transitions.length || !Number.isInteger(page) || page < 0 || page > 10000) return error("Confira o período e a origem.");
   const visible = dealScope(ctx, "d");
-  const eventFilter = "(enteredStage IS NOT NULL OR kind IN ('Atualização','Cadastro','Venda ganha','Perda'))";
   const [activities, history, unknown] = await ctx.db.batch<Record<string, unknown>>([
-    ctx.db.prepare(`SELECT a.id,a.deal,a.kind,a.at,a.note,a.revision,COALESCE(a.sourceAtEvent,d.source) source,
-      CASE WHEN a.kind='Venda ganha' THEN 'Venda' WHEN a.enteredStage IS NOT NULL THEN a.enteredStage
-      WHEN a.kind='Cadastro' AND a.revision=1 THEN 'Entrada'
-      WHEN a.kind='Atualização' AND (a.note IN ('Entrada','Qualificação','Diagnóstico','Proposta','Negociação')
-        OR substr(a.note,1,instr(a.note,' · ')-1) IN ('Entrada','Qualificação','Diagnóstico','Proposta','Negociação'))
-        THEN CASE WHEN instr(a.note,' · ')>0 THEN substr(a.note,1,instr(a.note,' · ')-1) ELSE a.note END END stage,
-      CASE WHEN a.kind='Venda ganha' THEN COALESCE(json_extract(a.commercialData,'$.once'),d.once) END once
-      FROM crm_activities a JOIN crm_deals d ON d.id=a.deal WHERE ${visible.sql} AND ${activeClient("d.company")}
-      AND ${eventFilter} AND a.at<? AND d.id IN(SELECT deal FROM crm_activities WHERE at>=? AND at<? AND ${eventFilter})
-      ORDER BY a.deal,a.revision`).bind(...visible.args, offsetDay(end, 1) + "T03:00:00", from + "T03:00:00", offsetDay(end, 1) + "T03:00:00"),
+    commercialEvents(ctx.db, visible, from, end),
     ctx.db.prepare(`SELECT document,version,updated FROM crm_goal_versions WHERE origin IN ('',?) AND start<=? AND end>=?
       ORDER BY (origin<>'') DESC,start DESC,end ASC,version DESC LIMIT 50`).bind(origin, end, from),
     ctx.db.prepare(`SELECT count(*) total FROM crm_deals d WHERE ${visible.sql} AND ${activeClient("d.company")}

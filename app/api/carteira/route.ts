@@ -1,3 +1,4 @@
+import { completedInvestigation,PerformanceError } from "../../performance/p12-server";
 import { accountMinute, linkMinuteDecision } from "../../carteira/p10-server";
 import { priorityLevels } from "../../carteira/p10-model";
 import { z } from "zod";
@@ -82,6 +83,7 @@ const changes = z.discriminatedUnion("kind", [
     impact: short.optional(),
     deadline: dateOrEmpty.optional(),
     minute: z.string().uuid().optional(),
+    performance: z.object({ id:z.string().regex(/^alert-[0-9a-f]{44}$/),revision:z.number().int().positive() }).strict().optional(),
     measurement: z.object({ week: date, version: z.number().int().positive() }).strict().optional(),
   }),
   z.object({
@@ -436,6 +438,12 @@ export async function POST(req: Request) {
           "SELECT 1 FROM carteira_measures WHERE company=? AND week=? AND version=?",
         ).bind(fields.company, fields.measurement.week, fields.measurement.version).first()))
           return fail("A versão da medição está indisponível para esta conta.");
+        if (fields.performance) {
+          if (closed) return fail("A proposta deve ficar aberta para revisão.");
+          await completedInvestigation(session,fields.company,fields.performance.id,fields.performance.revision);
+          if (await db.prepare("SELECT 1 FROM performance_pico_links WHERE company=? AND investigation=?")
+            .bind(fields.company,fields.performance.id).first()) return fail("Esta investigação já tem uma decisão PICO.",409);
+        }
         if (minute && !(await accountMinute(session, fields.company, minute)))
           return fail("Ata indisponível para esta conta.", 404);
         saveDecision({
@@ -448,6 +456,8 @@ export async function POST(req: Request) {
           status: closed ? "Encerrada" : "Aberta",
           ...(closed ? { step: "", owner: "", due: "" } : {}),
         });
+        if (fields.performance) push("INSERT INTO performance_pico_links(company,investigation,revision,decision,version) VALUES(?,?,?,?,?)",
+          fields.company,fields.performance.id,fields.performance.revision,id,seq);
         if (minute) statements.push(linkMinuteDecision(db, minute, id, seq));
         break;
       }
@@ -593,6 +603,7 @@ export async function POST(req: Request) {
     }
     return reply({ version: seq });
   } catch (error) {
+    if (error instanceof PerformanceError) return fail(error.message,error.status);
     if (isArchiveConflict(error)) return fail(archiveConflictMessage, 409);
     return fail("Não foi possível salvar a alteração. Tente novamente.", 503);
   }
