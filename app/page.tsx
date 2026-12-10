@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import {
   Activity, ArrowRight, BookOpen, CalendarDays, Check, CircleCheck, FileText,
@@ -12,7 +12,7 @@ import { workspaceError, writeWorkspace } from "./workspace/http";
 import { useWorkspaceQuery } from "./workspace/use-query";
 import { WeeklyReview } from "./workspace/review";
 import { AccentSurface } from "./workspace/accent-surface";
-import { CaptureButton, taskCapturedEvent } from "./workspace/capture";
+import { taskCapturedEvent } from "./workspace/capture";
 import { WorkspaceShell } from "./workspace/shell";
 import { TodayShortcuts } from "./workspace/today-shortcuts";
 import { ReturnChart, ReturnData } from "./workspace/return-chart";
@@ -83,7 +83,7 @@ function OverviewPanels({ overview, loading }: { overview?: Overview; loading: b
             <b>{task.title}</b>
             <span className="today-chip" data-overdue={task.status !== "Concluída" && task.due < overview.today}>{task.status === "Concluída" ? "Concluída" : task.due < overview.today ? "Atrasada" : "Hoje"}</span>
           </a></li>)}</ul> : empty(<EmptyPanel art="trabalho" title="Nenhuma tarefa prevista para hoje." description="Capture o que precisa fazer e acompanhe em Execução.">
-        <CaptureButton label="Adicionar tarefa" task />
+        <PanelLink href="/execucao?nova=tarefa">Adicionar tarefa</PanelLink>
       </EmptyPanel>)}
       </Panel>
     </div>
@@ -222,6 +222,12 @@ export default function Home() {
     window.addEventListener(taskCapturedEvent, refresh);
     return () => window.removeEventListener(taskCapturedEvent, refresh);
   }, [refresh]);
+  const scheduleChecked=useRef(false);
+  useEffect(()=>{
+    if(!data?.p13Due || scheduleChecked.current)return;
+    scheduleChecked.current=true;
+    void writeWorkspace("/api/execucao/p13",{action:"sync"},"Não foi possível atualizar as recorrências.").then(refresh).catch(()=>{});
+  },[data?.p13Due,refresh]);
   const overview = data ?? previous;
   return <WorkspaceShell current="/" canTrash={overview?.canTrash} name={overview?.name}>
     <div className="today-heading">
