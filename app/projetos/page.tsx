@@ -216,7 +216,12 @@ function ProjectWorkspace({project,returnHref,refresh,edit,focus,setFocus}:{
           </Panel>
           <Panel title="Materiais vinculados"><Records items={materials} empty="Nenhum material vinculado."/></Panel>
           <Panel title="Decisões recentes"><Records items={decisions} empty="Nenhuma decisão vinculada."/></Panel>
-          <Panel title="Tarefas" id="tarefas"><Records items={tasks} empty="As tarefas vinculadas aparecerão aqui."/></Panel>
+          <Panel title="Tarefas" id="tarefas">
+            <Records items={tasks} empty="As tarefas vinculadas aparecerão aqui."/>
+            {active && <a className="crm-secondary" href={"/execucao?"+new URLSearchParams({projeto:project.id})}>
+              Abrir fila deste projeto <ArrowRight size={16} aria-hidden="true"/>
+            </a>}
+          </Panel>
           <Panel title="Planos" id="planos">
             <Records items={plans} empty="Nenhum plano vinculado."/>
             {planId && <PlanDetail id={planId} project={project.id}/>}

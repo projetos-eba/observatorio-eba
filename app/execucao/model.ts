@@ -26,6 +26,7 @@ export type Delivery = {
   readOnly?: boolean;
   tasks: Task[];
   total: number;
+  stats: { today:number;week:number;overdue:number;blocked:number };
   month: string;
   week: string;
   today: string;

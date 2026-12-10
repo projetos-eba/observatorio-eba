@@ -887,3 +887,43 @@ export const performancePicoLinks = sqliteTable("performance_pico_links", {
   primaryKey({ columns: [t.company,t.investigation] }),
   foreignKey({ columns:[t.decision,t.version],foreignColumns:[carteiraDecisions.id,carteiraDecisions.version] }),
 ]);
+
+export const executionPersonalTasks = sqliteTable("execution_personal_tasks", {
+  id: text().primaryKey(),
+  creator: text().notNull().references(() => crmMembers.id),
+  owner: text().notNull().references(() => crmMembers.id),
+  title: text().notNull(),
+  kind: text().notNull().default("Solicitação"),
+  status: text().notNull().default("A fazer"),
+  due: text().notNull().default(""),
+  estimate: integer(),
+  actual: integer(),
+  completed: text(),
+  revision: integer().notNull().default(1),
+}, t => [index("execution_personal_owner_due").on(t.owner,t.due)]);
+
+export const executionRecords = sqliteTable("execution_records", {
+  kind: text().notNull(),
+  id: text().notNull(),
+  revision: integer().notNull(),
+  company: text().notNull().default(""),
+  project: text().notNull().default(""),
+  task: text().notNull().default(""),
+  member: text().notNull().default(""),
+  period: text().notNull().default(""),
+  actor: text().notNull().references(() => crmMembers.id),
+  command: text().notNull().unique(),
+  fingerprint: text().notNull(),
+  created: text().notNull(),
+  data: text().notNull(),
+}, t => [
+  primaryKey({columns:[t.kind,t.id,t.revision]}),
+  index("execution_records_kind_period").on(t.kind,t.period),
+  index("execution_records_kind_task").on(t.kind,t.task),
+]);
+
+export const executionOccurrences = sqliteTable("execution_occurrences", {
+  series: text().notNull(),
+  day: text().notNull(),
+  task: text().notNull().unique(),
+}, t => [primaryKey({columns:[t.series,t.day]})]);

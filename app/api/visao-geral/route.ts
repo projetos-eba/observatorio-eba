@@ -2,6 +2,8 @@ import { readJsonRequest, RequestBodyError } from "../../../lib/http-body";
 import { monday } from "../../carteira/model";
 import { offsetDay, today } from "../../crm/model";
 import { accountScope, dealScope, getCrmMember } from "../../crm/session";
+import { visibleTasks } from "../../execucao/p13-tasks";
+import { hasPendingSeries,scopedSeries } from "../../execucao/p13-series";
 import { brandsFor, fail, reply, sameOrigin } from "../../conteudo/server";
 import { validDate } from "../../carteira/csv";
 import { defaultReturnGoal, type Commitment, type Overview } from "../../workspace/overview-model";
@@ -30,7 +32,7 @@ export async function GET(request: Request) {
     const decisions = accountScope(session, "p.company");
     const brands = (await brandsFor(session)).filter((brand) => brand.active && !brand.archivedAt);
     const visibleBrands = JSON.stringify(brands.map((brand) => brand.id));
-    const tasks = accountScope(session, "t.company");
+    const tasks = visibleTasks(session);
     const [member, goal, book, returns, crm, handoffs, pico, pieces, work, editorial, study, activeClients] = await db.batch<Record<string, unknown>>([
       db.prepare("SELECT name FROM crm_members WHERE id=?").bind(session.id),
       db.prepare("SELECT week,target FROM workspace_return_goals WHERE member=? AND week IN (?,?)").bind(session.id, week, currentWeek),
@@ -66,10 +68,10 @@ export async function GET(request: Request) {
         AND (json_extract(e.data,'$.due') BETWEEN '0001-01-01' AND ? OR json_extract(p.data,'$.status')='Revisão')
         AND NOT EXISTS (SELECT 1 FROM hub_entries newer WHERE newer.brand=p.brand AND newer.kind=p.kind
           AND newer.id=p.id AND newer.version>p.version)`).bind(visibleBrands, until),
-      db.prepare(`SELECT t.id,t.title,t.due,t.status,t.company,c.name client
-        FROM delivery_tasks t JOIN crm_companies c ON c.id=t.company
-        WHERE ${tasks.sql} AND ${activeClient("t.company")} AND t.owner=?
-          AND ((t.status<>'Concluída' AND t.due<=?) OR (t.status='Concluída' AND t.completed=?))
+      db.prepare(`SELECT t.id,t.title,t.due,t.status,t.company,coalesce(t.projectTitle,c.name,'Pessoal') client
+        FROM (${tasks.sql}) t LEFT JOIN crm_companies c ON c.id=t.company
+        WHERE t.owner=?
+          AND ((t.status<>'Concluída' AND (t.due BETWEEN '0001-01-01' AND ? OR t.status='Bloqueada')) OR (t.status='Concluída' AND t.completed=?))
         ORDER BY (t.status='Concluída'),t.due,t.id LIMIT 5`).bind(...tasks.args, session.id, day, day),
       db.prepare(`SELECT p.id,p.brand,json_extract(e.data,'$.title') title,json_extract(p.data,'$.status') status
         FROM hub_entries p JOIN hub_entries e ON e.brand=p.brand AND e.id=p.id AND e.kind='edition'
@@ -150,7 +152,7 @@ export async function GET(request: Request) {
       study: (study.results[0] as Overview["study"]) ?? null,
       activeClients: activeClients.results as Overview["activeClients"],
     };
-    return reply({ ...overview, canTrash: session.admin && trashEnabled() });
+    return reply({p13Due:await hasPendingSeries(session,await scopedSeries(session)), ...overview, canTrash: session.admin && trashEnabled() });
   } catch {
     return fail("Não foi possível carregar a operação.", 503);
   }

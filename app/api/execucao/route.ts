@@ -8,6 +8,7 @@ import { offsetDay, today } from "../../crm/model";
 import { accountScope, canAccessAccount, getCrmMember } from "../../crm/session";
 import { projectAccess } from "../../projetos/access";
 import { taskFields } from "../../projetos/actions";
+import { taskById,taskWriteScope,visibleTasks as readVisibleTasks } from "../../execucao/p13-tasks";
 import { insertDeliveryTask } from "../../execucao/task-create";
 import { taskKinds, taskStatuses, type Delivery } from "../../execucao/model";
 
@@ -54,25 +55,36 @@ export async function GET(request: Request) {
     const task = accountScope(session, "t.company");
     const taskFilter = archived && taskId === null && !overdue ? { sql: `(${task.sql}) AND t.company=?`, args: [...task.args, filters] }
       : { sql: `(${task.sql}) AND ${activeClient("t.company")}`, args: task.args };
-    const internal = projectAccess(session,"p");
-    const visibleTasks = `SELECT t.*,NULL project,NULL projectTitle FROM delivery_tasks t WHERE ${taskFilter.sql}
-      UNION ALL SELECT t.id,'' company,NULL deal,t.owner,t.title,t.kind,t.status,t.due,t.estimate,t.actual,t.completed,t.revision,
-        t.project,p.title FROM internal_tasks t JOIN projects p ON p.id=t.project
-        WHERE ${internal.sql} AND (? IS NULL)`;
-    const visibleArgs = [...taskFilter.args,...internal.args,filters];
-    const taskList = `(? IS NULL OR t.company=?) AND (? IS NULL OR t.id=?)
+    const projectId=query.get("projeto");
+    const owner=query.get("responsavel");
+    const view=query.get("recorte");
+    const visible=readVisibleTasks(session,archived && taskId===null && !overdue ? filters || "" : "");
+    const visibleTasks=visible.sql;
+    const visibleArgs=visible.args;
+    const windows:Record<string,{sql:string;args:string[]}>={
+      hoje:{sql:"AND t.due=? AND t.status<>'Concluída'",args:[day]},
+      semana:{sql:"AND t.due BETWEEN ? AND ? AND t.status<>'Concluída'",args:[week,end]},
+      atrasadas:{sql:"AND t.due<>'' AND t.due<? AND t.status<>'Concluída'",args:[day]},
+      bloqueadas:{sql:"AND t.status='Bloqueada'",args:[]},
+      semPrazo:{sql:"AND t.due='' AND t.status<>'Concluída'",args:[]},
+    };
+    const recorte=view && Object.hasOwn(windows,view) ? windows[view] : undefined;
+    const scopeClause="(? IS NULL OR t.company=?) AND (? IS NULL OR t.id=?) AND (? IS NULL OR t.project=?) AND (? IS NULL OR t.owner=?)";
+    const scopeArgs=[...visibleArgs,filters,filters,taskId,taskId,projectId,projectId,owner,owner];
+    const taskList=`${scopeClause} ${recorte?.sql || ""}
       ${overdue ? "AND t.owner=? AND t.status<>'Concluída' AND t.due<>'' AND t.due<?" : ""}`;
-    const taskListArgs = [...visibleArgs,filters,filters,taskId,taskId,...(overdue ? [session.id,day] : [])];
+    const taskListArgs=[...scopeArgs,...(recorte?.args||[]),...(overdue ? [session.id,day] : [])];
     const page = taskId ? 1 : Math.max(1, Math.min(1000, Number.parseInt(query.get("pagina") || "", 10) || 1));
     const tasks = await db.batch<Record<string, unknown>>([
       db.prepare(`SELECT t.*,d.description,d.priority,d.checklist,r.id minute,
         CASE WHEN r.id IS NOT NULL THEN l.decision END decision,
-        p.id p10Project,p.title p10ProjectTitle FROM (${visibleTasks}) t
+        p.id p10Project,p.title p10ProjectTitle, display.title linkedTitle FROM (${visibleTasks}) t
         LEFT JOIN task_details d ON d.task=t.id
         LEFT JOIN carteira_task_links l ON l.task=t.id AND l.company=t.company
         LEFT JOIN carteira_records r ON r.id=l.minute AND r.kind='minute' AND r.company=t.company
           AND ${latestRecord("r")} AND (json_extract(r.data,'$.status')<>'Rascunho' OR r.creator=? OR ?)
         LEFT JOIN projects p ON p.id=l.project AND ${projectAccess(session,"p","active").sql}
+        LEFT JOIN projects display ON display.id=t.project
         WHERE ${taskList} ORDER BY t.status='Concluída',t.due,t.id LIMIT 48 OFFSET ?`)
         .bind(...visibleArgs, session.id, Number(session.admin), ...projectAccess(session,"p","active").args, ...taskListArgs.slice(visibleArgs.length), (page - 1) * 48),
       db.prepare(`SELECT a.company id,c.name FROM crm_accounts a JOIN crm_companies c ON c.id=a.company
@@ -103,11 +115,14 @@ export async function GET(request: Request) {
         LEFT JOIN delivered d ON d.company=a.company LEFT JOIN delivery_finance f ON f.company=a.company AND f.month=?
         WHERE ${account.sql} ORDER BY a.company`).bind(...account.args, limit, limit + "T03:00:00", ...taskFilter.args, base, limit, month, ...account.args),
       db.prepare(`SELECT count(*) total FROM (${visibleTasks}) t WHERE ${taskList}`).bind(...taskListArgs),
+      db.prepare(`SELECT count(*) FILTER(WHERE t.due=?) today,count(*) FILTER(WHERE t.due BETWEEN ? AND ?) week,
+        count(*) FILTER(WHERE t.due<>'' AND t.due<?) overdue,count(*) FILTER(WHERE t.status='Bloqueada') blocked
+        FROM (${visibleTasks}) t WHERE ${scopeClause} AND t.status<>'Concluída'`).bind(day,week,end,day,...scopeArgs),
     ]);
     if (taskId && !tasks[0].results.length) return fail("Tarefa indisponível.",404);
     return reply({
-      tasks: tasks[0].results.map(({ p10Project, p10ProjectTitle, ...row })=>({...row, project: row.project || p10Project, projectTitle: row.projectTitle || p10ProjectTitle, checklist:row.checklist ? JSON.parse(String(row.checklist)) : []})), total: Number(tasks[5].results[0]?.total || 0), accounts: tasks[1].results,
-      members: tasks[2].results, capacity: tasks[3].results, finance: tasks[4].results, month, week, today: day, admin: session.admin && !archived, me: session.id, readOnly: !!archived,
+      tasks: tasks[0].results.map(({ p10Project, p10ProjectTitle, linkedTitle, ...row })=>({...row, project: row.project || p10Project, projectTitle: row.projectTitle || linkedTitle || p10ProjectTitle, checklist:row.checklist ? JSON.parse(String(row.checklist)) : []})), total: Number(tasks[5].results[0]?.total || 0), accounts: tasks[1].results,
+      stats:tasks[6].results[0], members: tasks[2].results, capacity: tasks[3].results, finance: tasks[4].results, month, week, today: day, admin: session.admin && !archived, me: session.id, readOnly: !!archived,
     } as unknown as Delivery);
   } catch {
     return fail("Não foi possível carregar a execução.", 503);
@@ -133,10 +148,10 @@ export async function POST(request: Request) {
       const { company, month, revenue, costs, hourly, revision } = commandValue;
       const saved = revision === 0
         ? await db.prepare(`INSERT INTO delivery_finance(company,month,revenue,costs,hourly)
-            SELECT company,?,?,?,? FROM crm_accounts WHERE company=? ON CONFLICT(company,month) DO NOTHING`)
+            SELECT company,?,?,?,? FROM crm_accounts WHERE company=? AND ${activeClient("company")} ON CONFLICT(company,month) DO NOTHING`)
             .bind(month, revenue, costs, hourly, company).run()
         : await db.prepare(`UPDATE delivery_finance SET revenue=?,costs=?,hourly=?,revision=revision+1
-            WHERE company=? AND month=? AND revision=?`).bind(revenue, costs, hourly, company, month, revision).run();
+            WHERE company=? AND month=? AND revision=? AND ${activeClient("delivery_finance.company")}`).bind(revenue, costs, hourly, company, month, revision).run();
       if (saved.meta.changes) return reply({ ok: true, revision: revision + 1 });
       const current = await db.prepare("SELECT revenue,costs,hourly,revision FROM delivery_finance WHERE company=? AND month=?")
         .bind(company, month).first<{ revenue: number; costs: number; hourly: number; revision: number }>();
@@ -162,18 +177,14 @@ export async function POST(request: Request) {
       return prior ? reply({ ok: true }) : fail("O pedido foi alterado. Recarregue e tente novamente.", 409);
     }
     const { id: taskId, revision, owner, status, due, estimate, actual, details } = commandValue;
-    const internalTask = await db.prepare("SELECT 1 FROM internal_tasks WHERE id=?").bind(taskId).first();
-    const table = internalTask ? "internal_tasks" : "delivery_tasks";
-    const clientScope = accountScope(session, "delivery_tasks.company");
-    const internalScope = projectAccess(session,"p");
-    const scope = internalTask ? {
-      sql:`EXISTS(SELECT 1 FROM projects p WHERE p.id=internal_tasks.project AND ${internalScope.sql}
-        AND (p.owner=? OR EXISTS(SELECT 1 FROM project_members m WHERE m.project=p.id AND m.member=?)))`,
-      args:[...internalScope.args,owner,owner],
-    } : {sql:`${clientScope.sql} AND ${activeClient("delivery_tasks.company")}`,args:clientScope.args};
+    const task=await taskById(session,taskId);
+    if(!task)return fail("Tarefa indisponível ou alterada em outra sessão. Recarregue a execução.",409);
+    const table=task.taskTable;
+    const scope=taskWriteScope(session,table,owner);
+    const protectedActual=actual===task.actual ? "1=1" : "NOT EXISTS(SELECT 1 FROM execution_records er WHERE er.kind='effort' AND er.task="+table+".id)";
     const commands = [db.prepare(`UPDATE ${table} SET owner=?,status=?,due=?,estimate=?,actual=?,
       completed=CASE WHEN ?='Concluída' THEN coalesce(completed,?) END,revision=revision+1
-      WHERE id=? AND revision=? AND ${scope.sql}`)
+      WHERE id=? AND revision=? AND ${scope.sql} AND ${protectedActual}`)
       .bind(owner,status,due,estimate,actual,status,today(),taskId,revision,...scope.args)];
     if (details) commands.push(db.prepare(`INSERT INTO task_details(task,description,priority,checklist)
       SELECT ?,?,?,? WHERE changes()=1 ON CONFLICT(task) DO UPDATE SET
