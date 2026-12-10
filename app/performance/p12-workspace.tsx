@@ -16,14 +16,19 @@ type Dialog={kind:"indicator"|"investigation"|"decision"|"report";id:string;revi
 const api="/api/performance/p12";
 const periodLabel=({from,through}:Range)=>dateLabel(from)+" a "+dateLabel(through);
 
-export function PerformanceWorkspace({performance,company,source,selectCompany}:{
-  performance:Performance;company:string;source:string;selectCompany:(id:string)=>void;
+export function usePerformanceDashboard(performance:Performance|undefined,company:string,source:string) {
+  const query=performance && !performance.readOnly ? api+"?"+new URLSearchParams({
+    cliente:company,fonte:source,de:performance.from,ate:performance.through,
+  }) : "";
+  return useWorkspaceQuery<WorkspaceResult>(query,"Não foi possível carregar o painel de Performance.");
+}
+
+export function PerformanceWorkspace({performance,company,selectCompany,dashboard,setup}:{
+  performance:Performance;company:string;selectCompany:(id:string)=>void;
+  dashboard:ReturnType<typeof usePerformanceDashboard>;setup:boolean;
 }) {
   const period={from:performance.from,through:performance.through};
   const {accounts,sources,admin,readOnly}=performance;
-  const dashboard=useWorkspaceQuery<WorkspaceResult>(api+"?"+new URLSearchParams({
-    cliente:company,fonte:source,de:period.from,ate:period.through,
-  }),"Não foi possível carregar o painel de Performance.");
   const data=dashboard.data;
   const [dialog,setDialog]=useState<Dialog>();
   const [followLink,setFollowLink]=useState(true);
@@ -71,14 +76,17 @@ export function PerformanceWorkspace({performance,company,source,selectCompany}:
   const seen=new Set(data.investigations.map(row=>row.id));
   const investigations=data.investigations.filter(row=>mode==="history" || row.data.status==="Em investigação");
   const pending=data.signals.filter(row=>!seen.has(row.id) && ["Abaixo da meta","Desvio"].includes(row.data.status));
-  const setup=!data.indicators.length && !data.signals.length && !data.current.media.length && !data.current.crm.entries && !data.current.crm.sales;
   const addIndicator=()=>open({kind:"indicator",id:""});
+  const indicatorEditor=active?.kind==="indicator" && <IndicatorForm item={indicator} accounts={accounts} sources={sources} company={company}
+    close={close} save={save} busy={busy} error={error}/>;
+  if(setup)return <>
+    <FirstSetup admin={admin} hasAccounts={!!accounts.length} connections={googleConnectionsHref(company)} open={addIndicator}/>
+    {indicatorEditor}
+  </>;
   return <div className="p12-workspace" id="visao-performance">
     {notice && <p className="p12-notice" role="status">{notice}</p>}
     {dashboard.error && <Message text={dashboard.error.message} retry={dashboard.refresh}/>}
-    {setup ? <FirstSetup admin={admin&&!readOnly} hasAccounts={!!accounts.length} hasSources={sources.some(row=>row.connected)}
-      connections={googleConnectionsHref(company)} open={addIndicator}/> :
-      <Overview current={data.current} prior={data.prior} signals={data.signals} accounts={accounts} company={company} onSelect={selectCompany}/>}
+    <Overview current={data.current} prior={data.prior} signals={data.signals} accounts={accounts} company={company} onSelect={selectCompany}/>
     <AccentSurface className="p12-card" tone="quiet" id="indicadores-performance">
       <header><div><h2><Target size={22}/>Indicadores e metas</h2><p className="p12-subtle">Leitura por cliente, fonte e período da meta.</p></div>
         {admin && !readOnly && accounts.length>0 && <button type="button" className="crm-secondary" onClick={addIndicator}><Plus size={17}/>Configurar indicador</button>}</header>
@@ -127,7 +135,7 @@ export function PerformanceWorkspace({performance,company,source,selectCompany}:
         <ul className="p12-records">{data.weeks.map(week=><li key={week.week}><strong>Semana de {dateLabel(week.week)}</strong>
           <button type="button" className="crm-secondary" disabled={busy || !!readOnly} onClick={()=>void startReport(week.reportId,week.week)}>Abrir relatório</button></li>)}</ul></details>}
     </AccentSurface>
-    {active?.kind==="indicator" && <IndicatorForm item={indicator} accounts={accounts} sources={sources} company={company} close={close} save={save} busy={busy} error={error}/>}
+    {indicatorEditor}
     {active?.kind==="investigation" && evidence && <InvestigationForm id={active.id} item={requested} evidence={evidence} period={period}
       close={close} save={save} busy={busy} error={error} decision={decision} readOnly={readOnly || !!active.revision}
       propose={()=>open({kind:"decision",id:active.id})}/>}

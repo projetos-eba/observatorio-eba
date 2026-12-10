@@ -127,7 +127,9 @@ async function check(){
     await migrate(db);
     const {get,post,response}=requests(preview);
     await get(accountPath,{user:"",expected:401});
-    assert.deepEqual((await get(api)).indicators,[]);
+    const empty=await get(api);
+    assert.deepEqual(empty.indicators,[]);
+    assert.equal(empty.hasCommercialHistory,false);
     await seed(db);
     await post(commandIndicator("ind-invalid","Cliques","paidClicks","google-p12",100),{sameOrigin:false,expected:403});
     await post(commandIndicator("ind-invalid","Cliques","paidClicks","google-p12",100),{user:editor,expected:403});
@@ -135,6 +137,12 @@ async function check(){
     await configure(post);
     const data=await get(accountPath,{user:editor});
     const signal=id=>data.signals.find(row=>row.data.ruleId===id);
+    assert.equal(data.hasCommercialHistory,true);
+    const historical=await get(api+"?"+new URLSearchParams({
+      cliente:company,de:offset(range.from,-91),ate:offset(range.from,-62),
+    }),{user:editor});
+    assert.equal(historical.current.crm.entries,0);
+    assert.equal(historical.hasCommercialHistory,true);
     assert.equal(data.current.crm.contracted,47400);
     assert.equal(data.prior.crm.contracted,18900);
     assert.equal(data.current.crm.sales,4);

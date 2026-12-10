@@ -1,7 +1,8 @@
 "use client";
 
 import { useId } from "react";
-import { AlertTriangle,ArrowRight,Filter,BarChart3,ChartNoAxesCombined,Layers3,SlidersHorizontal,Target,TrendingUp,Wallet } from "lucide-react";
+import Image from "next/image";
+import { AlertTriangle,ArrowRight,BarChart3,ChartNoAxesCombined,Filter,Layers3,Plus,Target,TrendingUp,Wallet,Zap } from "lucide-react";
 import { Area,AreaChart,CartesianGrid,ResponsiveContainer,Tooltip,XAxis,YAxis } from "recharts";
 import { AccentSurface } from "../workspace/accent-surface";
 import { dateLabel } from "../crm/model";
@@ -16,25 +17,33 @@ const metrics=[
   {id:"ticket",label:"Ticket médio pontual",icon:Layers3,unit:"BRL"},
 ] as const;
 
-export function FirstSetup({admin,hasAccounts,hasSources,open,connections}:{
-  admin:boolean;hasAccounts:boolean;hasSources:boolean;open:()=>void;connections:string;
+const setupSteps = [
+  { title: "Defina indicadores", description: "Escolha métricas do CRM ou da mídia.", Icon: BarChart3 },
+  { title: "Estabeleça metas", description: "Defina valores e limites por cliente.", Icon: Target },
+  { title: "Acompanhe resultados", description: "Identifique desvios e revise ações.", Icon: Zap },
+];
+
+export function FirstSetup({admin,hasAccounts,open,connections}:{
+  admin:boolean;hasAccounts:boolean;open:()=>void;connections:string;
 }) {
-  return <AccentSurface className="p12-empty" variant="wave">
-    <div className="p12-illustration" aria-hidden="true">
-      <div className="p12-illustration-layer"/><div className="p12-illustration-board"><span/><span/><span/><ChartNoAxesCombined size={115}/></div><div className="p12-illustration-target"><Target size={43}/></div>
+  return <AccentSurface className="p12-empty" tone="quiet" aria-labelledby="p12-setup-title">
+    <Image className="p12-setup-art" src="/performance/indicadores-iniciais.webp" width={960} height={640}
+      alt="" unoptimized priority />
+    <div>
+      <h2 id="p12-setup-title">Configure seus indicadores e metas</h2>
+      <p>{hasAccounts ? "Acompanhe a evolução dos clientes e identifique quando um resultado precisa de atenção." :
+        "Cadastre um cliente na Carteira para começar a acompanhar os resultados da conta."}</p>
     </div>
-    <h2>Configure seus indicadores e metas</h2>
-    <p>{hasAccounts ? "Escolha o que acompanhar e defina quando um resultado precisa de atenção." : "Adicione um cliente à Carteira para começar a medir os resultados."}</p>
-    <div className="p12-setup-steps">
-      {[["Defina indicadores",BarChart3],["Estabeleça metas",Target],["Acompanhe resultados",TrendingUp]].map(([label,Icon])=>{
-        const Symbol=Icon as typeof BarChart3;
-        return <div key={String(label)}><Symbol size={24} aria-hidden="true"/><strong>{String(label)}</strong></div>;
-      })}
-    </div>
-    {!hasAccounts ? <a className="crm-primary" href="/carteira?vista=contas">Abrir Carteira</a> :
-      admin ? <div className="p12-actions"><button className="crm-primary" type="button" onClick={open}><SlidersHorizontal size={17}/>Configurar indicadores e metas</button>
-        {!hasSources && <a className="crm-secondary" href={connections}>Conectar fonte</a>}</div> :
-        <p className="p12-subtle">Um administrador pode configurar as metas desta conta.</p>}
+    <ul className="p12-setup-steps">
+      {setupSteps.map(({title,description,Icon})=><li key={title} data-eba-surface="soft-light">
+        <Icon aria-hidden="true" size={26}/><div><strong>{title}</strong><p>{description}</p></div>
+      </li>)}
+    </ul>
+    {!hasAccounts ? <a className="crm-primary" href="/carteira?vista=contas">Abrir Carteira de clientes<ArrowRight size={17} aria-hidden="true"/></a> :
+      admin ? <div className="p12-actions">
+        <button className="crm-primary" type="button" onClick={open}><Plus size={20} aria-hidden="true"/>Configurar indicadores e metas</button>
+        <a className="crm-secondary" href={connections}>Conectar fonte</a>
+      </div> : <p>Um administrador pode configurar os indicadores da conta.</p>}
   </AccentSurface>;
 }
 

@@ -49,6 +49,7 @@ export type Reading = Range & {
   crm:Commercial; opportunities:number; media:{source:string; label:string; unit:string; metric:Metric; value:number;coverage:number|null}[];
 };
 export type P12Data = {
+  hasCommercialHistory:boolean;
   indicators:Entry<Indicator>[]; investigations:Entry<Investigation>[]; reports:Entry<ExecutiveReport>[];
   signals:{id:string;data:Evidence}[]; current:Reading; prior:Reading; decisions:DecisionLink[];
   weeks:Pick<Review,"week"|"generated">[];

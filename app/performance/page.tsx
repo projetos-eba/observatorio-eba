@@ -3,7 +3,7 @@
 import { AccentSurface } from "../workspace/accent-surface";
 
 import { Activity, SlidersHorizontal } from "lucide-react";
-import { PerformanceWorkspace } from "./p12-workspace";
+import { PerformanceWorkspace, usePerformanceDashboard } from "./p12-workspace";
 import { useEffect, useState, type FormEvent } from "react";
 import { dateLabel, offsetDay, today } from "../crm/model";
 import { accessDenied, workspaceError, writeWorkspace, type WorkspaceRequestError } from "../workspace/http";
@@ -131,8 +131,18 @@ export default function PerformancePage() {
   const options = accounts.map(({ id, name }) => <option key={id} value={id}>{name}</option>);
   const visibleAccounts = data?.accounts.filter(account => !company || account.id === company) || [];
   const opportunities = new Map(data?.opportunities.map(({ company, value }) => [company, value]));
+  const dashboard = usePerformanceDashboard(data, company, source);
+  const initialRange = period.ate === offsetDay(day, -4) && dayGap(period.ate, period.de) === 29;
+  const dashboardData = dashboard.data;
+  const initialView = !company && !source && initialRange;
+  const setup = !!data && !!dashboardData && initialView &&
+    !data.sources.length && !data.reviews.length && !dashboardData.indicators.length && !dashboardData.signals.length &&
+    !dashboardData.reports.length && !dashboardData.investigations.length && !dashboardData.current.media.length &&
+    !dashboardData.hasCommercialHistory;
+  const showResults = !!data && !setup && (!!dashboardData || !!dashboard.error || !!data.readOnly);
+  const showControls = !setup && (showResults || (requested && (!initialView || (!!dashboard.previous && dashboard.loading))));
   const prior = useWorkspaceQuery<{ from: string; through: string; rows: MetricRow[]; opportunities: Performance["opportunities"] }>(
-    data ? "/api/performance?" + new URLSearchParams({ ...period, vista: "comparacao", ...(data.readOnly ? { cliente: company } : {}) }) : "", "Não foi possível carregar o período anterior.");
+    showResults && data ? "/api/performance?" + new URLSearchParams({ ...period, vista: "comparacao", ...(data.readOnly ? { cliente: company } : {}) }) : "", "Não foi possível carregar o período anterior.");
   const summaries = summarize(visible, data ? dayGap(data.through, data.from) + 1 : 0);
   const priorSummaries = summarize(prior.data?.rows.filter(row => !source || row.source === source) || [],
     prior.data ? dayGap(prior.data.through, prior.data.from) + 1 : 0);
@@ -153,15 +163,18 @@ export default function PerformancePage() {
   const campaigns = useWorkspaceQuery<CampaignPage>(campaignUrl, "Não foi possível carregar as campanhas.");
   return <WorkspaceShell current="/performance" title="Performance">
     {data?.readOnly && <p role="status">Cliente na Lixeira · performance histórica.</p>}
-    <AccentSurface className="p12-heading" variant="wave">
+    {setup ? <header className="p12-setup-heading">
+      <h1>Performance</h1><p>Indicadores, metas e resultados dos seus clientes.</p>
+    </header> : <AccentSurface className="p12-heading" variant="wave">
       <div className="p12-heading-icon"><Activity size={29}/></div>
       <div><span className="p12-context">Performance</span><h1>Visão geral</h1><p>Acompanhe resultados, investigue desvios e prepare relatórios por cliente.</p></div>
       {data?.admin && <a className="crm-secondary" href={googleConnectionsHref(company)}>Gerenciar conexões</a>}
-    </AccentSurface>
-    {data && <nav className="performance-nav p12-nav" aria-label="Seções de Performance">
+    </AccentSurface>}
+    {showResults && <nav className="performance-nav p12-nav" aria-label="Seções de Performance">
       <a href="#visao-performance">Visão geral</a><a href="#indicadores-performance">Indicadores e metas</a>
       <a href="#investigacoes">Investigações</a><a href="#relatorios-performance">Relatórios</a><a href="#resumo-performance">Comparativo e fontes</a>
     </nav>}
+    {showControls && <>
     <button className="p12-filters-toggle crm-secondary" type="button" aria-expanded={filtersOpen} aria-controls="filtros-performance"
       onClick={()=>setFiltersOpen(value=>!value)}><SlidersHorizontal size={17}/>Filtros<span>{names.get(company) || "Todos os clientes"}</span></button>
     <form className="delivery-form performance-filters" id="filtros-performance" data-expanded={filtersOpen} aria-label="Filtrar resultados" key={JSON.stringify(period)} onSubmit={(event) => {
@@ -190,14 +203,15 @@ export default function PerformancePage() {
       </select></label>
       <button className="crm-secondary">Aplicar período</button>
     </form>
+    </>}
 
     {error && <p className="crm-error" role="alert">{error.message} {error.status === 401 ? <a href="/signin-with-chatgpt?return_to=%2Fperformance">Entrar</a> :
       <button type="button" onClick={() => { setWriteError(undefined); if (accessDenied(writeError)) query.reset(); else refresh(); }}>Recarregar</button>}</p>}
     {notice && <p role="status">{notice}</p>}
     {loading && <p role="status">Carregando indicadores…</p>}
-    {data && <>
-      {!data.readOnly && <PerformanceWorkspace key={[company,source,data.from,data.through].join("|")} performance={data} company={company} source={source}
-        selectCompany={account=>{setCompany(account);setSource("");setCampaignPage(1);}}/>}
+    {data && !data.readOnly && <PerformanceWorkspace key={[company,source,data.from,data.through].join("|")} performance={data} company={company}
+      dashboard={dashboard} setup={setup} selectCompany={account=>{setCompany(account);setSource("");setCampaignPage(1);}}/>}
+    {data && showResults && <>
       <AccentSurface tone="quiet" className="delivery-panel performance-results" id="resumo-performance"><h2>Comparativo por cliente</h2><p>{dateLabel(data.from)} a {dateLabel(data.through)}</p>
         {prior.data && <p>Período anterior · {dateLabel(prior.data.from)} a {dateLabel(prior.data.through)}</p>}
         {prior.error && <p role="alert">{prior.error.message} <button onClick={prior.refresh}>Tentar novamente</button></p>}

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { fingerprint } from "../../lib/fingerprint";
 import { validDate } from "../carteira/csv";
 import { offsetDay,today } from "../crm/model";
-import { accountScope,canAccessBrand,type WorkspaceSession } from "../crm/session";
+import { accountScope,canAccessBrand,dealScope,type WorkspaceSession } from "../crm/session";
 import { readExperiment } from "../radar/flow-server";
 import { activeClient } from "../lixeira/server";
 import { anomalyChecks,dayGap,quarterDates,quarterOf,type Review,type Source } from "./model";
@@ -204,7 +204,12 @@ export async function dashboard(session:WorkspaceSession, company:string, source
       action:"Confira a situação da fonte em Integrações." }] : [];
   });
   const signals=await Promise.all([...rules,...health,...anomalous].map(async data=>({id:await evidenceKey(data),data})));
-  return {indicators,investigations,reports,signals,current,prior,decisions,weeks:weeks.results};
+  const visibleDeals=dealScope(session,"d");
+  const hasCommercialHistory=!!(current.crm.entries || current.crm.sales ||
+    await db.prepare(`SELECT 1 FROM crm_deals d WHERE (${visibleDeals.sql}) AND ${activeClient("d.company")}
+      ${company ? "AND d.company=?" : ""} AND EXISTS(SELECT 1 FROM crm_activities a WHERE a.deal=d.id) LIMIT 1`)
+      .bind(...visibleDeals.args,...(company ? [company] : [])).first());
+  return {hasCommercialHistory,indicators,investigations,reports,signals,current,prior,decisions,weeks:weeks.results};
 }
 
 async function validateIndicator(session:WorkspaceSession,company:string,value:Indicator) {
