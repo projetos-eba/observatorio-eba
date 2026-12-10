@@ -4,17 +4,19 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   BookOpen, BriefcaseBusiness, ChartNoAxesCombined, ChevronDown, ClipboardList, FlaskConical, Handshake,
-  FileText, House, Inbox, Layers3, Menu, PanelLeft, Plug, Radar, Target, Trash2, UsersRound, Video,
+  FileText, House, Inbox, Layers3, Menu, PanelLeft, Plug, Radar, Settings2, Target, Trash2, UsersRound, Video,
 } from "lucide-react";
 
 import { CaptureButton } from "./capture";
 import { CommandButton } from "./command";
+import { WorkspaceAlerts, usePreferences } from "../configuracoes/workspace-tools";
+import "../configuracoes/p14.css";
 import "./design-system.css";
 
 // Use document navigation because Vinext client transitions fail in the Pages build.
 const groups = [
   { label: "Meu espaço", links: [
-    { title: "Hoje", href: "/", icon: House },
+    { title: "Hoje", href: "/?vista=hoje", icon: House },
     { title: "Caixa de entrada", href: "/caixa-de-entrada", icon: Inbox },
     { title: "Anotações", href: "/anotacoes", icon: FileText },
     { title: "Projetos", href: "/projetos", icon: Layers3 },
@@ -37,7 +39,7 @@ const resourceLinks = [
 ];
 
 export function WorkspaceBrand() {
-  return <a href="/" className="hub-brand" aria-label="HUB EBA, Hoje">
+  return <a href="/?vista=hoje" className="hub-brand" aria-label="HUB EBA, Hoje">
     <Layers3 size={31} aria-hidden="true" />
     <span><b>HUB EBA</b><small>Seu segundo cérebro</small></span>
   </a>;
@@ -68,6 +70,7 @@ export function WorkspaceNavigation({ current, canTrash, children }: { current: 
     <div className="hub-nav-end">
       <p>Configurações</p>
       <a href="/integracoes" aria-current={current === "/integracoes" ? "page" : undefined}><Plug size={19} aria-hidden="true" />Integrações</a>
+      <a href="/configuracoes" aria-current={current === "/configuracoes" ? "page" : undefined}><Settings2 size={19} aria-hidden="true" />Preferências e equipe</a>
       {canTrash && <a href="/lixeira" aria-current={current === "/lixeira" ? "page" : undefined}><Trash2 size={19} aria-hidden="true" />Lixeira</a>}
     </div>
   </nav>;
@@ -90,6 +93,7 @@ export function WorkspaceShell({ current, name, title: pageTitle, canTrash, subs
   children: ReactNode;
 }) {
   const [menu, setMenu] = useState(false);
+  const preferences=usePreferences();
   const navigationId = useId();
   const navigation = useRef<HTMLElement>(null);
   const menuToggle = useRef<HTMLButtonElement>(null);
@@ -119,9 +123,10 @@ export function WorkspaceShell({ current, name, title: pageTitle, canTrash, subs
         <CommandButton />
         {current === "/" && <span className="today-workspace"><BriefcaseBusiness size={20} aria-hidden="true" /><span><small>Workspace</small><b>EBA Growth</b></span></span>}
         <CaptureButton />
+        <WorkspaceAlerts value={preferences}/>
         {initials && <span className="workspace-avatar" title={name} aria-label={name}>{initials}</span>}
       </header>
-      <main className="crm-inner workspace-inner" id="workspace-main">{children}</main>
+      <main className="crm-inner workspace-inner" id="workspace-main" data-density={preferences.density==="Compacta"?"compact":undefined}>{children}</main>
     </div>
   </div>;
 }

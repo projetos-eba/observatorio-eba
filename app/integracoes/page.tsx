@@ -1,32 +1,29 @@
-/* eslint-disable @next/next/no-html-link-for-pages -- Cloudflare Pages uses document navigation. */
 "use client";
 import {
   useCallback,
   useEffect,
   useRef,
   useState,
-  type FormEvent,
 } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
-  Check,
-  ChevronRight,
   Copy,
   Plug,
   RefreshCw,
-  X,
 } from "lucide-react";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { CreativeAI } from "./creative-ai";
 import { MuseIntegration } from "./muse";
 import "../conteudo/biblioteca/workspace.css";
 import { GoogleSources } from "./google-sources";
-import { googleConnectionsHref } from "../performance/model";
 import { guides } from "./guides";
-import { CommandButton } from "../workspace/command";
-import { CaptureButton } from "../workspace/capture";
-import { WorkspaceBrand, WorkspaceMobileNavigation, WorkspaceNavigation } from "../workspace/shell";
+import { WorkspaceShell } from "../workspace/shell";
+import { AccentSurface } from "../workspace/accent-surface";
+import { ConnectionWizard } from "./connect-p14";
+import { IntegrationCatalog, PlatformIcon, serviceState, serviceStates as statusLabels } from "./catalog-p14";
+import "../workspace/operation.css";
+import "../configuracoes/p14.css";
 import {
   cost,
   fmtDate,
@@ -34,7 +31,6 @@ import {
   labels,
   num,
   providers,
-  type Connection,
   type Provider,
   type Resource,
   type State,
@@ -43,25 +39,6 @@ import "../crm/workspace.css";
 import "./workspace.css";
 import "../execucao/workspace.css";
 
-const symbols = {
-  instagram: "/platforms/instagram.svg",
-  meta_ads: "/platforms/meta.svg",
-  whatsapp: "/platforms/whatsapp.svg",
-};
-const statusLabels: Record<string, string> = {
-  connected: "Conectada",
-  synced: "Sincronizada",
-  disconnected: "Desconectada",
-  attention: "Revisar acesso",
-  expired: "Credencial expirada ou inválida",
-  limited: "Aguardando limite",
-  error: "Atualização falhou",
-  ok: "Concluída",
-  running: "Em andamento",
-  failed: "Falhou",
-  interrupted: "Interrompida",
-  cancelled: "Cancelada",
-};
 type Command = Record<string, unknown>;
 async function api(command: Command) {
   const r = await fetch("/api/integracoes", {
@@ -77,217 +54,6 @@ async function api(command: Command) {
   };
   if (!r.ok) throw Error(d.error || "Não foi possível concluir.");
   return d;
-}
-function connectionStatus(c?: Connection) {
-  return c?.busy
-    ? "Atualizando"
-    : statusLabels[c?.status || ""] || "Configuração pendente";
-}
-function Wizard({
-  app,
-  close,
-  saved,
-}: {
-  app: Provider;
-  close: () => void;
-  saved: () => void;
-}) {
-  const node = useRef<HTMLDialogElement>(null);
-  const [token, setToken] = useState(""),
-    [secret, setSecret] = useState(""),
-    [parent, setParent] = useState(""),
-    [items, setItems] = useState<Resource[]>([]),
-    [choice, setChoice] = useState("");
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  const g = guides[app];
-  useEffect(() => {
-    const m = node.current;
-    m?.showModal();
-    return () => m?.close();
-  }, []);
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      const args = {
-        provider: app,
-        token,
-        parent: parent.trim().replace(/^act_/, ""),
-        secret,
-      };
-      if (items.length) {
-        await api({ action: "connect", ...args, id: choice });
-        saved();
-        return;
-      }
-      const d = await api({ action: "test", ...args });
-      if (!d.items?.length) throw Error("Nenhum recurso encontrado.");
-      setItems(d.items);
-      setChoice(d.items[0].id);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  const selected = items.find((i) => i.id === choice);
-  return (
-    <dialog
-      ref={node}
-      className="crm-modal integrations-modal"
-      aria-labelledby="connector-title"
-      onCancel={(e) => {
-        e.preventDefault();
-        if (!busy) close();
-      }}
-    >
-      <header>
-        <span className="eyebrow">Integrações · EBA Growth</span>
-        <h2 id="connector-title">{labels[app]}</h2>
-        <button
-          className="icon-action"
-          aria-label="Fechar assistente"
-          disabled={busy}
-          onClick={close}
-        >
-          <X size={18} />
-        </button>
-      </header>
-      <form onSubmit={submit}>
-        <div className="crm-fields">
-          <div className="cw integration-steps">
-            <span aria-current={!items.length ? "step" : undefined}>
-              Preparar e testar
-            </span>
-            <ChevronRight size={14} />
-            <span aria-current={items.length ? "step" : undefined}>
-              Escolher e confirmar
-            </span>
-          </div>
-          {!items.length ? (
-            <>
-              <section className="cw guide-box">
-                <strong>Na Meta</strong>
-                <ol>
-                  {g.steps.map((step) => (
-                    <li key={step}>{step}</li>
-                  ))}
-                </ol>
-                <a
-                  className="link-action"
-                  href={g.url}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Abrir guia oficial <ArrowUpRight size={14} />
-                </a>
-              </section>
-              {(app === "whatsapp" || app === "meta_ads") && (
-                <label className="cw">
-                  {app === "whatsapp"
-                    ? "ID da conta WhatsApp Business"
-                    : "ID da conta de anúncios (opcional)"}
-                  <input
-                    required={app === "whatsapp"}
-                    value={parent}
-                    onChange={(e) => setParent(e.target.value)}
-                    inputMode="numeric"
-                    placeholder={
-                      app === "meta_ads"
-                        ? "Digite o ID ou deixe em branco para listar"
-                        : ""
-                    }
-                  />
-                </label>
-              )}
-              <label className="cw">
-                Token de acesso
-                <input
-                  type="password"
-                  autoComplete="off"
-                  spellCheck={false}
-                  required
-                  value={token}
-                  onChange={(e) => setToken(e.target.value)}
-                  placeholder="Cole a credencial gerada na Meta"
-                />
-              </label>
-              {app !== "instagram" && (
-                <details className="cw">
-                  <summary>Opção avançada da Meta</summary>
-                  <label>
-                    App Secret (se o app exigir prova)
-                    <input
-                      type="password"
-                      autoComplete="off"
-                      value={secret}
-                      onChange={(e) => setSecret(e.target.value)}
-                    />
-                  </label>
-                </details>
-              )}
-            </>
-          ) : (
-            <>
-              <p className="cw guide-box">
-                <Check size={17} /> O teste encontrou {items.length}{" "}
-                {items.length === 1 ? "recurso" : "recursos"}. Confira a seleção
-                antes de salvar.
-              </p>
-              <label className="cw">
-                Recurso da EBA
-                <select
-                  value={choice}
-                  onChange={(e) => setChoice(e.target.value)}
-                >
-                  {items.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name} {r.phone ? "· +" + r.phone : "· " + r.id}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {selected && (
-                <p className="cw guide-box">
-                  {selected.name} · ID {selected.id}
-                  {selected.currency && " · " + selected.currency}
-                  {selected.timezone && " · " + selected.timezone}
-                </p>
-              )}
-            </>
-          )}
-        </div>
-        <footer>
-          {error && (
-            <p className="crm-error" role="alert">
-              {error}
-            </p>
-          )}
-          <div>
-            <button
-              className="crm-secondary"
-              type="button"
-              disabled={busy}
-              onClick={() => (items.length ? setItems([]) : close())}
-            >
-              {items.length ? "Voltar" : "Cancelar"}
-            </button>
-            <button className="crm-primary" disabled={busy}>
-              {busy
-                ? "Consultando a Meta…"
-                : items.length
-                  ? "Confirmar conexão"
-                  : "Testar acesso"}
-              <ArrowRight size={15} />
-            </button>
-          </div>
-        </footer>
-      </form>
-    </dialog>
-  );
 }
 function LinkPost({
   resource,
@@ -399,7 +165,7 @@ function HistoryPages({ page, next, change, label }: { page: number; next: boole
   </div>;
 }
 export default function Integrations() {
-  const [entry, setEntry] = useState<{ google: boolean; result: string; company: string; provider: string; setup: boolean }>();
+  const [entry, setEntry] = useState<{ view: "google"|"knowledge"|"meta"|"catalog"; result: string; company: string; provider: string; setup: boolean }>();
   const [app, setApp] = useState<Provider>("instagram"),
     [resource, setResource] = useState(""),
     [page, setPage] = useState(1);
@@ -410,7 +176,7 @@ export default function Integrations() {
     [fatal, setFatal] = useState(""),
     [login, setLogin] = useState(false),
     [loading, setLoading] = useState(true);
-  const [wizard, setWizard] = useState<Provider | null>(null),
+  const [wizard, setWizard] = useState<Provider | "" | null>(null),
     [link, setLink] = useState<{ resource: string; id: string } | null>(null),
     [remove, setRemove] = useState(false);
   const [busy, setBusy] = useState<Provider | null>(null),
@@ -421,14 +187,16 @@ export default function Integrations() {
     const requested = providers.find(value => value === params.get("app"));
     const id = params.get("recurso") || "";
     const frame = window.setTimeout(() => {
-      setEntry({ google: params.get("grupo") === "google", result: params.get("google") || "",
+      const group=params.get("grupo");
+      setEntry({ view: group==="google"?"google":group==="conhecimento"?"knowledge":requested||id?"meta":"catalog", result: params.get("google") || "",
         company: params.get("cliente") || "", provider: params.get("app") || "", setup: params.get("etapa") === "configuracao" });
-      if (requested) setApp(requested);
+      if (requested) { setApp(requested); if(params.get("conectar")==="1")setWizard(requested); }
       if (/^\d{1,32}$/.test(id)) setResource(id);
     }, 0);
     return () => clearTimeout(frame);
   }, []);
   const gen = useRef(0);
+  const catalog = entry?.view === "catalog";
   const load = useCallback(async () => {
     const n = ++gen.current;
     setLoading(true);
@@ -438,6 +206,7 @@ export default function Integrations() {
           new URLSearchParams({
             app, recurso: resource, pagina: String(page),
             historico: String(jobPage), estado: jobStatus, auditoria: String(auditPage),
+            ...(catalog ? { visao: "catalogo" } : {}),
           }),
         { cache: "no-store" },
       );
@@ -463,14 +232,15 @@ export default function Integrations() {
     } finally {
       if (gen.current === n) setLoading(false);
     }
-  }, [app, resource, page, jobPage, jobStatus, auditPage]);
+  }, [app, resource, page, jobPage, jobStatus, auditPage, catalog]);
   useEffect(() => {
     document.title = "Integrações · EBA Growth";
-    if (!entry || entry.google) return;
+    if (!entry || entry.view==="google") return;
+    const generation=gen;
     const pendingLoad = window.setTimeout(() => { void load(); }, 0);
     return () => {
       clearTimeout(pendingLoad);
-      gen.current++;
+      generation.current++;
     };
   }, [load, entry]);
   function tab(provider: Provider) {
@@ -506,43 +276,18 @@ export default function Integrations() {
       (p) => p.destination === "WhatsApp" && p.target === selected?.phone,
     ) || [];
   return (
-    <div className="crm-space integrations">
-      <a className="skip" href="#integration-main">
-        Ir ao conteúdo
-      </a>
-      <aside className="crm-side hub-sidebar">
-        <WorkspaceBrand />
-        <WorkspaceNavigation current="/integracoes" canTrash={false} />
-      </aside>
-      <main className="crm-main" id="integration-main">
-        <header className="crm-bar">
-          <a href="/">Observatório</a>
-          <ChevronRight size={14} />
-          <b>Integrações</b>
-          <WorkspaceMobileNavigation current="/integracoes" canTrash={false} />
-          <CommandButton compact />
-          <CaptureButton />
-        </header>
-        <div className="crm-inner integration-inner">
-          <div className="crm-intro integration-intro">
-            <div>
-              <span className="eyebrow">EBA Growth · Fontes conectadas</span>
-              <h1>
-                Integrações<em>.</em>
-              </h1>
-              <p>
-                Conecte perfis, anúncios e números comerciais para usar os dados
-                na operação da EBA.
-              </p>
-            </div>
-            {entry && !entry.google && <a className="crm-secondary" href="/performance">Ver Performance</a>}
+    <WorkspaceShell current="/integracoes" title="Integrações">
+      <div className="integrations p14 p14-stack">
+        <AccentSurface variant="wave" className="p14-hero">
+          <div className="p14-hero-copy"><span className="p14-icon"><Plug size={28}/></span><div>
+            <h1>Integrações</h1><p>Conecte ferramentas e acompanhe os dados que chegam ao HUB.</p></div>
           </div>
-          <nav className="integration-groups" aria-label="Grupos de integrações">
-            <a className="crm-secondary" href={googleConnectionsHref()} aria-current={entry?.google ? "page" : undefined}>Google Ads, GA4 e Search Console</a>
-            <a className="crm-secondary" href="/integracoes" aria-current={entry && !entry.google ? "page" : undefined}>Instagram, Meta Ads e WhatsApp</a>
-          </nav>
-          {entry?.google && <GoogleSources company={entry.company} provider={entry.provider} result={entry.result} showSetup={entry.setup} />}
-          {entry && !entry.google && <>
+          {entry?.view==="catalog" ? <a href="/performance" className="crm-secondary">Ver Performance <ArrowRight size={17}/></a> :
+            <a href="/integracoes" className="crm-secondary">Voltar ao catálogo</a>}
+        </AccentSurface>
+        {!entry && <p role="status">Carregando integrações…</p>}
+        {entry?.view==="google" && <GoogleSources company={entry.company} provider={entry.provider} result={entry.result} showSetup={entry.setup}/>}
+        {entry && entry.view!=="google" && <>
           {login && (
             <section className="crm-access">
               <div>
@@ -558,35 +303,27 @@ export default function Integrations() {
               </a>
             </section>
           )}
-          {fatal && (
+          {fatal && (entry.view!=="catalog" || !fatal.includes("indisponíveis para esta marca")) && (
             <div className="crm-error" role="alert">
               {fatal}{" "}
               <button onClick={() => void load()}>Tentar novamente</button>
             </div>
           )}
           {!data && loading && <p role="status">Carregando conexões…</p>}
-          {data && (
+          {entry.view==="catalog" && !login && <IntegrationCatalog data={data} open={()=>setWizard("")}/>}
+          {entry.view==="knowledge" && data && (data.canManage ? <div className="p14-stack">
+            <details className="connection-detail" id="muse-ai" open><summary>Muse AI · Biblioteca Criativa</summary><MuseIntegration/></details>
+            <details className="connection-detail" id="ia-biblioteca"><summary>IA da Biblioteca Criativa · OpenAI e Claude</summary><CreativeAI/></details>
+          </div> : <p>Peça a um administrador para gerenciar a configuração de conhecimento.</p>)}
+          {entry.view==="meta" && data && (
             <>
-              {data.canManage && (
-                <>
-                  <details className="delivery-panel" id="muse-ai">
-                    <summary>Muse AI · Biblioteca Criativa</summary>
-                    <MuseIntegration />
-                  </details>
-                  <details className="delivery-panel">
-                    <summary>IA da Biblioteca Criativa · OpenAI e Claude</summary>
-                    <CreativeAI />
-                  </details>
-                </>
-              )}
               <div
                 className="integration-cards"
                 role="group"
                 aria-label="Apps da EBA"
               >
                 {providers.map((p) => {
-                  const icon = symbols[p],
-                    c = data.connected.find((x) => x.provider === p),
+                  const c = data.connected.find((x) => x.provider === p),
                     s = data.sources.find(
                       (x) => x.provider === p && x.id === c?.id,
                     );
@@ -597,10 +334,9 @@ export default function Integrations() {
                       onClick={() => tab(p)}
                       aria-pressed={app === p}
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element -- Local vector asset. */}
-                      <img src={icon} width={22} height={22} alt="" />
+                      <PlatformIcon provider={p}/>
                       <span className="connection-state">
-                        {c?.overdue && !c.error && !c.busy ? "Coleta atrasada" : connectionStatus(c)}
+                        {c?.overdue && !c.error && !c.busy ? "Coleta atrasada" : serviceState(c)}
                       </span>
                       <strong>{labels[p]}</strong>
                       <small>{s?.name || guides[p].requirement}</small>
@@ -877,7 +613,7 @@ export default function Integrations() {
                   )}
                 </section>
               )}
-              <section className="integration-data">
+              <section className="integration-data" id="historico-integracoes">
                   <h3>Histórico de consultas</h3>
                   <label className="integration-history-filter">Estado da consulta
                     <select value={jobStatus} onChange={(event) => { setJobStatus(event.target.value); setJobPage(1); }}>
@@ -925,19 +661,6 @@ export default function Integrations() {
                   <HistoryPages page={auditPage} next={data.auditNext} change={setAuditPage} label="Alterações" />
                 </section>
               )}
-              {wizard && data.canManage && (
-                <Wizard
-                  app={wizard}
-                  close={() => setWizard(null)}
-                  saved={() => {
-                    setWizard(null);
-                    setResource("");
-                    setPage(1);
-                    setNotice("Conexão confirmada.");
-                    void load();
-                  }}
-                />
-              )}
               {link && (
                 <LinkPost
                   {...link}
@@ -951,11 +674,19 @@ export default function Integrations() {
             </>
           )}
           </>}
-        </div>
-        <footer className="crm-foot">
-          EBA Growth <ArrowUpRight size={12} /> Integrações
-        </footer>
-      </main>
-    </div>
+          {wizard!==null && (wizard==="" || !!data?.canManage) && <ConnectionWizard initial={wizard} close={()=>{
+            setWizard(null);
+            if(entry?.view==="meta"){
+              const url=new URL(window.location.href);
+              if(url.searchParams.has("conectar")){url.searchParams.delete("conectar");window.history.replaceState(null,"",url);}
+            }
+          }} request={api} saved={provider=>{
+            if(entry?.view==="meta")tab(provider);
+            setResource("");setPage(1);
+            setNotice("Acesso confirmado. Confira o histórico da integração.");
+            void load();
+          }}/>}
+      </div>
+    </WorkspaceShell>
   );
 }

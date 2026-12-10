@@ -12,8 +12,11 @@ import { workspaceError, writeWorkspace } from "./workspace/http";
 import { useWorkspaceQuery } from "./workspace/use-query";
 import { WeeklyReview } from "./workspace/review";
 import { AccentSurface } from "./workspace/accent-surface";
-import { taskCapturedEvent } from "./workspace/capture";
+import { captureSavedEvent, taskCapturedEvent } from "./workspace/capture";
 import { WorkspaceShell } from "./workspace/shell";
+import { Onboarding } from "./configuracoes/preferences";
+import { PersonalShortcuts } from "./configuracoes/workspace-tools";
+import { destinations, setupApi, type SetupView } from "./configuracoes/model";
 import { TodayShortcuts } from "./workspace/today-shortcuts";
 import { ReturnChart, ReturnData } from "./workspace/return-chart";
 import { defaultReturnGoal, type Overview } from "./workspace/overview-model";
@@ -201,6 +204,16 @@ function WeeklyPulse({ initial }: { initial: Overview }) {
 }
 
 export default function Home() {
+  const setup=useWorkspaceQuery<SetupView>(setupApi,"Não foi possível carregar primeiros passos.");
+  const {data:setupData,refresh:refreshSetup}=setup;
+  const redirected=useRef(false);
+  useEffect(()=>{
+    if(redirected.current || !setupData)return;
+    redirected.current=true;
+    if(window.location.search || window.location.hash || setupData.value.start==="hoje")return;
+    const chosen=destinations.find(option=>option.id===setupData?.value.start);
+    if(chosen)window.location.replace(chosen.href);
+  },[setupData]);
   const { data, previous, error, loading, refresh } = useWorkspaceQuery<Overview>(
     "/api/visao-geral", "Não foi possível carregar a operação.",
   );
@@ -219,9 +232,12 @@ export default function Home() {
     return () => window.removeEventListener("hashchange", redirectRadar);
   }, []);
   useEffect(() => {
-    window.addEventListener(taskCapturedEvent, refresh);
-    return () => window.removeEventListener(taskCapturedEvent, refresh);
-  }, [refresh]);
+    const update=()=>{refresh();refreshSetup();};
+    window.addEventListener(taskCapturedEvent, update);
+    window.addEventListener(captureSavedEvent, update);
+    window.addEventListener("pageshow", update);
+    return () => { window.removeEventListener(taskCapturedEvent, update);window.removeEventListener(captureSavedEvent, update);window.removeEventListener("pageshow", update); };
+  }, [refresh,refreshSetup]);
   const scheduleChecked=useRef(false);
   useEffect(()=>{
     if(!data?.p13Due || scheduleChecked.current)return;
@@ -239,10 +255,11 @@ export default function Home() {
     {error && <div className="today-error" role="alert"><p>{error.message}</p>{error.status === 401
       ? <a className="crm-secondary" href="/signin-with-chatgpt?return_to=%2F">Entrar</a>
       : <button className="crm-secondary" type="button" onClick={refresh}>Tentar novamente</button>}</div>}
+    {setup.data && <Onboarding data={setup.data} refresh={setup.refresh}/>}
     {overview ? <WeeklyPulse initial={overview} /> : loading && <AccentSurface className="today-pulse" variant="wave" aria-busy="true" aria-label="Pulso da semana">
       <h2>Pulso da semana</h2><p role="status">Carregando dados do workspace…</p><div className="today-placeholder" aria-hidden="true" />
     </AccentSurface>}
-    <TodayShortcuts />
+    {setup.data?.value.shortcuts.length ? <PersonalShortcuts value={setup.data.value}/> : <TodayShortcuts/>}
     {(overview || loading) && <OverviewPanels overview={overview} loading={loading} />}
   </WorkspaceShell>;
 }

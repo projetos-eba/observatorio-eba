@@ -2,6 +2,7 @@
 
 import { useRef,useState,type FormEvent,type ReactNode } from "react";
 import { CalendarClock,Check,Clock3,Plus,Repeat2,Trash2 } from "lucide-react";
+import { TemplateApply } from "../configuracoes/template-apply";
 import { ProjectDialog } from "../projetos/context-panel";
 import { dateLabel } from "../crm/model";
 import { taskKinds,type Option } from "./model";
@@ -65,6 +66,7 @@ function Actions({busy,close,label,children}:{busy:boolean;close:()=>void;label:
 
 export function TaskDialog({busy,error,close,write,data,accounts,members,context}:DialogProps & ContextProps){
   const key=useWriteKey();
+  const [checklist,setChecklist]=useState("");
   async function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
     const form=new FormData(event.currentTarget);
@@ -83,7 +85,9 @@ export function TaskDialog({busy,error,close,write,data,accounts,members,context
           <div className="p13-fields"><label>Prazo<input type="date" name="due"/></label>
             <label>Estimativa (horas)<input type="number" name="estimate" min={0} max={1666} step=".01"/></label></div>
           <label>Tipo<select name="kind" defaultValue="Solicitação">{taskKinds.map(kind=><option key={kind}>{kind}</option>)}</select></label>
-          <label>Checklist<textarea name="checklist" rows={3} placeholder="Uma etapa por linha" maxLength={2400}/></label>
+          <TemplateApply kind="checklist" disabled={!!checklist.trim()} apply={model=>setChecklist(model.items.join("\n"))}/>
+          <label>Checklist<textarea name="checklist" rows={3} value={checklist} onChange={event=>setChecklist(event.target.value)}
+            placeholder="Uma etapa por linha" maxLength={4820}/></label>
         </div>
       </details>
       <P13Error text={error}/><Actions {...{busy,close}} label="Criar tarefa"/>

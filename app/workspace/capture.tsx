@@ -13,6 +13,7 @@ import { requestWorkspace } from "./http";
 import { optionsApi } from "../meu-espaco/client";
 
 const captureEvent = "eba:capture";
+export const captureSavedEvent = "eba:capture-saved";
 export const taskCapturedEvent = "eba:task-captured";
 const loadError = "Não foi possível carregar os clientes.";
 const saveError = "Não foi possível salvar a tarefa. Tente novamente.";
@@ -59,7 +60,7 @@ export function WorkspaceCapture() {
 
   return <>
     {open === "task" && <CaptureDialog close={() => setOpen(null)} saved={() => { setOpen(null); setCaptureId(""); setNotice("Tarefa salva em Execução."); window.dispatchEvent(new Event(taskCapturedEvent)); }} />}
-    {open === "universal" && <UniversalCapture close={()=>setOpen(null)} saved={id=>{setCaptureId(id);setOpen(null);setNotice("Captura guardada.");}} />}
+    {open === "universal" && <UniversalCapture close={()=>setOpen(null)} saved={id=>{setCaptureId(id);setOpen(null);setNotice("Captura guardada.");window.dispatchEvent(new Event(captureSavedEvent));}} />}
     <div role="status" className={notice ? "hub-toast" : "sr-only"}>{notice}{notice && <a href={captureId ? captureHref(captureId) : "/execucao"}>{captureId ? "Abrir captura" : "Abrir Execução"}</a>}</div>
   </>;
 }

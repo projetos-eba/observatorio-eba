@@ -2,6 +2,7 @@
 
 import { useDeferredValue, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowUpRight, ChevronDown, Link2, Plus, Search, X } from "lucide-react";
+import { TemplateApply } from "../configuracoes/template-apply";
 import { channels, formats } from "../conteudo/model";
 import { taskKinds } from "../execucao/model";
 import { workspaceError, writeWorkspace } from "../workspace/http";
@@ -213,6 +214,13 @@ export function ActionDialog({kind,project,source,me,close,saved}:{
   const [error,setError]=useState("");
   const pending=useRef<{id:string;signature:string} | undefined>(undefined);
   const formLabel=useId();
+  const formRef=useRef<HTMLFormElement>(null);
+  function fillModel(values:Record<string,string>){
+    for(const [name,value] of Object.entries(values)){
+      const field=formRef.current?.elements.namedItem(name);
+      if((field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) && !field.value.trim())field.value=value;
+    }
+  }
   const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo", year:"numeric", month:"2-digit",day:"2-digit"}).format(new Date());
 
   async function submit(event:FormEvent<HTMLFormElement>) {
@@ -239,9 +247,10 @@ export function ActionDialog({kind,project,source,me,close,saved}:{
   return <ProjectDialog title={actionLabel[kind]} close={close} busy={busy} drawer={kind==="task"}>
     <p className="project-muted" id={formLabel}>{project.title}{source && " · Origem: "+source.title}</p>
     {source && <p>Revise os campos antes de salvar. O destino segue as permissões do módulo em que será criado.</p>}
-    <form onSubmit={submit} className="project-form" aria-describedby={formLabel}>
+    <form ref={formRef} onSubmit={submit} className="project-form" aria-describedby={formLabel}>
       <label>Título<input name="title" required maxLength={240} defaultValue={source?.title ?? ""}/></label>
       {kind==="task" && <>
+        <TemplateApply kind="checklist" apply={model=>fillModel({checklist:model.items.join("\n")})}/>
         <div className="project-form-grid">
           <label>Responsável<select name="owner" required defaultValue={me || project.team[0]?.id}>
             {project.team.map(person=><option value={person.id} key={person.id}>{person.name}</option>)}
@@ -258,6 +267,7 @@ export function ActionDialog({kind,project,source,me,close,saved}:{
       </>}
       {kind==="note" && <label>Resumo<textarea name="summary" rows={3} maxLength={1200}/></label>}
       {kind==="piece" && <>
+        <TemplateApply kind="piece" apply={model=>fillModel({brief:model.description})}/>
         <label>Briefing<textarea name="brief" rows={4} maxLength={6000} required/></label>
         <div className="project-form-grid">
           <label>Canal<select name="channel">{channels.map(value=><option key={value}>{value}</option>)}</select></label>
@@ -266,10 +276,12 @@ export function ActionDialog({kind,project,source,me,close,saved}:{
         </div>
       </>}
       {kind==="plan" && <>
+        <TemplateApply kind="plan" apply={model=>fillModel({objective:model.description,steps:model.items.join("\n")})}/>
         <label>Objetivo<textarea name="objective" rows={3} required maxLength={6000}/></label>
         <label>Próximos passos<textarea name="steps" rows={4} maxLength={9600} placeholder="Um passo por linha"/></label>
       </>}
       {kind==="experiment" && <>
+        <TemplateApply kind="experiment" apply={model=>fillModel({hypothesis:model.description,metric:model.metric})}/>
         <label>Hipótese<textarea name="hypothesis" rows={4} required maxLength={6000}/></label>
         <label>Indicador<input name="metric" maxLength={500} required/></label>
       </>}

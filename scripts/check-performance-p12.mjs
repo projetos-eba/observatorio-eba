@@ -186,6 +186,22 @@ async function check(){
     assert.equal((await get(accountPath)).decisions[0].version,pico.version);
     await get(portfolio,{method:"POST",data:{...proposal,id:randomUUID(),version:pico.version},user:editor,expected:409});
 
+    const minutes="/api/carteira/p10",minute=randomUUID(),action=randomUUID();
+    const minuteData={title:"Revisão da investigação",day:today,owner:editor,participants:[editor],objective:"Encaminhar decisão de performance",
+      evidence:investigation.conclusion,discussed:"Confirmar segmentação",nextReview:today,plan:"",status:"Concluída",
+      actions:[{id:action,title:"Verificar segmentação",owner:editor,due:today,done:false,decision:proposal.id}]};
+    const saveMinute=(revision,data)=>get(minutes,{method:"POST",user:editor,data:{kind:"minute",company,id:minute,revision,command:randomUUID(),data}});
+    const draftMinute=await saveMinute(0,{...minuteData,status:"Rascunho",actions:[]});
+    const linkedMinute=await get(minutes,{method:"POST",user:editor,data:{kind:"link",company,id:minute,revision:draftMinute.revision,
+      command:randomUUID(),decision:{id:proposal.id,version:pico.version}}});
+    const savedMinute=await saveMinute(linkedMinute.revision,minuteData);
+    const task=await get(minutes,{method:"POST",user:editor,data:{kind:"task",company,id:minute,revision:savedMinute.revision,command:randomUUID(),
+      action,owner:editor,title:"Verificar segmentação",due:today}});
+    const taskView=(await get("/api/execucao?tarefa="+task.task,{user:editor})).tasks[0];
+    assert.equal(taskView.decision,proposal.id);
+    assert.equal(taskView.minute,minute);
+    assert.equal((await get(accountPath,{user:editor})).decisions[0].decision,proposal.id);
+
     const report=command(data.reportId,0,{type:"reportCreate",range});
     await post(report,{user:editor});
     const history=api+"?"+new URLSearchParams({cliente:company,relatorio:report.id});
