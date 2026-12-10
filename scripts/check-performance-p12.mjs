@@ -204,6 +204,19 @@ async function check(){
     assert.notEqual((await get(history)).versions[0].data.snapshot.current.media.find(row=>row.metric==="paidClicks").value,
       data.current.media.find(row=>row.metric==="paidClicks").value);
     await get(approvedUrl,{user:"p12-unscoped",expected:404});
+    const week=offset(range.through,-13);
+    const oldReview={company,week,generated:range.through,opportunities:2,
+      rows:[{name:"Aquisição",source:"google-p12",currency:"BRL",days:7,values:{spend:1000}}],
+      pending:[{resource:"properties/1002",provider:"ga4"}],decisions:[]};
+    await db.prepare("INSERT INTO performance_reviews(company,week,generated,data) VALUES(?,?,?,?)")
+      .bind(company,week,range.through,JSON.stringify(oldReview)).run();
+    const weekly=(await get(accountPath)).weeks.find(row=>row.week===week);
+    await post(command(weekly.reportId,0,{type:"reportCreate",range,week}),{user:editor});
+    const weeklyData=(await get(api+"?"+new URLSearchParams({cliente:company,relatorio:weekly.reportId}))).versions[0].data;
+    assert.equal(weeklyData.snapshot.weekly.week,week);
+    assert.equal(weeklyData.snapshot.current.media[0].value,1000);
+    assert.equal(weeklyData.snapshot.current.media[0].coverage,null);
+    assert.match(weeklyData.text.limitations,/fontes pendentes/);
     if(process.env.P12_PDF_SAMPLE)writeFileSync(process.env.P12_PDF_SAMPLE,bytes);
     console.log("P12 · cálculo, qualidade, concorrência, investigação, PICO, versões, PDF e isolamento verificados.");
   }finally{await preview.dispose();}

@@ -233,7 +233,7 @@ async function reportSeed(session:WorkspaceSession,company:string,name:string,re
   const review:Review|undefined=stored ? JSON.parse(stored.data) : undefined;
   const current=review ? { ...input.current,opportunities:review.opportunities,media:review.rows.flatMap(row=>Object.entries(row.values)
     .map(([metric,value])=>({source:row.source,label:row.name,metric:metric as Reading["media"][number]["metric"],value,
-      unit:metric==="spend" ? row.currency : "",coverage:row.coverage?.[metric as Reading["media"][number]["metric"]] ?? 0}))) } : input.current;
+      unit:metric==="spend" ? row.currency : "",coverage:row.coverage?.[metric as Reading["media"][number]["metric"]] ?? null}))) } : input.current;
   const lines=(status:Evidence["status"][])=>[...new Set(evidence.filter(item=>status.includes(item.status))
     .map(item=>item.label+" — "+item.reason))].slice(0,8).join("\n");
   const investigations=input.investigations.filter(item=>item.data.status==="Resolvido" &&

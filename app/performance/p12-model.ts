@@ -46,7 +46,7 @@ export type Commercial = {
   stages:{label:string; count:number}[]; trend:{day:string; value:number}[];
 };
 export type Reading = Range & {
-  crm:Commercial; opportunities:number; media:{source:string; label:string; unit:string; metric:Metric; value:number;coverage:number}[];
+  crm:Commercial; opportunities:number; media:{source:string; label:string; unit:string; metric:Metric; value:number;coverage:number|null}[];
 };
 export type P12Data = {
   indicators:Entry<Indicator>[]; investigations:Entry<Investigation>[]; reports:Entry<ExecutiveReport>[];

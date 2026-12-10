@@ -85,10 +85,11 @@ export async function executivePdf(report:Entry<ExecutiveReport>,origin:string) 
     "\nTicket médio pontual: "+showNumber(crm.ticket,"BRL")+" | anterior: "+showNumber(prev.ticket,"BRL"));
   if(snapshot.current.media.length) {
     const prior=new Map(snapshot.prior.media.map(item=>[JSON.stringify([item.source,item.metric,item.unit]),item]));
+    const coverage=(days:number|null)=>days===null ? "cobertura indisponível" : days+" dias com leitura";
     section("Resultados por fonte",snapshot.current.media.map(item=>{
       const baseline=prior.get(JSON.stringify([item.source,item.metric,item.unit]));
       return item.label+" · "+units[item.metric].name+": "+showNumber(item.value,item.unit)+
-        " ("+item.coverage+" dias com leitura)"+(baseline ? " | anterior: "+showNumber(baseline.value,baseline.unit)+" ("+baseline.coverage+" dias)" : "");
+        " ("+coverage(item.coverage)+")"+(baseline ? " | anterior: "+showNumber(baseline.value,baseline.unit)+" ("+coverage(baseline.coverage)+")" : "");
     }).join("\n"));
   }
   section("Pontos positivos",text.positives);
