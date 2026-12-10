@@ -68,11 +68,13 @@
   padding:0 var(--space-panel) clamp(2rem,7vw,5rem);text-align:center;border:0;background:none;
 }
 .p12-empty::before{
-  content:"";position:absolute;z-index:-1;pointer-events:none;inset:auto 0 0;height:45%;
-  background:url("/hoje/pulso-ondas.webp") center 20% / 100% auto no-repeat;
-  transform:rotate(180deg) scaleX(-1);
-  mask-image:linear-gradient(to bottom,#000 0%,transparent 77%);
-  opacity:.35;
+  content:"";position:absolute;z-index:-1;pointer-events:none;inset:0;
+  background:
+    radial-gradient(ellipse 39% 13rem at 50% clamp(7rem,16vw,12rem),
+      color-mix(in srgb,var(--hub-accent) 10%,transparent),transparent 86%),
+    radial-gradient(ellipse 49% 18rem at 55% clamp(7rem,16vw,12rem),
+      color-mix(in srgb,var(--hub-accent) 4%,transparent),transparent 91%);
+  background-size:min(100%,64rem) 100%;background-position:center top;background-repeat:no-repeat;
 }
 .p12-setup-art{width:min(100%,34rem);height:auto;display:block;margin-block:-.55rem -1.9rem}
 .p12-empty h2{font-size:clamp(1.6rem,3.3vw,2.55rem);line-height:1.13}
