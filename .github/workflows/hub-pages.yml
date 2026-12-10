@@ -34,6 +34,7 @@ jobs:
       - run: node scripts/test-crm.mjs
       - run: node scripts/test-integracoes.mjs
       - run: node scripts/check-radar-p11.mjs
+      - run: node scripts/check-performance-p12.mjs
       - run: node scripts/test-biblioteca-fila.mjs
       - run: node scripts/test-biblioteca-ia.mjs
       - run: node --test scripts/test-pages-release.mjs

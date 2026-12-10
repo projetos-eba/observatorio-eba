@@ -58,12 +58,16 @@ export function mapMetric(row: Row): MetricRow {
     campaigns: typeof row.campaigns === "number" ? row.campaigns : undefined, values: {},
   };
   for (const key of metrics) if (typeof row[key] === "number") report.values[key] = row[key];
+  if (typeof row.coverage === "string") report.coverage = JSON.parse(row.coverage);
   return report;
 }
 
+const coverage = "json_object(" + metrics.map(metric =>
+  `'${metric}',count(DISTINCT CASE WHEN json_type(data,'$.${metric}') IN ('integer','real') THEN day END)`).join(",") + ")";
+
 export function reportRows(db: D1Database, scope: Scope, from: string, through: string) {
   return db.prepare(daily(scope) + `SELECT id,company,provider,resource,currency,'' campaign,max(sourceName) name,
-    min(day) first,max(day) last,count(DISTINCT day) days,count(DISTINCT nullif(campaign,'')) campaigns,${values("data")}
+    min(day) first,max(day) last,count(DISTINCT day) days,count(DISTINCT nullif(campaign,'')) campaigns,${values("data")},${coverage} coverage
     FROM rows GROUP BY id ORDER BY company,provider,id`).bind(...scope.args, from, through, from, through);
 }
 
