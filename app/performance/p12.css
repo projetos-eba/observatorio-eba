@@ -75,7 +75,7 @@
 .p12-form{display:grid;gap:.83rem}
 .p12-form h3{margin:.12rem 0;font-size:1rem}
 .p12-form label,.p12-report-client{display:grid;gap:.35rem;min-width:0;font-size:.88rem;font-weight:600}
-.p12-form :is(input:not([type=checkbox]),select,textarea),.p12-report-client select{box-sizing:border-box;width:100%;min-width:0;padding:.65rem;border:1px solid var(--hub-line);border-radius:.55rem;color:inherit;background:var(--hub-field,var(--hub-bg));font:inherit}
+.p12-form :is(input:not([type=checkbox]),select,textarea),.p12-report-client select{box-sizing:border-box;width:100%;min-width:0;padding:.65rem;border:1px solid var(--hub-control-line);border-radius:.55rem;color:inherit;background:var(--hub-field,var(--hub-bg));font:inherit}
 .p12-form select,.p12-report-client select{color-scheme:dark}
 .p12-form textarea{resize:vertical}
 .p12-fields,.p12-observation{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}

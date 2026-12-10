@@ -2,7 +2,7 @@ import { PDFDocument,PDFString,StandardFonts,rgb,type PDFFont } from "pdf-lib";
 import { units,showNumber,type Entry,type ExecutiveReport } from "./p12-model";
 import { dateLabel } from "../crm/model";
 
-const white=rgb(1,1,1),ink=rgb(.07,.11,.09), muted=rgb(.26,.34,.30), lime=rgb(.36,.55,.09);
+const white=rgb(1,1,1),ink=rgb(.07,.11,.09), muted=rgb(.26,.34,.30), lime=rgb(.25,.39,.08);
 const W=595.28,H=841.89,P=48,limit=W-P*2;
 const substitutions:Record<string,string>={ "→":">","–":"-","—":"-","…":"...","’":"'","‘":"'","“":'"',"”":'"',"•":"·","↗":">","✓":"OK" };
 function printable(value:string,font:PDFFont) {
