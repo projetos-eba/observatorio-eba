@@ -844,3 +844,20 @@ export const carteiraTaskLinks = sqliteTable("carteira_task_links", {
   decision: text(),
   project: text().references(() => projects.id),
 }, (t) => [uniqueIndex("carteira_task_links_commitment").on(t.minute, t.commitment)]);
+
+export const radarExperimentVersions = sqliteTable("radar_experiment_versions", {
+  id: text().notNull(),
+  revision: integer().notNull(),
+  author: text().notNull(),
+  data: text().notNull(),
+  created: text().notNull(),
+}, (t) => [primaryKey({ columns: [t.id, t.revision] })]);
+
+export const radarMaterialOrigins = sqliteTable("radar_material_origins", {
+  material: text().primaryKey().notNull(),
+  kind: text().notNull(),
+  origin: text().notNull(),
+  revision: integer().notNull(),
+  author: text().notNull(),
+  created: text().notNull(),
+}, (t) => [index("radar_material_origin_lookup").on(t.kind, t.origin)]);

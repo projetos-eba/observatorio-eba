@@ -81,7 +81,8 @@
     return '<span class="source-mark other">'+esc((source||"?")[0])+'</span>';
   }
   function logo(){return '<div class="brand"><span class="brand-eba">eba<span>.</span></span><i></i><span class="brand-growth">GROWTH</span></div>';}
-  function navGroup(title,ids){return '<div class="navgroup"><h2>'+title+'</h2>'+ids.map(id=>'<a href="#'+id+'" class="nav-item '+(section===id?'active':'')+'"'+(section===id?' aria-current="page"':'')+'>'+icon(sections[id][1],18)+'<span>'+sections[id][0]+'</span>'+(id==="weekly"?'<small>'+data.records.filter(pending).length+'</small>':'')+'</a>').join("")+'</div>';}
+  const sectionLinks = { compare: "/radar?vista=comparativo", tests: "/experimentos", insights: "/radar?vista=insights" };
+  function navGroup(title,ids){return '<div class="navgroup"><h2>'+title+'</h2>'+ids.map(id=>'<a href="'+(sectionLinks[id]||"#"+id)+'" class="nav-item '+(section===id?'active':'')+'"'+(section===id?' aria-current="page"':'')+'>'+icon(sections[id][1],18)+'<span>'+sections[id][0]+'</span>'+(id==="weekly"?'<small>'+data.records.filter(pending).length+'</small>':'')+'</a>').join("")+'</div>';}
   function shell(){
     root.innerHTML='<a class="skip" href="#conteudo">Ir ao conteúdo</a><div class="frame"><button class="scrim" data-action="menu" aria-label="Fechar menu"></button><aside class="side" id="sidenav"><a class="brand-link" href="/" aria-label="EBA Growth, visão geral">'+logo()+'</a><nav aria-label="Menu principal">'+'<div class="navgroup"><h2>Workspace</h2><a href="/" class="nav-item">'+icon("grid",18)+'<span>Visão geral</span></a><a class="nav-item" href="/caixa-de-entrada"><span>Caixa de entrada</span></a><a class="nav-item" href="/anotacoes"><span>Anotações</span></a><button class="outline-btn" data-action="spaceCapture">Capturar</button></div>'+navGroup("Radar",["overview","radar","weekly"])+'<div class="navgroup"><h2>Comercial</h2><a href="/crm" class="nav-item">'+icon("user",18)+'<span>CRM comercial</span></a><a href="/carteira?vista=contas" class="nav-item">'+icon("layers",18)+'<span>Clientes</span></a><a href="/conteudo" class="nav-item">'+icon("book",18)+'<span>Hub de Conteúdo</span></a><a href="/integracoes" class="nav-item">'+icon("link",18)+'<span>Integrações</span></a></div>'+navGroup("Inteligência",["compare","tests","insights","history"])+'<div class="navgroup"><a href="/experimentos" class="nav-item">'+icon("grid",18)+'<span>Memória de experimentos</span></a></div></nav><div class="workspace"><span class="work-icon">'+icon("layers",19)+'</span><div><b>EBA Aceleradora</b><small>Workspace privado</small></div>'+icon("lock",13)+'</div></aside><div class="canvas"><header class="topbar"><div class="crumb"><button class="menu-btn icon-btn" data-action="menu" aria-label="Abrir menu" aria-controls="sidenav">'+icon("menu")+'</button><span class="desktop-crumb">'+icon("panel",16)+'</span><span class="crumb-parent">Workspace</span><span class="slash">/</span><b>'+sections[section][0]+'</b></div><div class="top-actions"><span class="today">'+icon("calendar",15)+fmt(today(),{day:"numeric",month:"long",year:"numeric"})+'</span><button class="add-btn" data-action="newRecord">'+icon("plus",15)+'Nova análise</button></div></header><main id="conteudo" class="content" tabindex="-1"></main><footer class="foot"><span>EBA Growth</span><span>Observatório de performance</span></footer></div></div><div id="feedback" class="toast" role="status" aria-live="polite"></div>';
   }
@@ -246,7 +247,8 @@
     if(b.classList.contains("nav-item")&&b.getAttribute("href")==="#"+section){e.preventDefault();switchTo(section);return;}
     if(ds.nav){switchTo(ds.nav);return;}
     if(ds.record){const item=data.records.find(r=>r.id===ds.record);if(item)window.RadDialog.open("record",item);return;}
-    if(ds.object){const item=data[ds.object==="test"?"tests":"insights"].find(r=>r.id===ds.id);if(item)window.RadDialog.open(ds.object,item);return;}
+    if(ds.object==="test"){location.assign(new URL("/experimentos#experimento-"+encodeURIComponent(ds.id),location.origin));return;}
+    if(ds.object){const item=data.insights.find(r=>r.id===ds.id);if(item)window.RadDialog.open(ds.object,item);return;}
     if(ds.stage){nextFilters={stage:ds.stage};switchTo("radar");return;}
     if(ds.history){historyPage=Math.max(1,historyPage+(ds.history==="next"?1:-1));render();return;}
     if(ds.tab){historyPage=1;tabState=ds.tab;render();return;}
@@ -255,8 +257,8 @@
       case "menu":sidebar=!sidebar;document.body.classList.toggle("menu-open",sidebar);document.querySelector(".menu-btn")?.setAttribute("aria-expanded",sidebar);if(sidebar)document.querySelector(".nav-item.active")?.focus();break;
       case "spaceCapture":window.dispatchEvent(new CustomEvent("eba:capture",{detail:"universal"}));break;
       case "newRecord":window.RadDialog.open("record-edit",{});break;
-      case "newTest":window.RadDialog.open("test",{});break;
-      case "newInsight":window.RadDialog.open("insight",{});break;
+      case "newTest":location.assign(sectionLinks.tests+"?novo=1");break;
+      case "newInsight":location.assign(sectionLinks.insights);break;
       case "goal":window.RadDialog.open("goal",{});break;
       case "filters":filterOpen=!filterOpen;filterDraft={...filters};render();if(filterOpen)document.querySelector("[data-filter]")?.focus();break;
       case "historyRetry":loadHistory();break;

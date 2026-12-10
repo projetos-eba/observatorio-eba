@@ -20,10 +20,16 @@ export function compatible(company: string, recordCompany: string, internal = fa
 }
 
 export function experimentAccess(session: WorkspaceSession, experiment: string) {
-  const scope = projectAccess(session,"ep");
+  const scope = projectAccess(session, "ep");
+  const company = "json_extract(st.data,'$.company')";
+  const account = accountScope(session, company);
   return {
-    sql:`NOT EXISTS(SELECT 1 FROM project_action_origins eo JOIN projects ep ON ep.id=eo.project
-      WHERE eo.kind='experiment' AND eo.id=${experiment} AND NOT (${scope.sql}))`,
-    args:scope.args,
+    sql: `(NOT EXISTS(SELECT 1 FROM project_action_origins eo JOIN projects ep ON ep.id=eo.project
+        WHERE eo.kind='experiment' AND eo.id=${experiment} AND NOT (${scope.sql}))
+      AND NOT EXISTS(SELECT 1 FROM store_entries st WHERE st.collection='tests' AND st.id=${experiment}
+        AND ((coalesce(${company},'')<>'' AND NOT ((${account.sql}) AND ${activeClient(company)}))
+        OR (coalesce(json_extract(st.data,'$.project'),'')<>'' AND NOT EXISTS(
+          SELECT 1 FROM projects ep WHERE ep.id=json_extract(st.data,'$.project') AND ${scope.sql})))))`,
+    args: [...scope.args, ...account.args, ...scope.args],
   };
 }

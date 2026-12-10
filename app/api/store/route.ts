@@ -1,5 +1,5 @@
 import { experimentAccess } from "../../projetos/access";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "../../../db";
 import { collections, storeEntries } from "../../../db/schema";
@@ -30,7 +30,7 @@ export async function GET(request: Request) {
     const query = new URL(request.url).searchParams;
     if (query.has("historico")) return reply(await radarHistory(session.db, query));
     const allowed=experimentAccess(session,"s.id");
-    const rows = await session.db.prepare(`SELECT collection,id,data,revision FROM store_entries s WHERE s.collection<>'tests' OR ${allowed.sql}`)
+    const rows = await session.db.prepare(`SELECT collection,id,data,revision FROM store_entries s WHERE ((s.collection<>'tests' OR ${allowed.sql}) AND (s.collection<>'insights' OR json_extract(s.data,'$.flow') IS NULL))`)
       .bind(...allowed.args).all<{collection:string;id:string;revision:number;data:string}>();
     const entries = rows.results.map(row=>({...row,data:JSON.parse(row.data)}));
     return reply({ entries });
@@ -84,6 +84,11 @@ export async function PUT(request: Request) {
         .bind(id,...allowed.args).first();
       if (hidden) return reply({error:"Experimento indisponível."},404);
     }
+    if (collection === "insights" || collection === "tests") {
+      const prior = await find(collection, id);
+      if (prior?.data?.flow === 1)
+        return reply({ error: "Abra este registro no Radar ou na Memória de experimentos." }, 409);
+    }
     let validData: Record<string, unknown> = { ...content.data, id };
     if (collection === "records") {
       const prior = await find(collection, id);
@@ -98,7 +103,8 @@ export async function PUT(request: Request) {
       ? await db.insert(storeEntries).values({ collection, id, data: validData, revision: nextRevision })
         .onConflictDoNothing().returning({ revision: storeEntries.revision })
       : await db.update(storeEntries).set({ data: validData, revision: nextRevision })
-        .where(and(eq(storeEntries.collection, collection), eq(storeEntries.id, id), eq(storeEntries.revision, revision)))
+        .where(and(eq(storeEntries.collection, collection), eq(storeEntries.id, id), eq(storeEntries.revision, revision),
+          sql`coalesce(json_extract(${storeEntries.data},'$.flow'),0)=0`))
         .returning({ revision: storeEntries.revision });
     if (!updated.length) {
       return reply({ error: "Este registro mudou em outra sessão. Recarregue para ver a versão mais recente." }, 409);

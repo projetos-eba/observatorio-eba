@@ -8,7 +8,7 @@ import { attachmentHref, captureHref, noteHref } from "../meu-espaco/model";
 import { folded } from "../../lib/sql-search";
 import { globalRecordKinds, recordKey, recordLabels, type RecordKind, type RecordRef, type WorkspaceRecord } from "./records";
 
-import { projectAccess } from "../projetos/access";
+import { experimentAccess, projectAccess } from "../projetos/access";
 import { radarSeed } from "../../lib/radar-seed";
 
 type Row = { id: string; scope: string; title: string | null; detail: string | null; body: string | null; context: string; company: string; subtype: string; due: string; favorite: number; opened: string | null };
@@ -25,6 +25,7 @@ async function sources(session: WorkspaceSession, kinds: readonly RecordKind[]) 
   const deals = dealScope(session, "d");
   const projects = projectAccess(session, "p", "active");
   const anchors = projectAccess(session, "anchor");
+  const experiments = experimentAccess(session, "e.id");
   const canExperiment = kinds.includes("experiment") && await canAccessBrand(session, "eba");
   const brandCompany = (column: string) => `CASE WHEN ${column} LIKE 'conta:%' THEN substr(${column},7) ELSE '' END`;
   const brands = kinds.some(kind => kind === "material" || kind === "piece")
@@ -79,13 +80,13 @@ async function sources(session: WorkspaceSession, kinds: readonly RecordKind[]) 
       from:"carteira_profiles l JOIN crm_accounts a ON a.company=l.company JOIN crm_companies c ON c.id=l.company",
       where:`${accounts.sql} AND ${activeClient("a.company")}`, args:accounts.args },
     experiment: { id:"e.id", title:"json_extract(e.data,'$.title')", detail:"json_extract(e.data,'$.hypothesis')",
-      company:"coalesce(anchor.company,'')", body:folded("json_extract(e.data,'$.title')||' '||json_extract(e.data,'$.hypothesis')"),
+      company:"coalesce(anchor.company,nullif(json_extract(e.data,'$.company'),''),'')", body:folded("json_extract(e.data,'$.title')||' '||json_extract(e.data,'$.hypothesis')"),
       from:`(SELECT id,data FROM store_entries WHERE collection='tests' UNION ALL
         SELECT json_extract(value,'$.id'),value FROM json_each(?) AS seed
         WHERE NOT EXISTS (SELECT 1 FROM store_entries s WHERE s.collection='tests' AND s.id=json_extract(seed.value,'$.id'))) e
         LEFT JOIN project_action_origins x ON x.id=e.id AND x.kind='experiment'
         LEFT JOIN projects anchor ON anchor.id=x.project`,
-      where:`? AND (x.id IS NULL OR ${anchors.sql})`, args:[JSON.stringify(canExperiment ? radarSeed.tests : []), Number(canExperiment), ...anchors.args] },
+      where:`? AND ${experiments.sql}`, args:[JSON.stringify(canExperiment ? radarSeed.tests : []), Number(canExperiment), ...experiments.args] },
   } satisfies Record<RecordKind, Source>;
 }
 

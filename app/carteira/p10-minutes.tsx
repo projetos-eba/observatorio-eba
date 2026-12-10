@@ -168,6 +168,9 @@ function MinuteEditor({ record, account, data, p10, refresh, show }: {
           try { await navigator.clipboard.writeText(window.location.origin + minuteUrl(record.id)); setFeedback("Link copiado para compartilhar com a equipe."); }
           catch { setIssue("Não foi possível copiar o link."); }
         }}>Copiar link</button>
+        {record.data.status !== "Rascunho" && <a className="crm-secondary" href={"/radar?"+new URLSearchParams({
+          vista:"insights",ata:record.id,conta:record.company,versao:String(record.revision),
+        })}>Guardar insight</a>}
         <button className="crm-primary" type="button" disabled={busy} onClick={() => void persist({ ...value, status: "Concluída" })}><Check size={17} /> {value.status === "Concluída" ? "Salvar alterações" : "Salvar e concluir"}</button>
       </div>
     </AccentSurface>

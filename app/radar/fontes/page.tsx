@@ -5,6 +5,7 @@ import { accessDenied, workspaceError, writeWorkspace, type WorkspaceRequestErro
 import { useWorkspaceQuery } from "../../workspace/use-query";
 import { WorkspaceShell } from "../../workspace/shell";
 import { dateLabel } from "../../crm/model";
+import { signalHref } from "../flow-model";
 import type { NewsPage } from "../news-model";
 import "../../crm/workspace.css";
 import "../../workspace/operation.css";
@@ -35,7 +36,7 @@ export default function News() {
     } catch (problem) { setWriteError(workspaceError(problem, "Não foi possível concluir a operação no Radar.")); }
     finally { setBusy(false); }
   }
-  return <WorkspaceShell current="/radar/fontes" title="Radar de novidades">
+  return <WorkspaceShell current="/radar" title="Radar de novidades">
     <header className="delivery-heading"><h1>Radar de novidades</h1><p>Mudanças nas plataformas e histórico das fontes oficiais.</p>
       <a className="crm-secondary" href="/radar#radar">Abrir análises</a></header>
     <div className="delivery-form">
@@ -57,7 +58,8 @@ export default function News() {
       <h2>{item.title}</h2><p>{item.source} · {dateLabel(item.sourceDate)} · {item.reason}</p>
       {item.summary && <p>{item.summary}</p>}
       <div className="delivery-form"><a className="crm-secondary" href={item.url} target="_blank" rel="noreferrer">Ler publicação</a>
-        <button className="crm-primary" disabled={busy} onClick={() => void command(item.id)}>Abrir análise</button></div>
+        <button className="crm-primary" disabled={busy} onClick={() => void command(item.id)}>Criar análise</button>
+        <a className="crm-secondary" href={signalHref("noticia-"+id)}>Abrir novidade</a></div>
       {others.length > 0 && <details><summary>{others.length} notícias relacionadas</summary>
         <ul>{others.map((related) => <li key={related.id}><a href={related.url} target="_blank" rel="noreferrer">{related.title}</a> · {related.source}</li>)}</ul>
       </details>}

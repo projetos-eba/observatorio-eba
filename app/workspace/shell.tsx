@@ -30,10 +30,10 @@ const groups = [
   ] },
 ];
 const resourceLinks = [
-  { title: "Radar de novidades", href: "/radar/fontes", icon: Radar },
-  { title: "Comparativo", href: "/radar#compare", icon: ChartNoAxesCombined },
+  { title: "Radar de novidades", href: "/radar", icon: Radar },
+  { title: "Comparativo", href: "/radar?vista=comparativo", icon: ChartNoAxesCombined },
   { title: "Memória de experimentos", href: "/experimentos", icon: FlaskConical },
-  { title: "Banco de insights", href: "/radar#insights", icon: Target },
+  { title: "Banco de insights", href: "/radar?vista=insights", icon: Target },
 ];
 
 export function WorkspaceBrand() {
