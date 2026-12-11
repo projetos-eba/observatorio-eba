@@ -65,6 +65,7 @@ export async function GET(request: Request) {
         page("historico"),
         status.success ? status.data : "",
         page("auditoria"),
+        query.get("visao") === "catalogo",
       ),
     );
   } catch {

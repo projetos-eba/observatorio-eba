@@ -22,6 +22,7 @@ export async function getState(
   jobPage: number,
   jobStatus: string,
   auditPage: number,
+  allProviders = false,
 ): Promise<State> {
   const { db } = session;
   const rows = await db.batch<Record<string, unknown>>([
@@ -39,10 +40,10 @@ export async function getState(
       .bind(brand),
     db
       .prepare(
-        "SELECT id,provider,resource,started,finished,trigger,status,detail FROM integration_runs WHERE brand=? AND provider=?" +
+        "SELECT id,provider,resource,started,finished,trigger,status,detail FROM integration_runs WHERE brand=?" + (allProviders ? "" : " AND provider=?") +
         (jobStatus ? " AND status=?" : "") + " ORDER BY started DESC,id DESC LIMIT 13 OFFSET ?",
       )
-      .bind(brand, provider, ...(jobStatus ? [jobStatus] : []), (jobPage - 1) * 12),
+      .bind(brand, ...(allProviders ? [] : [provider]), ...(jobStatus ? [jobStatus] : []), (jobPage - 1) * 12),
     db
       .prepare(
         "SELECT resource,media,publication FROM integration_post_links WHERE brand=?",

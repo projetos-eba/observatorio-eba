@@ -98,7 +98,7 @@ try {
   }
   const modulePreloads = new Map();
   for (const path of ["/", "/caixa-de-entrada", "/anotacoes", "/radar", "/radar/fontes", "/execucao", "/performance", "/experimentos", "/api/busca",
-    "/lixeira", "/api/lixeira", "/api/execucao", "/api/integracoes/google/configuracao", "/api/performance", "/api/experimentos", "/api/sources", "/api/visao-geral", "/crm", "/carteira", "/conteudo", "/integracoes", "/api/store", "/api/crm", "/api/carteira", "/api/conteudo", "/api/integracoes"]) {
+    "/lixeira", "/api/lixeira", "/configuracoes", "/api/configuracoes", "/api/configuracoes/modelos", "/api/execucao", "/api/integracoes/google/configuracao", "/api/performance", "/api/experimentos", "/api/sources", "/api/visao-geral", "/crm", "/carteira", "/conteudo", "/integracoes", "/api/store", "/api/crm", "/api/carteira", "/api/conteudo", "/api/integracoes"]) {
     const response = await call(path, { headers });
     assert.equal(response.status, 200, path);
     assert.equal(response.headers.get("cache-control"), "private, no-store", path);

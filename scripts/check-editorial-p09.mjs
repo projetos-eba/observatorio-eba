@@ -22,6 +22,13 @@ export async function checkEditorialP09({ call, origin, headers, admin, unscoped
     }), status);
   }
 
+  const referenceId = randomUUID();
+  const reference = await body(await call("/api/conteudo/biblioteca?marca=eba",{
+    method:"POST",
+    headers:{...headers,Origin:origin,"Content-Type":"application/json"},
+    body:JSON.stringify({id:referenceId,version:0,title:"Roteiro reutilizável",url:"https://example.test/referencia",
+      kind:"Artigo",profile:"",note:"Referência de validação editorial",byline:"Equipe"}),
+  }),201);
   const id = randomUUID();
   const blockId = randomUUID();
   const production = {
@@ -31,7 +38,7 @@ export async function checkEditorialP09({ call, origin, headers, admin, unscoped
   const fields = {
     title: "", brief: "", plan: "", owner: "cf-access:editor", due: localDay,
     channel: "Instagram", format: "Carrossel", goal: "Editorial", stage: "Posicionar",
-    library: [], reuse: "", measurement: "", decision: "", radar: "", assets: [], production,
+    library: [{...reference,title:"Roteiro reutilizável",kind:"Artigo",profile:""}], reuse: "", measurement: "", decision: "", radar: "", assets: [], production,
   };
   const createDraft = { kind: "editorialDraft", draft: id, revision: 0, base: 0, step: 1, fields };
   const token = randomUUID();
@@ -95,7 +102,9 @@ export async function checkEditorialP09({ call, origin, headers, admin, unscoped
   const finished = await get();
   assert.deepEqual(finished.guideProgress, [0, 1, 2]);
   assert.deepEqual((await get(admin)).guideProgress, []);
-  assert.equal(finished.publications.find(row => row.id === prepared.id).edition, review.version);
+  const publishedEdition=finished.publications.find(row => row.id === prepared.id).edition;
+  assert.equal(publishedEdition,review.version);
+  assert.deepEqual(finished.editions.find(row=>row.id===id && row.version===publishedEdition).library,fields.library);
   assert.equal(finished.measurements.find(row => row.id === result.id).publication, prepared.id);
 
   const reused = await send({ kind: "edition", edition: { ...completed, id: "", measurement: result.id } });

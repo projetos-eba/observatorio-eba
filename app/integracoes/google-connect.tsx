@@ -5,6 +5,7 @@ import { googleConnectionsHref, googleSetupHref, providerNames, type GoogleProvi
 import { workspaceError, writeWorkspace } from "../workspace/http";
 import { useWorkspaceQuery } from "../workspace/use-query";
 import { GoogleAccessGuide } from "./google-guide";
+import { ConnectProgress } from "./connect-p14";
 
 const serviceLabels: Record<GoogleProvider, string> = {
   google_ads: "Google Ads · Anúncios e investimento",
@@ -94,6 +95,7 @@ export function GoogleConnect({ accounts, company, initialProvider, result, setu
 
   return <div className="google-connect-flow">
     <h3>Vincular a conta de um cliente</h3>
+    <ConnectProgress step={!client||!provider?0:needsConsent?1:selected?3:2}/>
     <p>As contas ficam em nome do cliente. O Hub usa o acesso que ele concedeu a <strong>{setup.email}</strong>.</p>
     <div className="delivery-form">
       <label>Cliente no Hub<select value={client} disabled={busy} onChange={event => { setClient(event.target.value); resetChoice(); }}>

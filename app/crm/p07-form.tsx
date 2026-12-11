@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CalendarDays, Check, Eye, Handshake, Layers3, Mail, Plus, RefreshCw, Target, Trash2, Users } from "lucide-react";
+import { TemplateApply } from "../configuracoes/template-apply";
 import { FormHeading, FormSteps, SelectionCards, useWorkspaceDialog } from "../workspace/form-patterns";
 import { offsetDay, dateLabel, today, type State } from "./model";
 import { channels, goals, programSchema, reactivationApi, template, type ReactivationCommand, type ReactivationDraft } from "./p07-model";
@@ -137,6 +138,11 @@ export function SequenceWizard({ state, selection, saved, close, refresh, availa
                   ?[{label:"",message:"",days:3,channel:program.steps[0].channel}]:template(program.goal,program.steps[0].channel)); setModelEdited(true);}}>
                   <option value="">Escolher um modelo</option><option value="standard">Reaproximação em três etapas</option><option value="blank">Em branco</option>
                 </select></label>
+                <TemplateApply kind="sequence" apply={model=>{
+                  const channel=program.steps[0].channel;
+                  update("steps",model.stages.map(item=>({label:item.title,message:item.message,days:item.days,channel})));
+                  setModelEdited(true);
+                }}/>
                 {modelEdited && <p>Escolher outro modelo substitui as etapas deste rascunho.</p>}
               </section>
               {program.steps.map((item,index)=><section key={index} className="p06-panel p07-fields" data-eba-surface="soft-light">

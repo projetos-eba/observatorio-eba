@@ -6,6 +6,7 @@ import {
   ChevronLeft, ChevronRight, ClipboardCheck, Clapperboard, Crown, Eye, FileText,
   Image, Layers, Lightbulb, ListChecks, Play, Plus, Send, Sprout, Target, Trash2, Video,
 } from "lucide-react";
+import { TemplateApply } from "../configuracoes/template-apply";
 import { AccentSurface } from "../workspace/accent-surface";
 import { FormHeading, FormMessage, FormSteps, SelectionCards, useWorkspaceDialog } from "../workspace/form-patterns";
 import { ReferencePicker } from "./biblioteca/picker";
@@ -232,6 +233,7 @@ export function EditorialWorkspace({ data, dialog, command, close, complete }: {
   }
 
   const ideaFields = <div className="p09-fields">
+    {!dialog.edit && !dialog.draft && <TemplateApply kind="piece" disabled={!!fields.brief.trim()} apply={model=>update({brief:model.description})}/>}
     <label>Título da pauta<input value={fields.title} maxLength={240} onChange={e => update({ title: e.target.value })} placeholder="Ex.: Como planejar conteúdo em menos tempo" /></label>
     <label>Ideia principal<textarea value={fields.brief} maxLength={6000} rows={4} onChange={e => update({ brief: e.target.value })} placeholder="O que a audiência precisa entender ou fazer?" /></label>
     <label>Estrutura inicial<select value={fields.production.template} onChange={e => setTemplate(e.target.value as Production["template"])}>{productionTemplates.map(template => <option key={template}>{template}</option>)}</select></label>

@@ -12,6 +12,7 @@ Workspace privado da EBA Aceleradora Digital. A equipe acompanha mídia paga e p
 | Radar, insights e experimentos | [P11](docs/p11-radar-experimentos.md) |
 | Performance, investigações e relatórios | [P12](docs/p12-performance.md) |
 | Execução, capacidade e rentabilidade | [P13](docs/p13-execucao-capacidade-rentabilidade.md) |
+| Integrações, onboarding e validação final | [P14](docs/p14-consolidacao.md) · [Checklist de 205 itens](docs/p14-matriz-de-validacao.md) |
 | Produção editorial, marca, atribuição e reaproveitamento | [Hub de Conteúdo](docs/hub-fase-3.md) |
 | Conexões com Instagram, Meta Ads e WhatsApp | [Integrações](docs/integracoes-fase-4.md) |
 | Conector Muse AI e Biblioteca Criativa | [Muse AI](docs/muse-ai.md) |

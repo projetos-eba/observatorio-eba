@@ -1,5 +1,6 @@
 "use client";
 
+import { TemplateApply } from "../configuracoes/template-apply";
 import { useDeferredValue, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, BookOpen, CalendarDays, ChartNoAxesCombined, ClipboardCheck, FlaskConical,
   Layers3, Link2, Save, Target, Video, Workflow } from "lucide-react";
@@ -116,6 +117,7 @@ export function ExperimentEditor({seed,data,busy,error,onSave}:{
           </div>
           <div className="p11-form">
             <label>Título do experimento<input value={fields.title} onChange={e=>change({title:e.target.value})} maxLength={240} required placeholder="Ex. Um novo fluxo reduz o tempo de edição?"/></label>
+            {!seed.item && <TemplateApply kind="experiment" disabled={!!fields.hypothesis.trim()} apply={model=>change({hypothesis:model.description,metric:fields.metric||model.metric})}/>}
             <label>Hipótese<textarea value={fields.hypothesis} onChange={e=>change({hypothesis:e.target.value})} rows={3} maxLength={12000} placeholder="Se mudarmos…, esperamos observar…"/></label>
             <details className="p11-disclosure">
               <summary>Objetivo, tema e modelos</summary>

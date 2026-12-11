@@ -927,3 +927,30 @@ export const executionOccurrences = sqliteTable("execution_occurrences", {
   day: text().notNull(),
   task: text().notNull().unique(),
 }, t => [primaryKey({columns:[t.series,t.day]})]);
+
+export const workspaceSetup = sqliteTable("workspace_setup", {
+  member: text().primaryKey().references(() => crmMembers.id),
+  document: text().notNull(),
+  revision: integer().notNull(),
+  command: text().notNull(),
+  updated: text().notNull(),
+});
+
+export const workspaceAccessEvents = sqliteTable("workspace_access_events", {
+  command: text().primaryKey(),
+  member: text().notNull().references(() => crmMembers.id),
+  scope: text().notNull(),
+  target: text().notNull(),
+  action: text().notNull(),
+  author: text().notNull().references(() => crmMembers.id),
+  at: text().notNull(),
+}, table => [index("workspace_access_events_history").on(table.at, table.command)]);
+
+export const workspaceModelVersions = sqliteTable("workspace_model_versions", {
+  kind: text().notNull(),
+  revision: integer().notNull(),
+  document: text().notNull(),
+  command: text().notNull().unique(),
+  author: text().notNull().references(() => crmMembers.id),
+  at: text().notNull(),
+}, table => [primaryKey({columns:[table.kind,table.revision]})]);
